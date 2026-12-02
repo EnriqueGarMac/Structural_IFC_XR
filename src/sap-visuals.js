@@ -153,6 +153,9 @@ export class SAPVisuals{
     const nodes=this.nodePositions(r);
     const unit=FORCE_COMPONENTS[this.component]?.unit??'';
     const colours=forcePalette(this.palette);
+    // One visible mesh for every force-sign zone, plus one draw call per line
+    // layer. Keep individual hidden patch meshes for exact element picking.
+    const filledPositions=[],filledColours=[],allOutlines=[],allStems=[];
     for(const f of r.frames){
       const a=nodes.get(f.i),b=nodes.get(f.j);
       if(!a||!b)continue;
@@ -186,6 +189,14 @@ export class SAPVisuals{
         });
         const mesh=new THREE.Mesh(geometry,material);
         mesh.renderOrder=12;
+        // Invisible meshes remain raycastable in Three.js, retaining
+        // per-frame, per-station metadata without a draw call per patch.
+        mesh.visible=false;
+        const tint=new THREE.Color(colour);
+        for(let i=0;i<positions.length;i+=3){
+          filledPositions.push(positions[i],positions[i+1],positions[i+2]);
+          filledColours.push(tint.r,tint.g,tint.b);
+        }
         mesh.userData.forceSegment={segment:seg,frameId:f.id,
           component:this.component,caseName:this.app.caseName,
           origin:a.toArray(),axis:axis.toArray(),
@@ -200,16 +211,8 @@ export class SAPVisuals{
         outline.push(tip);
         stems.push(base,tip);
       }
-      if(outline.length>1)this.group.add(new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(outline),
-        new THREE.LineBasicMaterial({color:colours.outline,transparent:false,opacity:1,
-          depthTest:true,depthWrite:false})
-      ));
-      if(stems.length)this.group.add(new THREE.LineSegments(
-        new THREE.BufferGeometry().setFromPoints(stems),
-        new THREE.LineBasicMaterial({color:colours.stems,transparent:false,opacity:1,
-          depthTest:true,depthWrite:false})
-      ));
+      for(let i=1;i<outline.length;i++)allOutlines.push(outline[i-1],outline[i]);
+      allStems.push(...stems);
       if(this.showCharacteristics&&typeof document!=='undefined'){
         for(const p of characteristicStations(stations,3)){
           const value=Math.abs(p.value)<1e-9?0:p.value;
@@ -229,6 +232,27 @@ export class SAPVisuals{
         }
       }
     }
+    if(filledPositions.length){
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(filledPositions,3));
+      geometry.setAttribute('color',new THREE.Float32BufferAttribute(filledColours,3));
+      geometry.computeVertexNormals();
+      const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({
+        vertexColors:true,side:THREE.DoubleSide,depthWrite:true,depthTest:true,
+        polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4
+      }));
+      mesh.name='Force diagrams - combined visible patches';
+      mesh.renderOrder=12;
+      this.group.add(mesh);
+    }
+    if(allOutlines.length)this.group.add(new THREE.LineSegments(
+      new THREE.BufferGeometry().setFromPoints(allOutlines),
+      new THREE.LineBasicMaterial({color:colours.outline,depthTest:true,depthWrite:false})
+    ));
+    if(allStems.length)this.group.add(new THREE.LineSegments(
+      new THREE.BufferGeometry().setFromPoints(allStems),
+      new THREE.LineBasicMaterial({color:colours.stems,depthTest:true,depthWrite:false})
+    ));
   }
   makeLabel(label,foreground='#f9e9c1'){
     const canvas=document.createElement('canvas');
