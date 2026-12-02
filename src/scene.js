@@ -6,7 +6,7 @@ import {withXRTestMode} from './xr-ab-diagnostics.mjs';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { caseNodes, makeDisplacementSampler, maxDisplacement, selectedLoads, loadMagnitude, analyticalNodePositions, areaEdges } from './results.mjs';
 import { StructuralXRControls } from './xr-controls.js';
-import {isTerrainElement,displayModeVisibility} from './view-filters.mjs';
+import {isTerrainElement,displayModeVisibility,shouldRenderDeformedLayer} from './view-filters.mjs';
 import {makeStructuralGroundGrid,makeColumnFootMarkers} from './ground-reference.js';
 import {makeBeamFieldSampler} from './beam-field.mjs';
 import {sessionOptions} from './xr-session-config.mjs';
@@ -191,8 +191,8 @@ export class StructuralScene {
     for(const piece of items){
       const originalGeom=piece.geometry;
       const copiedGeom=originalGeom.clone();
-      const origMat=new THREE.MeshStandardMaterial({color:piece.color??0xb2c7d1,side:THREE.DoubleSide,roughness:.77,transparent:true,opacity:1,depthWrite:true});
-      const displacedMat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide,roughness:.54,metalness:.04});
+      const origMat=new THREE.MeshStandardMaterial({color:piece.color??0xb2c7d1,side:THREE.DoubleSide,roughness:.77,transparent:false,opacity:1,depthWrite:true,forceSinglePass:true});
+      const displacedMat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide,roughness:.54,metalness:.04,forceSinglePass:true});
       const a=new THREE.Mesh(originalGeom,origMat),b=new THREE.Mesh(copiedGeom,displacedMat);
       a.userData={name:piece.name,guid:piece.guid,expressId:piece.expressId,ifcType:piece.ifcType,
         faceNames:piece.faceNames};
@@ -317,7 +317,8 @@ export class StructuralScene {
       hideGround:this.hideGround,showOriginal:this.showOriginal,
       showDeformed:this.showDeformed,hasCases:hasCases||isModal});
     this.originalGroup.visible=visibility.original;
-    this.deformedGroup.visible=isModal&&!this.showSAPOnly?this.showDeformed:visibility.deformed;
+    this.deformedGroup.visible=shouldRenderDeformedLayer({view,showDeformed:this.showDeformed,
+      hasCases,hasModalShape:isModal,showSAPOnly:this.showSAPOnly});
     for(const part of this.parts){
       const visible=!(this.hideGround&&part.terrain)&&
         (!this.showStructureOnly||part.structural!==false);
