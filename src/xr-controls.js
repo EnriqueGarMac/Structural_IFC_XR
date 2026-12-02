@@ -639,7 +639,7 @@ export class StructuralXRControls {
       }
     }else if(this.page==='layers'){
       btn('back','‹ Volver',38,117,230,66);
-      btn('xr-bim-batch','AGRUPACIÓN BIM: '+(app.xrStaticBatchEnabled?'ACTIVA':'DESACTIVADA'),38,154,692,57);
+      btn('xr-bim-batch','AGRUPACIÓN BIM: '+(app.xrStaticBatchEnabled?'ACTIVA':'DESACTIVADA'),280,117,450,66);
       txt('CAPAS / VISUALIZACIÓN',38,224,28,'#e1f7fc');
       btn('sap-only',app.showSAPOnly?'Mostrar modelo BIM':'Solo modelo de cálculo',
         38,277,692,66,true);
@@ -656,6 +656,8 @@ export class StructuralXRControls {
         '%  ·  siguiente nivel',38,925,692,66,true);
       btn('palette:results','ESCALA DE RESULTADOS: '+
         (FORCE_PALETTES[app.sapVisuals?.palette]?.label??'Clásica'),38,1000,692,66);
+      const batch=app.xrStaticBatch;
+      txt('BIM GPU: '+(batch?.count??0)+' elementos / '+(batch?.meshes?.length??0)+' lotes',38,1090,15,'#a8d6e3');
     }else if(this.page==='placement' && app.xrMode==='vr'){
       btn('back','‹ Volver',38,117,230,66);
       txt('ESTUDIO VIRTUAL · VR',38,219,29,'#e4f8ff');
