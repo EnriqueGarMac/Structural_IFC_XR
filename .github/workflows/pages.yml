@@ -51,8 +51,16 @@ jobs:
           for attempt in $(seq 1 15); do
             count=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "github-pages" and .expired == false)] | length')
             if [ "$count" = "1" ]; then
-              echo "Artefacto github-pages disponible."
-              exit 0
+              # Artifact metadata is eventually consistent across the Actions
+              # and Pages endpoints. A successful gh api listing is not yet
+              # enough for actions/deploy-pages to resolve it immediately.
+              echo "Artefacto indexado en Actions. Sincronizando con Pages..."
+              sleep 15
+              verified=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "github-pages" and .expired == false)] | length')
+              if [ "$verified" = "1" ]; then
+                echo "Artefacto github-pages disponible para publicar."
+                exit 0
+              fi
             fi
             if [ "$count" -gt 1 ]; then
               echo "::error::Hay varios artefactos github-pages en esta ejecución; crear una ejecución nueva."
