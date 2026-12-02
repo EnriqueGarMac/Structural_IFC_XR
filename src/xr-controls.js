@@ -1,5 +1,6 @@
 import {PTVXRQuiz,PTV_XR_TOTAL} from './ptv-xr-quiz.mjs';
 import {nextXRTestMode} from './xr-ab-diagnostics.mjs';
+import {xrPickableMeshes} from './xr-pickables.mjs';
 import * as THREE from 'three';
 import {clamp,rotateIndex,snapModelSize,isValidHorizontalHit,caseLabel,nextUniquePattern,
   amplificationFromSliderX,sliderXFromAmplification} from './xr-logic.mjs';
@@ -303,11 +304,10 @@ export class StructuralXRControls {
     }
     // Trigger directly on structural geometry: select element and rotate
     // the entire IFC/SAP overlay according to the controller orientation.
-    const picks=this._ray(controller).intersectObjects([
-      ...(this.app.originalGroup.visible?this.app.originalGroup.children.filter(x=>x.visible):[]),
-      ...(this.app.deformedGroup.visible?this.app.deformedGroup.children.filter(x=>x.visible):[])
-    ],false);
-    const hit=picks.find(x=>x.object.visible);
+    // The render batch hides individual meshes, but they must remain
+    // available as precise raycast proxies for IFC GUID/expressID selection.
+    const picks=this._ray(controller).intersectObjects(xrPickableMeshes(this.app),false);
+    const hit=picks[0];
     if(hit){
       const item=hit.object.userData;
       this.selected=item?.name||'Elemento IFC';
