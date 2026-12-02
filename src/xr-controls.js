@@ -639,6 +639,7 @@ export class StructuralXRControls {
       }
     }else if(this.page==='layers'){
       btn('back','‹ Volver',38,117,230,66);
+      btn('xr-bim-batch','AGRUPACIÓN BIM: '+(app.xrStaticBatchEnabled?'ACTIVA':'DESACTIVADA'),38,154,692,57);
       txt('CAPAS / VISUALIZACIÓN',38,224,28,'#e1f7fc');
       btn('sap-only',app.showSAPOnly?'Mostrar modelo BIM':'Solo modelo de cálculo',
         38,277,692,66,true);
@@ -894,6 +895,12 @@ export class StructuralXRControls {
         slider.value=String(Math.round((1-next)*100));
         slider.dispatchEvent(new Event('input'));
       }
+    }
+    else if(id==='xr-bim-batch'){
+      app.xrStaticBatchEnabled=!app.xrStaticBatchEnabled;
+      if(app.xrStaticBatchEnabled)app.xrStaticBatch?.refresh();
+      else app.xrStaticBatch?.clear();
+      this.notice='Agrupación BIM '+(app.xrStaticBatchEnabled?'activada':'desactivada')+'. Compara FPS y draw calls.';
     }
     else if(id==='xr-test'){
       app.xrTestMode=nextXRTestMode(app.xrTestMode);
