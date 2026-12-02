@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -41,6 +42,26 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
+      # GitHub's artifact API may not expose an upload immediately.
+      # Do not call deploy-pages until exactly one current-run artifact is indexed.
+      - name: Comprobar disponibilidad del artefacto
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in $(seq 1 15); do
+            count=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "github-pages" and .expired == false)] | length')
+            if [ "$count" = "1" ]; then
+              echo "Artefacto github-pages disponible."
+              exit 0
+            fi
+            if [ "$count" -gt 1 ]; then
+              echo "::error::Hay varios artefactos github-pages en esta ejecución; crear una ejecución nueva."
+              exit 1
+            fi
+            sleep 3
+          done
+          echo "::error::El artefacto github-pages no se ha indexado."
+          exit 1
       - name: Publicar
         id: deployment
         uses: actions/deploy-pages@v4
