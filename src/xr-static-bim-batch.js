@@ -13,9 +13,9 @@ function materialKey(mat){
   return [mat.transparent?'t':'o',mat.opacity.toFixed(3),
     mat.depthWrite?'z':'n',mat.side].join(':');
 }
-function newMaterial(mat){
+function newMaterial(mat,vertexColors=true){
   return new THREE.MeshStandardMaterial({
-    color:0xffffff,vertexColors:true,side:mat.side,roughness:mat.roughness,
+    color:0xffffff,vertexColors,side:mat.side,roughness:mat.roughness,
     metalness:mat.metalness,transparent:mat.transparent,opacity:mat.opacity,
     depthWrite:mat.depthWrite,depthTest:mat.depthTest,forceSinglePass:true
   });
@@ -75,7 +75,7 @@ function makeMerged(parts,material){
 }
 function makeInstanced(parts,material){
   const source=parts[0].instanceGeometry;
-  const mesh=new THREE.InstancedMesh(source,newMaterial(material),parts.length);
+  const mesh=new THREE.InstancedMesh(source,newMaterial(material,false),parts.length);
   const c=new THREE.Color();
   for(let i=0;i<parts.length;i++){
     mesh.setMatrixAt(i,parts[i].instanceMatrix);
@@ -173,7 +173,8 @@ export class XRStaticBIMBatch {
       this.meshes=stagedMeshes;
       this.mesh=stagedMeshes[0];
       // Preserve source order so sync can detect changes cheaply.
-      this.members=candidates.filter(part=>stagedMembers.includes(part));
+      const stagedSet=new Set(stagedMembers);
+      this.members=candidates.filter(part=>stagedSet.has(part));
       this.memberSet=new Set(this.members);
       this.signatures=this.members.map(part=>materialKey(part.orig.material));
       this.count=this.members.length;
