@@ -21,3 +21,16 @@ export function displayModeVisibility({showSAPOnly=false,hideGround=true,showOri
     frames:true
   };
 }
+
+/**
+ * Results that represent forces/reactions need the reference geometry, not an
+ * additional coloured/deformed copy of every IFC element. Keep that copy
+ * available only for displacement and modal views (and user opt-in visibility).
+ */
+export function shouldRenderDeformedLayer({view='deformation',showDeformed=true,
+  hasCases=false,hasModalShape=false,showSAPOnly=false}={}){
+  if(showSAPOnly||!showDeformed)return false;
+  if(view==='deformation')return hasCases;
+  if(view==='modes'||view==='buckling')return hasModalShape;
+  return false;
+}
