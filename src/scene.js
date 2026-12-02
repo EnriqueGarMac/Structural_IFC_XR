@@ -103,9 +103,8 @@ export class StructuralScene {
     this.xrTestMode='normal';
     this.xrDrawSampler=new XRDrawSampler(this);
     this.xrStaticBatch=new XRStaticBIMBatch(this);
-    // The global BIM merge harms spatial culling on some Quest scenes.
-    // Default to per-part rendering; opt in for measured A/B comparison.
-    this.xrStaticBatchEnabled=false;
+    // Spatially partitioned IFC batches; disable in Quest menu for A/B tests.
+    this.xrStaticBatchEnabled=true;
     this._xrPerfStart=0;this._xrPerfFrames=0;
     this.renderer.setAnimationLoop((time,frame)=>{
       if(this.isXR){
@@ -184,6 +183,11 @@ export class StructuralScene {
   setModel(items){
     // Remove any XR-only merged mesh before disposing the original model.
     this.xrStaticBatch?.clear();
+    // Shared source geometries live across IFC realignment, but are released
+    // when an entirely different model replaces them.
+    const nextSources=new Set(items.map(p=>p.instanceGeometry).filter(Boolean));
+    for(const source of this._instanceSources||[])if(!nextSources.has(source))source.dispose();
+    this._instanceSources=nextSources;
     this.clearGroup(this.originalGroup);this.clearGroup(this.deformedGroup);this.clearGroup(this.loadsGroup);this.clearGroup(this.framesGroup);
     this.parts=[];
     const bbox=new THREE.Box3(),allBounds=new THREE.Box3();
@@ -217,6 +221,9 @@ export class StructuralScene {
         ifcType:piece.ifcType??null,
         analysisIncluded:piece.analysisIncluded??null,
         baseColor:piece.color??0xb2c7d1,
+        instanceGeometry:piece.instanceGeometry??null,
+        instanceMatrix:piece.instanceMatrix??null,
+        geometryExpressID:piece.geometryExpressID??null,
         base:originalGeom.getAttribute('position').array.slice(),name:piece.name});
     }
     if(allBounds.isEmpty())throw new Error('No se ha recibido geometría 3D.');
