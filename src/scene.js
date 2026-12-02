@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {xrSceneInventory} from './xr-scene-inventory.mjs';
 import {XRDrawSampler} from './xr-draw-sampler.mjs';
+import {XRStaticBIMBatch} from './xr-static-bim-batch.js';
 import {withXRTestMode} from './xr-ab-diagnostics.mjs';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { caseNodes, makeDisplacementSampler, maxDisplacement, selectedLoads, loadMagnitude, analyticalNodePositions, areaEdges } from './results.mjs';
@@ -101,6 +102,7 @@ export class StructuralScene {
     this.xrInventory=null;
     this.xrTestMode='normal';
     this.xrDrawSampler=new XRDrawSampler(this);
+    this.xrStaticBatch=new XRStaticBIMBatch(this);
     this._xrPerfStart=0;this._xrPerfFrames=0;
     this.renderer.setAnimationLoop((time,frame)=>{
       if(this.isXR){
@@ -177,6 +179,8 @@ export class StructuralScene {
     }
   }
   setModel(items){
+    // Remove any XR-only merged mesh before disposing the original model.
+    this.xrStaticBatch?.clear();
     this.clearGroup(this.originalGroup);this.clearGroup(this.deformedGroup);this.clearGroup(this.loadsGroup);this.clearGroup(this.framesGroup);
     this.parts=[];
     const bbox=new THREE.Box3(),allBounds=new THREE.Box3();
@@ -385,6 +389,9 @@ export class StructuralScene {
     this.sapVisuals?.updateLegend();
     this.reactionVisuals?.updateLegend();
     this.webSun?.update();
+    // Keep XR batching synchronized after materials and visibility are set.
+    // The existing merged geometry is reused when only amplitude changes.
+    this.xrStaticBatch?.sync();
   }
   updateOverlays(){
     this.clearGroup(this.loadsGroup);this.clearGroup(this.framesGroup);this.clearGroup(this.supportGroup);
@@ -839,7 +846,8 @@ export class StructuralScene {
     this.groundMarkers.visible=false;
     this.controls.enabled=false;
     session.addEventListener('end',()=>{
-          this.xrSession=null;this.isXR=false;this.xrMode=null;this.arAnchorPoint=null;
+      this.xrStaticBatch.clear();
+      this.xrSession=null;this.isXR=false;this.xrMode=null;this.arAnchorPoint=null;
       this.vrEnvironment.visible=false;
       this.stopMobileAR();
       this.xrControls.stop();
@@ -858,7 +866,9 @@ export class StructuralScene {
         this.worldRoot.quaternion.copy(this.xrControls.baseQuat);
         await this.startMobileAR(session);
       }else this.xrControls.start(session);
-        }catch(err){
+      // Built once on session entry, not every rendered frame.
+      this.xrStaticBatch.refresh();
+    }catch(err){
       await session.end().catch(()=>{});
       throw err;
     }
