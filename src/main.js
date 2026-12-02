@@ -68,7 +68,12 @@ function alignIFC(results,notify=true){
     findBestAlignment(originalIFC,results,mode);
   const matrix=educationalPair?new THREE.Matrix4():
     new THREE.Matrix4().set(...makeIFCTransformElements(fit));
-  const transformed=originalIFC.map(piece=>({...piece,geometry:piece.geometry.clone().applyMatrix4(matrix)}));
+  const transformed=originalIFC.map(piece=>({
+    ...piece,
+    geometry:piece.geometry.clone().applyMatrix4(matrix),
+    // Keep GPU instances aligned to the same engineering coordinate system.
+    instanceMatrix:piece.instanceMatrix?matrix.clone().multiply(piece.instanceMatrix):null
+  }));
   app.setResults(null);
   app.setModel(transformed);
   app.setResults(results);
