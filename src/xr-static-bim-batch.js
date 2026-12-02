@@ -6,8 +6,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 // Structural elements and the deformed layer are deliberately not batched.
 export class XRStaticBIMBatch {
   constructor(app){this.app=app;this.mesh=null;this.members=[];this.count=0;}
-  clear(){
-    for(const part of this.members)part.orig.visible=true;
+  clear(restoreVisibility=true){
+    if(restoreVisibility)for(const part of this.members)part.orig.visible=true;
     this.members=[];
     if(this.mesh){
       this.mesh.parent?.remove(this.mesh);
@@ -17,18 +17,35 @@ export class XRStaticBIMBatch {
     }
     this.count=0;
   }
-  refresh(){
-    this.clear();
+  candidates(){
     const app=this.app;
     if(!app.isXR||app.mobileAR||app.bridgeCompetition?.active||
-      !app.originalGroup.visible)return;
-    const candidates=app.parts.filter(p=>
+      !app.originalGroup.visible)return [];
+    return app.parts.filter(p=>
       // Imported IFC parts do not always provide a structural flag (null).
       // Only explicitly structural elements must remain individual.
       p.structural!==true&&p.orig.visible&&p.orig.geometry?.getAttribute('position')&&
       p.orig.geometry.getAttribute('normal')&&p.orig.material?.isMeshStandardMaterial&&
       !p.orig.material.transparent&&p.orig.material.opacity>=.999&&
       !p.orig.material.map&&p.orig.material.side===THREE.DoubleSide);
+  }
+  // Visualization updates rewrite per-element visibility/opacity. Reuse the
+  // existing GPU batch when eligibility and membership are unchanged, rather
+  // than rebuilding it on every deformation-amplitude slider input.
+  sync(){
+    const candidates=this.candidates();
+    if(this.mesh&&this.members.length===candidates.length&&
+      candidates.every((p,i)=>p===this.members[i])){
+      for(const p of this.members)p.orig.visible=false;
+      return;
+    }
+    // The visibility policy has already been recalculated by the caller.
+    this.refresh(false);
+  }
+  refresh(restoreVisibility=true){
+    this.clear(restoreVisibility);
+    const app=this.app;
+    const candidates=this.candidates();
     if(candidates.length<24)return;
     const geometries=[];
     try{
