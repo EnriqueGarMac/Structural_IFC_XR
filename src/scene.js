@@ -851,6 +851,10 @@ export class StructuralScene {
     this.mobileAR=mobile;
     this.xrSession=session;
     this.isXR=true;
+    // Refresh force label density for headset rendering without changing the
+    // force values or the ability to inspect every station with the ray.
+    if(this.sapVisuals?.view==='forces')this.sapVisuals.refresh();
+    if(this.teachingForceRenderer?.view==='forces')this.teachingForceRenderer.refresh();
     this.renderer.shadowMap.enabled=false;
     this.webSun.update();
     this.vrEnvironment.visible=mode==='vr';
@@ -863,6 +867,8 @@ export class StructuralScene {
       this.vrEnvironment.visible=false;
       this.stopMobileAR();
       this.xrControls.stop();
+      if(this.sapVisuals?.view==='forces')this.sapVisuals.refresh();
+      if(this.teachingForceRenderer?.view==='forces')this.teachingForceRenderer.refresh();
       this.grid.visible=this.showAxes&&!this.showSAPOnly;
       this.groundMarkers.visible=this.grid.visible;
       this.controls.enabled=true;
