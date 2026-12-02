@@ -23,7 +23,9 @@ export class XRStaticBIMBatch {
     if(!app.isXR||app.mobileAR||app.bridgeCompetition?.active||
       !app.originalGroup.visible)return;
     const candidates=app.parts.filter(p=>
-      p.structural===false&&p.orig.visible&&p.orig.geometry?.getAttribute('position')&&
+      // Imported IFC parts do not always provide a structural flag (null).
+      // Only explicitly structural elements must remain individual.
+      p.structural!==true&&p.orig.visible&&p.orig.geometry?.getAttribute('position')&&
       p.orig.geometry.getAttribute('normal')&&p.orig.material?.isMeshStandardMaterial&&
       !p.orig.material.transparent&&p.orig.material.opacity>=.999&&
       !p.orig.material.map&&p.orig.material.side===THREE.DoubleSide);
@@ -57,7 +59,10 @@ export class XRStaticBIMBatch {
         color:0xffffff,vertexColors:true,side:THREE.DoubleSide,roughness:.77
       }));
       this.mesh.name='XR static BIM render batch';
-      this.mesh.frustumCulled=false;
+      // Culling the combined mesh is essential when the user looks away:
+      // otherwise the entire BIM batch would still be submitted to the GPU.
+      merged.computeBoundingSphere();
+      this.mesh.frustumCulled=true;
       app.originalGroup.add(this.mesh);
       this.members=candidates;
       for(const p of candidates)p.orig.visible=false;
