@@ -44,6 +44,7 @@ export function setupTeachingAnalysis(app,{selectWorkspace}={}){
   // Dedicated renderers but the SAME implementations as the main SAP view.
   // The proxy prevents teaching data from overwriting the imported SAP model.
   const proxy={contentRoot:app.contentRoot,worldRoot:app.worldRoot,
+    get isXR(){return app.isXR;},
     scene:app.scene,offset:[0,0,0],maxSize:1,caseName:TEACHING_CASE,
     results:null,xrControls:app.xrControls,
     clearGroup:group=>app.clearGroup(group),
