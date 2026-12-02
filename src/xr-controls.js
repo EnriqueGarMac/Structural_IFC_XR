@@ -377,7 +377,10 @@ export class StructuralXRControls {
     rounded(c,15,15,W-30,86,15,'#164450');
     const {btn,txt}=this._buttons();
     txt('IMIS · STRUCTURAL XR',35,55,30,uiColour.accent);
-    txt('ARRASTRAR',722,55,17,'#b0d3df','right');
+    // In-headset A/B isolation: compare the live draw-call counter with
+    // the model, with just BIM and without BIM before changing quality.
+    if(this.app?.isXR)btn('xr-test','A/B '+(this.app.xrTestMode||'normal'),515,27,225,59);
+    else txt('ARRASTRAR',722,55,17,'#b0d3df','right');
     if(this.app?.isXR&&this.app.xrPerf){
       const p=this.app.xrPerf;
       txt('XR '+p.fps+' FPS · '+p.calls+' draw · '+p.triangles+' tri · '+p.geometries+' geom',38,112,16,
