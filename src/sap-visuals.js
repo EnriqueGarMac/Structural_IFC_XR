@@ -5,6 +5,7 @@ import {FORCE_COMPONENTS,readForceStations,forceSegments,characteristicStations,
   makeForcePatchCoordinates,forceReadoutFromPoint} from './force-diagrams.mjs';
 import {forcePalette,forceSignColour,FORCE_PALETTES,cssForceGradient,resultColourHex,cssResultGradient} from './visual-palettes.mjs';
 import {forceSectionMarker} from './force-section-marker.mjs';
+import {shouldDrawForceLabel} from './xr-force-label-budget.mjs';
 
 // Fallback geometry: analytical frame rods, not exact section extrusions.
 export function makeSAPGeometry(results){
@@ -156,7 +157,7 @@ export class SAPVisuals{
     // One visible mesh for every force-sign zone, plus one draw call per line
     // layer. Keep individual hidden patch meshes for exact element picking.
     const filledPositions=[],filledColours=[],allOutlines=[],allStems=[];
-    for(const f of r.frames){
+    for(const [frameIndex,f] of r.frames.entries()){
       const a=nodes.get(f.i),b=nodes.get(f.j);
       if(!a||!b)continue;
       const beam=b.clone().sub(a),L=beam.length();if(L<1e-10)continue;
@@ -213,8 +214,10 @@ export class SAPVisuals{
       }
       for(let i=1;i<outline.length;i++)allOutlines.push(outline[i-1],outline[i]);
       allStems.push(...stems);
-      if(this.showCharacteristics&&typeof document!=='undefined'){
-        for(const p of characteristicStations(stations,3)){
+      if(shouldDrawForceLabel(frameIndex,r.frames.length,
+        {isXR:this.app.isXR,enabled:this.showCharacteristics})&&
+        typeof document!=='undefined'){
+        for(const p of characteristicStations(stations,this.app.isXR?1:3)){
           const value=Math.abs(p.value)<1e-9?0:p.value;
           const sign=value>0?'+':'';
           const line='B'+f.id+' '+p.role+' · '+sign+value.toFixed(2)+' '+unit;
