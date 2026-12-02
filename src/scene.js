@@ -103,6 +103,9 @@ export class StructuralScene {
     this.xrTestMode='normal';
     this.xrDrawSampler=new XRDrawSampler(this);
     this.xrStaticBatch=new XRStaticBIMBatch(this);
+    // The global BIM merge harms spatial culling on some Quest scenes.
+    // Default to per-part rendering; opt in for measured A/B comparison.
+    this.xrStaticBatchEnabled=false;
     this._xrPerfStart=0;this._xrPerfFrames=0;
     this.renderer.setAnimationLoop((time,frame)=>{
       if(this.isXR){
@@ -391,7 +394,8 @@ export class StructuralScene {
     this.webSun?.update();
     // Keep XR batching synchronized after materials and visibility are set.
     // The existing merged geometry is reused when only amplitude changes.
-    this.xrStaticBatch?.sync();
+    if(this.xrStaticBatchEnabled)this.xrStaticBatch?.sync();
+    else if(this.xrStaticBatch?.mesh)this.xrStaticBatch.clear();
   }
   updateOverlays(){
     this.clearGroup(this.loadsGroup);this.clearGroup(this.framesGroup);this.clearGroup(this.supportGroup);
@@ -867,7 +871,7 @@ export class StructuralScene {
         await this.startMobileAR(session);
       }else this.xrControls.start(session);
       // Built once on session entry, not every rendered frame.
-      this.xrStaticBatch.refresh();
+      if(this.xrStaticBatchEnabled)this.xrStaticBatch.refresh();
     }catch(err){
       await session.end().catch(()=>{});
       throw err;
