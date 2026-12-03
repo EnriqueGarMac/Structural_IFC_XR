@@ -641,6 +641,14 @@ export class StructuralXRControls {
       btn('back','‹ Volver',38,117,230,66);
       btn('xr-bim-batch','AGRUPACIÓN BIM: '+(app.xrStaticBatchEnabled?'ACTIVA':'DESACTIVADA'),280,117,450,66);
       txt('CAPAS / VISUALIZACIÓN',38,224,28,'#e1f7fc');
+      btn('benchmark',app.benchmark?.active?'DETENER BENCHMARK':'BENCHMARK FPS',
+        444,198,286,55,true);
+      if(app.benchmark?.active){
+        const p=app.benchmark.status;
+        txt('BENCH '+(p.completed+1)+'/'+p.total+' · '+p.label,38,260,14,'#a8e7dd');
+      }else if(app.benchmark?.report){
+        txt('BENCHMARK LISTO · DESCARGAR AL SALIR DE XR',38,260,14,'#a8e7dd');
+      }
       btn('sap-only',app.showSAPOnly?'Mostrar modelo BIM':'Solo modelo de cálculo',
         38,277,692,66,true);
       btn('terrain',app.hideGround?'Terreno: OCULTO':'Terreno: VISIBLE',38,349,692,66);
@@ -897,6 +905,17 @@ export class StructuralXRControls {
         slider.value=String(Math.round((1-next)*100));
         slider.dispatchEvent(new Event('input'));
       }
+    }
+    else if(id==='benchmark'){
+      if(app.benchmark?.active){
+        app.benchmark.cancel();
+        this.notice='Benchmark cancelado. Se ha restaurado la maqueta.';
+      }else{
+        this.notice=app.benchmark?.start()?
+          'Benchmark iniciado. Mantén la cabeza y los mandos quietos.':
+          'Carga un modelo para iniciar la prueba.';
+      }
+      this.dirty=true;
     }
     else if(id==='xr-bim-batch'){
       app.xrStaticBatchEnabled=!app.xrStaticBatchEnabled;
