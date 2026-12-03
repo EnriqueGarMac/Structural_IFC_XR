@@ -73,7 +73,10 @@ export function setupQuestDesktopPreview(app){
       ' triángulos · '+(p?.geometries??'—')+' geometrías';
     const draw=app.xrDrawSampler?.last;
     const count=app.xrStaticBatch?.count??0,meshes=app.xrStaticBatch?.meshes?.length??0;
+    const loadStats=app.loadBatchStats;
     layers.textContent='BIM GPU: '+count+' elementos / '+meshes+' lotes'+
+      ' · Cargas: '+(app.optimizedLoadsEnabled?'agrupadas':'individuales')+
+      (loadStats?' ('+loadStats.arrows+' flechas / '+loadStats.drawObjects+' objetos)':'')+
       (draw?.byLayer?' · Draws: '+Object.entries(draw.byLayer)
         .map(([key,value])=>key+' '+value).join(' · '):'');
   };
