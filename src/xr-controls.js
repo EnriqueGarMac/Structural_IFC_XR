@@ -10,6 +10,7 @@ import {nextXRIFCOpacity} from './ifc-opacity.mjs';
 import {formatAmplification} from './deformation-scale.mjs';
 import {bucklingSummary} from './results.mjs';
 import {isControlActive} from './view-controls.mjs';
+import {shouldRenderLoadArrows} from './view-filters.mjs';
 import {FORCE_PALETTES,nextPalette} from './visual-palettes.mjs';
 import {placeModelOnSurface,matchingTablePlane,tableFitSize} from './ar-placement.mjs';
 import {BridgeRoomScan,applyBridgeGapPlacement} from './bridge-table-detection.mjs';
@@ -749,8 +750,15 @@ export class StructuralXRControls {
       btn('terrain',app.hideGround?'Terreno: OCULTO':'Terreno: VISIBLE',38,349,692,66);
       btn('original','IFC: '+(app.showOriginal?'VISIBLE':'OCULTO'),38,421,692,66);
       btn('deformed','Deformada: '+(app.showDeformed?'visible':'oculta'),38,493,692,66);
-      btn('loads','CARGAS: '+(app.showLoads?'VISIBLES':'OCULTAS'),38,565,334,66);
-      btn('load-batch','FLECHAS: '+(app.optimizedLoadsEnabled?'AGRUPADAS':'INDIVIDUALES'),394,565,336,66);
+      const structuralLoads=shouldRenderLoadArrows({
+        showLoads:true,showSAPOnly:app.showSAPOnly,showStructureOnly:app.showStructureOnly
+      });
+      btn('loads',structuralLoads?
+        'CARGAS: '+(app.showLoads?'VISIBLES':'OCULTAS'):
+        'CARGAS: SOLO ESTRUCTURA',38,565,334,66,false,structuralLoads);
+      btn('load-batch',structuralLoads?
+        'FLECHAS: '+(app.optimizedLoadsEnabled?'AGRUPADAS':'INDIVIDUALES'):
+        'FLECHAS: NO APLICABLE',394,565,336,66,false,structuralLoads);
       btn('frames','Barras: '+(app.showFrames?'visibles':'ocultas'),38,637,692,66);
       btn('supports','Apoyos 3D: '+(app.showSupports?'visibles':'ocultos'),38,709,692,66);
       btn('axes','Ejes: '+(app.showAxes?'visibles':'ocultos'),38,781,692,66);
@@ -1014,6 +1022,11 @@ export class StructuralXRControls {
       this.dirty=true;
     }
     else if(id==='load-batch'){
+      if(!shouldRenderLoadArrows({showLoads:true,
+        showSAPOnly:app.showSAPOnly,showStructureOnly:app.showStructureOnly})){
+        this.notice='Las cargas se muestran en Solo modelo de cálculo o Solo estructura resistente.';
+        this.dirty=true;return;
+      }
       app.optimizedLoadsEnabled=!app.optimizedLoadsEnabled;
       app.updateOverlays();
       this.notice='Representación de cargas: '+(app.optimizedLoadsEnabled?
@@ -1114,6 +1127,11 @@ export class StructuralXRControls {
       const dict={loads:['showLoads','show-loads'],deformed:['showDeformed','show-displaced'],
         original:['showOriginal','show-original'],frames:['showFrames','show-frames'],supports:['showSupports','show-supports'],axes:['showAxes','show-axes']};
       const [prop,domId]=dict[id];
+      if(id==='loads'&&!shouldRenderLoadArrows({showLoads:true,
+        showSAPOnly:app.showSAPOnly,showStructureOnly:app.showStructureOnly})){
+        this.notice='Activa Solo estructura para mostrar las cargas.';
+        this.dirty=true;return;
+      }
       this.syncControl(domId,!app[prop]);
     }
     else if(id==='place'){
