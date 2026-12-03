@@ -1066,7 +1066,7 @@ export class StructuralXRControls {
     const record=this.practiceRecord,large=this.largePractice,guide=this.energyGuide,kind=this.pendingMailKind;
     const status=msg=>{if(this.practiceRecord!==record)return;const p=kind==='small'?guide:large;if(p)p.feedback=msg;this.dirty=true;};
     this.mailBusy=true;status('Enviando correo…');
-    try{await sendEnergeticsMail(record,large,{code:this.mailCode,kind});status('Correo aceptado por Gmail.');}
+    try{await sendEnergeticsMail(record,large,{code:this.mailCode,kind});status('Correo enviado. Si no llega, revisa la carpeta de correo no deseado.');}
     catch(e){status(e.message);if(e.status===401)this.mailCode='';}
     finally{if(this.practiceRecord===record){this.mailBusy=false;this.dirty=true;}}
   }
