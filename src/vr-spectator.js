@@ -40,7 +40,7 @@ export function cleanSceneState(raw){
     ev.guidedParameter={nodeId:p.nodeId,axis:p.axis,sign:p.sign,original:p.original};
   return {model:model.id,loads,visual:ev,mode:raw.mode,amp:raw.amp,
     preview:raw.preview!==false,axialLabels:raw.axialLabels===true,
-    palette:['classic','colourblind','grayscale'].includes(raw.palette)?raw.palette:'classic',
+    palette:['classic','contrast','nature','violet'].includes(raw.palette)?raw.palette:'classic',
     node:nodes.has(raw.node)?raw.node:null,bar:bars.has(raw.bar)?raw.bar:null,
     view:VIEWS.has(raw.view)?raw.view:null,reactionValues:raw.reactionValues===true};
 }
@@ -60,16 +60,18 @@ export function captureScene(app){
     view:app.teachingAnalysis?.active?$('analysis-view')?.value:null,
     reactionValues:app.teachingReactionRenderer?.showValues});
 }
-const pos=new THREE.Vector3(),eyePos=new THREE.Vector3(),orientation=new THREE.Quaternion(),rootQ=new THREE.Quaternion();
+const pos=new THREE.Vector3(),eyePos=new THREE.Vector3(),orientation=new THREE.Quaternion(),rootQ=new THREE.Quaternion(),eyeScale=new THREE.Vector3();
 export function capturePose(app){
   const camera=app.isXR?app.renderer.xr.getCamera():app.camera;
   const eyes=app.isXR?camera.cameras:null;
   if(app.isXR&&!eyes?.length)return null;
   if(eyes?.length){
     pos.set(0,0,0);
-    for(const eye of eyes)pos.add(eye.getWorldPosition(eyePos));
+    // WebXR writes eye matrixWorld using the base camera's parent. Calling
+    // getWorldPosition() on these unparented eyes could overwrite that matrix.
+    for(const eye of eyes)pos.add(eyePos.setFromMatrixPosition(eye.matrixWorld));
     pos.multiplyScalar(1/eyes.length);
-    eyes[0].getWorldQuaternion(orientation);
+    eyes[0].matrixWorld.decompose(eyePos,orientation,eyeScale);
   }else{
     camera.getWorldPosition(pos);camera.getWorldQuaternion(orientation);
   }
@@ -145,7 +147,7 @@ export function setupVRSpectator(app){
   $('stage').append(overlay);
   const find=s=>panel.querySelector(s),action=a=>find('[data-action="'+a+'"]');
   const status=msg=>find('[data-status]').textContent=msg;
-  const watchStatus=msg=>overlay.querySelector('[data-watch-status]').textContent=msg;
+  const watchStatus=msg=>{const el=overlay.querySelector('[data-watch-status]');if(el.textContent!==msg)el.textContent=msg;};
   let peer=null,role=null,room=null,generation=0,connection=null,joining=false;
   let peers=new Set(),lastSend=-Infinity,lastState='',lastFull=-Infinity,sequence=0;
   let incomingState=null,incomingPose=null,lastIncoming=0,lastSeq=-1,follow=true,hasPose=false;
@@ -170,7 +172,7 @@ export function setupVRSpectator(app){
   function leaveViewer(){
     reset();
     // Reload to restore the normal workspace without changing the saved practice.
-    const url=new URL(location.href);url.hash='';location.replace(url.href);
+    const url=new URL(location.href);url.hash='';history.replaceState(null,'',url.href);location.reload();
   }
   function setFollow(value){
     follow=value;hasPose=false;
@@ -244,7 +246,7 @@ export function setupVRSpectator(app){
           });
           connection.on('data',packet=>{
             if(epoch!==generation||packet?.v!==1||!Number.isSafeInteger(packet.seq)||packet.seq<=lastSeq)return;
-            if(packet.wait===true){lastSeq=packet.seq;lastIncoming=0;incomingPose=null;watchStatus('Esperando que el compañero abra la práctica');return;}
+            if(packet.wait===true){lastSeq=packet.seq;lastIncoming=0;incomingPose=null;hasPose=false;watchStatus('Esperando que el compañero abra la práctica');return;}
             const pose=cleanPose(packet.pose);
             if(!pose)return;
             const state=packet.state===undefined?incomingState:cleanSceneState(packet.state);
@@ -269,7 +271,9 @@ export function setupVRSpectator(app){
     }
   }
   function hostFrame(time){
-    if(role!=='host'||time-lastSend<SPECTATOR_INTERVAL_MS||!peers.size)return;
+    if(role!=='host'||!peers.size)return;
+    if(time<lastSend){lastSend=-Infinity;lastFull=-Infinity;}
+    if(time-lastSend<SPECTATOR_INTERVAL_MS)return;
     lastSend=time;
     const state=captureScene(app),pose=state&&capturePose(app);
     if(!state||!pose){
