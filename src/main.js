@@ -15,6 +15,7 @@ import {roofDemoGeometry,roofDemoResults,ROOF_DEMO,industrialTeaching} from './r
 import {exportEducationalIFC} from './ifc4-export.mjs';
 import { normalizeResults, bucklingSummary } from './results.mjs';
 import { isControlActive } from './view-controls.mjs';
+import {shouldRenderLoadArrows} from './view-filters.mjs';
 import { SAPVisuals, makeSAPGeometry } from './sap-visuals.js';
 import { ReactionVisuals } from './reaction-visuals.js';
 import { NodeDisplacementProbe,displacementLabel } from './node-displacement-probe.js';
@@ -147,6 +148,20 @@ function applyViewControls(view){
       row.classList.toggle('is-frozen',!active);
       row.title=active?'':'No aplica a esta vista de resultados';
     }
+  }
+  // An IFC with its architectural context must not display analytical
+  // arrows, even if the user's load preference remains enabled.
+  const allowed=shouldRenderLoadArrows({showLoads:true,
+    showSAPOnly:app.showSAPOnly,showStructureOnly:app.showStructureOnly});
+  const loadInput=$('show-loads');
+  const relevant=isControlActive(view,'loads');
+  loadInput.disabled=!allowed||!relevant;
+  const loadRow=loadInput.closest('.control,.range-control,.checkrow');
+  if(loadRow){
+    loadRow.classList.toggle('is-frozen',!allowed||!relevant);
+    loadRow.title=!allowed?
+      'Las cargas se muestran únicamente al activar Solo estructura resistente o Solo modelo de cálculo.':
+      relevant?'':'No aplica a esta vista de resultados';
   }
 }
 const demos={
@@ -386,6 +401,7 @@ $('ifc-opacity-scope').addEventListener('change',e=>{
 $('show-resistance-only').addEventListener('change',e=>{
   app.showStructureOnly=e.target.checked;
   app.updateVisualization();
+  applyViewControls($('analysis-view').value);
   if(!demoActive)info('El filtro solo tiene clasificación resistente completa en los ejemplos docentes.');
 });
 const showControls={ 'show-loads':'showLoads','show-displaced':'showDeformed','show-original':'showOriginal','show-frames':'showFrames','show-supports':'showSupports','show-axes':'showAxes' };
@@ -407,6 +423,7 @@ $('show-sap-only').addEventListener('change',e=>{
     return;
   }
   $('show-frames').checked=app.showFrames;
+  applyViewControls($('analysis-view').value);
   info(app.showSAPOnly?'Solo estructura visible.':'Modelo BIM y resultados visibles.');
 });
 $('hide-ground').addEventListener('change',e=>app.setHideGround(e.target.checked));
