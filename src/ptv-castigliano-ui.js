@@ -3,6 +3,7 @@ import {
   evaluateEnergeticsPart1,evaluateEnergeticsPart2,energeticsCSV
 } from './energetics-practice.mjs';
 import {trussGeometry} from './truss-experience.js';
+import {ENERGY_INITIAL_SIZE,energySize} from './energetics-xr-view.mjs';
 
 const $=id=>document.getElementById(id);
 const escapeHTML=value=>String(value??'').replace(/[&<>"']/g,c=>({
@@ -260,6 +261,11 @@ export function setupPTVCastigliano(app=null,{modelLabel=()=>{}}={}){
         throw new Error('No se pudo activar el visor de celosías.');
       if(app.benchmark?.active)app.benchmark.cancel();
       const lesson=app.trussExperience;
+      const previousEnergy=Boolean(lesson.energeticsVisual);
+      const anchor=previousEnergy?app.arAnchorPoint?.clone():null;
+      if(!previousEnergy||part===1)app.targetMeters=ENERGY_INITIAL_SIZE;
+      else app.targetMeters=energySize(app.targetMeters);
+      app.arAnchorPoint=null;
       // Configure the visibility before setModel: the reference structure
       // must not be obscured by the previous building or displaced IFC mesh.
       app.showSAPOnly=false;
@@ -277,6 +283,8 @@ export function setupPTVCastigliano(app=null,{modelLabel=()=>{}}={}){
       lesson.setModel(model,{loads:model.loads,energeticsVisual:{originalLoads:part===1,loads:true,
         bars:true,nodes:true,supports:true,labels:true,reference:true,thickness:1}});
       lesson.root.visible=true;
+      app.arAnchorPoint=anchor??null;
+      app.updateScale();
       app.updateVisualization();
       // The reference geometry is intentionally hidden in favour of the
       // interactive teaching rods; both use the same physical coordinates.

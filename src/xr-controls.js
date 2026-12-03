@@ -16,6 +16,8 @@ import {loadChoices,loadSelectionLabel} from './load-selection.mjs';
 import {shouldRenderLoadArrows} from './view-filters.mjs';
 import {FORCE_PALETTES,nextPalette} from './visual-palettes.mjs';
 import {placeModelOnSurface,matchingTablePlane,tableFitSize} from './ar-placement.mjs';
+import {ENERGY_INITIAL_SIZE,energySize,energyStickSize,paintEnergyDiagram} from './energetics-xr-view.mjs';
+import {ENERGETICS_SMALL,ENERGETICS_LARGE} from './energetics-practice.mjs';
 import {BridgeRoomScan,applyBridgeGapPlacement,bridgeGapFromHitPoints} from './bridge-table-detection.mjs';
 import {BRIDGE_SECTIONS} from './bridge-competition-solver.mjs';
 
@@ -306,14 +308,16 @@ export class StructuralXRControls {
         this.command(menuHit.item.id);return;
       }
       const input=controller.userData.xrInput;
-      const plane=(input&&this.hitByInput.get(input))||this.latestHit;
+      if(menuHit)return;
+      const energy=Boolean(this.app.trussExperience?.active&&this.app.trussExperience.energeticsVisual);
+      const plane=(input&&this.hitByInput.get(input))||(energy?null:this.latestHit);
       if(plane){
         this.app.worldRoot.quaternion.copy(this.baseQuat);
         const table=plane.table??null;
         if(table){
           const fitted=tableFitSize(this.app,table);
           if(fitted){
-            this.app.targetMeters=fitted;this.app.updateScale();
+            this.app.targetMeters=energy?energySize(Math.min(this.app.targetMeters,fitted)):fitted;this.app.updateScale();
 
           }
         }
@@ -565,64 +569,51 @@ export class StructuralXRControls {
       btn('ptv-open','03 · MÉTODOS ENERGÉTICOS · DOS PARTES',38,825,692,95,true);
       txt('Un alumno en Quest; tres calculan y debaten en móvil.',38,957,18,'#b0d5d8');
     }else if(this.page==='ptv'){
-      const quiz=this.ptvQuiz,q=quiz.current;
+      const quiz=this.ptvQuiz,q=quiz.current,model=quiz.part===2?ENERGETICS_LARGE:ENERGETICS_SMALL;
       btn('back','‹ Recursos docentes',38,117,310,64);
-      txt('MÉTODOS ENERGÉTICOS · DOS PARTES',38,215,26,'#e4f8ff');
-      txt('PARTE '+(quiz.part===2?'II':'I')+' · '+(quiz.part===2?'Computacional':'Resolución manual'),38,262,21,'#8ce9da');
+      if(!this.ptvIntro&&!quiz.done)btn('ptv-statement','VER ENUNCIADO',422,117,308,64);
+      txt('PARTE '+(quiz.part===2?'II · COMPUTACIONAL':'I · RESOLUCIÓN MANUAL'),38,213,24,'#8ce9da');
+      paintEnergyDiagram(c,model,{x:38,y:238,w:692,h:300});
       if(this.ptvIntro){
         const lines=quiz.part===2?[
-          'Celosía Pratt de 36 m de luz y 4 m de canto.',
-          '26 nudos · 49 barras · 12 paneles de 3 m.',
-          'E = 210 GPa.',
-          'Áreas: inferior 40, superior 30,',
-          'montantes 20 y diagonales 25 cm².',
-          'Cargas verticales en L02, L04, L06, L08 y L10:',
-          '18, 25, 30, 25 y 18 kN hacia abajo.',
-          'Cargas horizontales: U06 = 9 kN, U09 = 6 kN.',
+          'Celosía Pratt · 26 nudos, 49 barras. E = 210 GPa.',
+          'Áreas (cm²): cordón inferior 40, superior 30,',
+          'montantes 20 y diagonales 25.',
+          'Fz en L02, L04, L06, L08, L10:',
+          '−18, −25, −30, −25, −18 kN.',
+          'Fx(U06) = 9 kN; Fx(U09) = 6 kN.',
           'Obtén u_z(L06) por PTV y Castigliano.',
           'Contrasta con el cálculo matricial.'
         ]:[
-          'Celosía plana articulada de 5 nudos y 6 barras.',
-          'Dimensiones: 5 m de ancho y 8 m de alto.',
-          'E = 21.000 kN/cm² · A = 10 cm².',
-          'q = 3 kN/m horizontal hacia la derecha en AC.',
-          '10 kN vertical hacia abajo en C.',
-          '10√2 kN a 45° hacia abajo e izquierda en D.',
-          'Determina las reacciones y los axiles reales.',
-          'Calcula el desplazamiento horizontal de C',
-          'por el principio de los trabajos virtuales (PTV).',
-          'Calcula el desplazamiento vertical de C',
-          'mediante el teorema de Castigliano.'
+          'Celosía articulada · E = 21.000 kN/cm²; A = 10 cm².',
+          'Carga distribuida horizontal en AC: 3 kN/m.',
+          'En C: 10 kN vertical hacia abajo.',
+          'En D: 10√2 kN a 45° hacia abajo e izquierda.',
+          'Determina reacciones y esfuerzos axiles reales.',
+          'Calcula el desplazamiento horizontal de C por PTV',
+          'y el desplazamiento vertical por Castigliano.'
         ];
-        txt('ENUNCIADO',38,322,25,'#ffffff');
-        lines.forEach((line,i)=>txt(line,38,374+i*43,22,'#d7e9ef'));
+        txt('ENUNCIADO',38,570,24,'#ffffff');
+        lines.forEach((line,i)=>txt(line,38,609+i*36,22,'#d7e9ef'));
         btn('ptv-begin','COMENZAR / CONTINUAR PREGUNTAS',38,937,692,94,true);
       }else if(quiz.done){
-        txt('¡RETO COMPLETADO!',38,340,32,'#86f7d9');
-        txt('Los tres compañeros completan la hoja en el móvil.',38,423,19);
-        txt('Enviad una única entrega a enriquegm@ugr.es.',38,474,20);
-        txt('Intentos totales: '+quiz.getSummary().totalAttempts,38,535,23,'#f5d899');
-        btn('ptv-reset','Repetir reto XR',38,625,692,90);
+        txt('¡RETO COMPLETADO!',38,600,32,'#86f7d9');
+        txt('Intentos totales: '+quiz.getSummary().totalAttempts,38,660,23,'#f5d899');
+        btn('ptv-reset','Repetir reto XR',38,795,692,90);
       }else{
-        btn('ptv-statement','VER ENUNCIADO',422,117,308,64);
-        txt('PREGUNTA '+Math.min(quiz.index+1,PTV_XR_TOTAL)+' / '+PTV_XR_TOTAL,38,286,18,'#8ce9da');
-        txt(q.stage,38,325,20,'#8ce9da');
-        txt(q.title,38,363,26,'#ffffff');
-        q.help.forEach((line,i)=>txt(line,38,409+i*36,19));
+        txt('PREGUNTA '+Math.min(quiz.index+1,PTV_XR_TOTAL)+' / '+PTV_XR_TOTAL+' · '+q.stage,38,561,18,'#8ce9da');
+        txt(q.title,38,598,26,'#ffffff');
+        q.help.forEach((line,i)=>txt(line,38,634+i*29,18));
         if(q.kind==='choice'){
-          q.options.forEach(([value,label],i)=>btn('ptv-choice:'+value,
-            (quiz.value===value?'✓ ':'')+label,38,520+i*104,692,83,quiz.value===value));
+          q.options.forEach(([value,label],i)=>btn('ptv-choice:'+value,(quiz.value===value?'✓ ':'')+label,38,704+i*70,692,62,quiz.value===value));
         }else{
-          txt('RESPUESTA: '+(quiz.value||'—'),384,531,32,'#f5d899','center');
+          txt('RESPUESTA: '+(quiz.value||'—'),384,701,27,'#f5d899','center');
           const keys=['1','2','3','4','5','6','7','8','9','-','0','.'];
-          keys.forEach((key,i)=>{
-            const col=i%3,row=Math.floor(i/3);
-            btn('ptv-key:'+key,key,38+col*236,570+row*84,216,73);
-          });
-          btn('ptv-clear','BORRAR',38,914,216,60);
-          btn('ptv-backspace','⌫',274,914,216,60);
+          keys.forEach((key,i)=>btn('ptv-key:'+key,key,38+(i%4)*176,730+Math.floor(i/4)*63,164,56));
+          btn('ptv-clear','BORRAR',38,925,335,48);
+          btn('ptv-backspace','⌫',395,925,335,48);
         }
-        btn('ptv-submit','VALIDAR RESPUESTA',38,990,692,72,true);
+        btn('ptv-submit','VALIDAR RESPUESTA',38,985,692,65,true);
       }
       txt(textFit(quiz.feedback,56),38,1078,17,'#f4cda1');
     }else if(this.page==='bridge'){
@@ -865,17 +856,20 @@ export class StructuralXRControls {
     btn('ptv-thickness','GROSOR ×'+(ev?.thickness??1).toFixed(2),394,506,336,64,false,Boolean(ev));
     txt('Tamaño de la maqueta',38,610,21);
     btn('size:-','−',38,640,126,64);
-    txt(Number(this.app.targetMeters??2.5).toFixed(1)+' m',385,672,25,'#edffff','center');
+    txt(Math.round(Number(this.app.targetMeters??ENERGY_INITIAL_SIZE)*100)+' cm',385,672,25,'#edffff','center');
     btn('size:+','+',606,640,124,64);
-    btn('reset-model','RECENTRAR MODELO',38,722,692,64);
+    if(this.app.xrMode==='ar'){
+      btn('place',this.placeMode?'CANCELAR DETECCIÓN':'COLOCAR SOBRE MESA',38,722,692,64,true,this.hitAvailable);
+      txt(this.placeMode?'Apunta a la mesa y pulsa el gatillo derecho.':this.hasPlacedSurface?'Maqueta apoyada sobre la superficie.':'Elige una superficie horizontal.',38,804,19,'#8ce9da');
+    }else btn('reset-model','RECENTRAR MODELO',38,722,692,64);
     if(this.ptvQuiz.part===2){
       const views={forces:'Axiles',deformation:'Desplazamientos',reactions:'Reacciones',stress:'Tensiones',strain:'Deformación unitaria'};
       const current=$('analysis-view')?.value;
-      btn('ptv-view','RESULTADO: '+(views[current]??'Axiles'),38,798,692,64,true,Boolean(this.app.teachingAnalysis?.active));
-      btn('ptv-vis:reference','GEOMETRÍA ORIGINAL: '+(ev?.reference!==false?'SÍ':'NO'),38,874,692,64,false,Boolean(ev));
-      btn('ptv-amp:-','−',38,950,126,64);
-      txt('Amp. ×'+Number(lesson?.ampFactor??1).toFixed(1),385,982,24,'#edffff','center');
-      btn('ptv-amp:+','+',606,950,124,64);
+      btn('ptv-view','RESULTADO: '+(views[current]??'Axiles'),38,832,692,58,true,Boolean(this.app.teachingAnalysis?.active));
+      btn('ptv-vis:reference','GEOMETRÍA ORIGINAL: '+(ev?.reference!==false?'SÍ':'NO'),38,900,692,58,false,Boolean(ev));
+      btn('ptv-amp:-','−',38,968,126,58);
+      txt('Amp. ×'+Number(lesson?.ampFactor??1).toFixed(1),385,997,24,'#edffff','center');
+      btn('ptv-amp:+','+',606,968,124,58);
     }else{
       txt('Resolución manual: resultados numéricos ocultos.',38,849,21,'#8ce9da');
       txt('Gatillo izquierdo: mover ambos paneles.',38,940,20);
@@ -890,6 +884,7 @@ export class StructuralXRControls {
   command(id){
     const app=this.app;
     if(id==='back'){
+      if(this.page==='ptv'){this.placeMode=false;if(this.reticle)this.reticle.visible=false;}
       this.page=['bridge','truss','ptv'].includes(this.page)?'teaching':'main';
     }
     else if(['results','layers','placement'].includes(id))this.page=id;
@@ -897,7 +892,7 @@ export class StructuralXRControls {
     else if(id==='bridge-menu')this.page='bridge';
     else if(id==='exit'){this.session?.end();return;}
     else if(id==='ptv-open'||id==='ptv-reset'){
-      this.ptvQuiz.reset();this.ptvIntro=true;
+      this.ptvQuiz.reset();this.ptvIntro=true;this.placeMode=false;this.hasPlacedSurface=false;
       if(app.openEnergeticsPart?.(1)===true){
         this.page='ptv';this.selected='Métodos energéticos · Parte I';
         if(this.session&&this.panel)this.resetPanel();
@@ -1143,7 +1138,9 @@ export class StructuralXRControls {
       }
     }
     else if(id==='size:+'||id==='size:-'){
-      app.targetMeters=snapModelSize(app.targetMeters,id==='size:+'?.2:-.2);
+      app.targetMeters=app.trussExperience?.active&&app.trussExperience.energeticsVisual?
+        energySize(Math.round((app.targetMeters+(id==='size:+'?.025:-.025))*1000)/1000):
+        snapModelSize(app.targetMeters,id==='size:+'?.2:-.2);
       app.updateScale();
 
     }
@@ -1228,7 +1225,7 @@ export class StructuralXRControls {
     else if(id==='place'){
       if(!this.hitAvailable){this.app.onXRMessage?.('WebXR hit-test no disponible.');return;}
       this.placeMode=!this.placeMode;
-      this.latestHit=null;this.hitObservation=null;this.reticle.visible=false;
+      this.latestHit=null;this.hitObservation=null;this.hitByInput.clear();this.reticle.visible=false;
     }
     this.dirty=true;
   }
@@ -1259,6 +1256,10 @@ export class StructuralXRControls {
           this.hitByInput.set(input,item);chosen??=item;break;
         }
       }catch{/* Spatial sensing is best-effort. */}
+    }
+    if(this.page==='ptv'&&this.placeMode){
+      const right=[...this.session.inputSources].find(i=>i.handedness==='right');
+      chosen=right?this.hitByInput.get(right):null;
     }
     if(chosen){
       const previous=this.hitObservation;
@@ -1653,7 +1654,8 @@ export class StructuralXRControls {
       }else if(source.handedness==='right'&&!this.app.bridgeCompetition?.active&&Math.abs(y)>.16){
         // Continuous scaling: rounding on every frame would swallow small
         // joystick increments, so quantize the label, not the actual size.
-        const newSize=clamp(this.app.targetMeters-y*dt*1.3,0.12,5);
+        const newSize=this.app.trussExperience?.active&&this.app.trussExperience.energeticsVisual?
+          energyStickSize(this.app.targetMeters,y,dt):clamp(this.app.targetMeters-y*dt*1.3,0.12,5);
         if(Math.abs(newSize-this.app.targetMeters)>1e-6){
           this.app.targetMeters=newSize;this.app.updateScale();this.dirty=true;
 

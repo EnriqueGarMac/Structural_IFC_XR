@@ -25,6 +25,7 @@ import {visibleModelBounds,fitPerspectiveToBounds} from './camera-framing.mjs';
 import {resultColourHex,cssResultGradient} from './visual-palettes.mjs';
 import {WebSun} from './web-sun.js';
 import {placeModelOnSurface,matchingTablePlane,tableFitSize} from './ar-placement.mjs';
+import {energyModelBounds,energySize} from './energetics-xr-view.mjs';
 import {detectBridgeTableGap,applyBridgeGapPlacement,
   bridgeGapFromHitPoints} from './bridge-table-detection.mjs';
 const vector=(n)=>new THREE.Vector3(n.x,n.y,n.z);
@@ -287,7 +288,9 @@ export class StructuralScene {
   }
   updateScale(){
     if(!this.bounds)return;
-    const size=this.bounds.getSize(new THREE.Vector3());
+    const energy=this.trussExperience?.active&&this.trussExperience.energeticsVisual;
+    const size=(energy?energyModelBounds(this.trussExperience.model):this.bounds).getSize(new THREE.Vector3());
+    if(energy)this.targetMeters=energySize(this.targetMeters);
     this.maxSize=Math.max(size.x,size.y,size.z,.1);
     this.worldRoot.scale.setScalar(this.targetMeters/this.maxSize);
     if(this.isXR&&this.xrMode==='ar'&&this.arAnchorPoint)
