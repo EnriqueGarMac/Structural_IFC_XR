@@ -307,7 +307,7 @@ export class TrussExperience {
     if(ev?.guidedAxes)drawGuidedAxes(this.root,this.model);
     if(ev?.guidedDiagram)drawGuidedAxials(this.root,result,this.nodeMap,this.palette,{labels:ev.labels!==false});
     if(ev?.loads!==false&&ev?.guided){
-      drawGuidedLoads(this.root,this.loads,this.nodeMap,this.selectedNode);
+      drawGuidedLoads(this.root,this.loads,this.nodeMap,this.selectedNode,ev.guidedParameter);
     }else if(ev?.loads!==false&&ev?.originalLoads&&this.model.originalLoads){
       drawOriginalEnergyLoads(this.root,this.model,{labels:ev.labels});
     }else if(ev?.loads!==false)for(const l of this.loads){

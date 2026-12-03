@@ -40,7 +40,14 @@ export function drawGuidedSelection(group,node){
  halo.renderOrder=12002;halo.name='Halo del nudo '+node.id;
  group.add(halo);return halo;
 }
-export function drawGuidedLoads(group,loads,nodeMap,selected){
+export function drawGuidedLoads(group,loads,nodeMap,selected,parameter=null){
+ if(parameter){
+  loads=loads.map(l=>({...l}));
+  let row=loads.find(l=>l.nodeId===parameter.nodeId);
+  if(!row){row={nodeId:parameter.nodeId,fx_kN:0,fz_kN:0};loads.push(row);}
+  // Symbolic arrow uses the selected sense; numeric solver loads stay untouched.
+  row[parameter.axis==='x'?'fx_kN':'fz_kN']=parameter.sign*Math.max(1,Math.abs(parameter.original));
+ }
  const max=Math.max(1,...loads.flatMap(l=>[Math.abs(l.fx_kN),Math.abs(l.fz_kN)]));
  const arrows=new THREE.Group();arrows.name='Cargas nodales introducidas';
  for(const load of loads){
@@ -51,9 +58,10 @@ export function drawGuidedLoads(group,loads,nodeMap,selected){
    // Stop at the node surface so the cone remains visible beside the marker.
    const tip=new THREE.Vector3(n.x,-.06,n.z).addScaledVector(dir,-.21);
    const length=.72+1.05*Math.abs(value)/max,origin=tip.clone().addScaledVector(dir,-length);
-   const arrow=solidArrow(arrows,origin,dir,length,0xff945c,{radius:.058,headLength:.31,headRadius:.16,name:'Carga F'+axis.toLowerCase()+' · '+load.nodeId});
-   Object.assign(arrow.userData,{nodeId:load.nodeId,axis,value_kN:value});
-   const label=energyLabel('F'+axis.toLowerCase()+' '+Number(value.toFixed(3))+' kN',origin.clone().add(new THREE.Vector3(axis==='Z'?.64:0,0,axis==='X'?.36:0)),.34,'#ffca97');
+   const symbolic=parameter?.nodeId===load.nodeId&&parameter.axis===axis.toLowerCase();
+   const arrow=solidArrow(arrows,origin,dir,length,symbolic?0xc2a2ff:0xff945c,{radius:.058,headLength:.31,headRadius:.16,name:'Carga F'+axis.toLowerCase()+' · '+load.nodeId});
+   Object.assign(arrow.userData,{nodeId:load.nodeId,axis,value_kN:symbolic?null:value,parameter:symbolic?'P':null});
+   const label=energyLabel(symbolic?'P':'F'+axis.toLowerCase()+' '+Number(value.toFixed(3))+' kN',origin.clone().add(new THREE.Vector3(axis==='Z'?.64:0,0,axis==='X'?.36:0)),.34,symbolic?'#dbc6ff':'#ffca97');
    if(label)arrows.add(label);
   }
  }

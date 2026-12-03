@@ -877,9 +877,30 @@ export class StructuralXRControls {
   }
   paintGuidedStage(btn,txt){
     const g=this.energyGuide;if(!g)return;
-    const headings={loads:'1 · CARGAS NODALES REALES',realAxials:'2 · AXILES REALES',realReview:'2 · ESTADO REAL VALIDADO',virtualLoad:'3 · CARGA VIRTUAL',virtualAxials:'4 · AXILES VIRTUALES',displacement:'5 · DESPLAZAMIENTO',objectiveReview:'5 · DESPLAZAMIENTO VALIDADO',complete:'PARTE I COMPLETADA'};
+    const headings={loads:'1 · CARGAS NODALES REALES',realAxials:'2 · AXILES REALES',realReview:'2 · ESTADO REAL VALIDADO',virtualLoad:'3 · CARGA VIRTUAL',virtualAxials:'4 · AXILES VIRTUALES',castLoad:'CASTIGLIANO · CARGA P',castAxials:'CASTIGLIANO · AXILES N(P)',displacement:'5 · DESPLAZAMIENTO',objectiveReview:'5 · DESPLAZAMIENTO VALIDADO',complete:'PARTE I COMPLETADA'};
     txt(headings[g.stage],38,563,23,'#8ce9da');
-    if(g.loading){
+    if(g.stage==='castLoad'){
+      txt('Selecciona el nudo y la dirección de la carga P.',38,603,21);
+      txt('Se conservan las demás cargas reales.',38,637,20);
+      txt(g.node?'Nudo seleccionado: '+g.node:'Apunta a un nudo con el mando derecho.',38,688,24,'#f5d899');
+      const directions=[['x:1','+X →'],['x:-1','−X ←'],['z:1','+Z ↑'],['z:-1','−Z ↓']];
+      directions.forEach(([key,label],i)=>btn('guide-P:'+key,label,38+(i%2)*357,731+Math.floor(i/2)*67,335,58,
+        g.parameter?.nodeId===g.node&&key===g.parameter.axis+':'+g.parameter.sign,Boolean(g.node)));
+      txt(g.parameter?(g.parameter.original!==0?'Componente sustituida por P.':'Nueva fuerza P; las demás se mantienen.'):'Elige el sentido de P.',38,895,19,'#d7e9ef');
+      btn('guide-verify','VERIFICAR CARGA P',38,983,692,66,true,Boolean(g.parameter));
+    }else if(g.stage==='castAxials'){
+      txt('Calcula Nᵢ(P) = aᵢ + bᵢ P para cada barra.',38,602,21);
+      txt('a en kN; b = ∂N/∂P. Tracción +, compresión −.',38,633,19);
+      txt('BARRA',55,663,17);txt('a (kN)',340,663,18,'#8ce9da','center');txt('b (—)',607,663,18,'#8ce9da','center');
+      ENERGETICS_SMALL.bars.forEach((b,i)=>{
+        const y=680+i*48;
+        txt(b.id+' · '+b.i+'–'+b.j,55,y+20,20);
+        for(const [key,xx] of [['a:',250],['b:',517]]){
+          const id=key+b.id;btn('guide-field:'+id,String(g.castAxials[id]??'Introducir'),xx,y,213,42,g.field===id);
+        }
+      });
+      btn('guide-verify','ACEPTAR TABLA N(P)',38,983,692,66,true);
+    }else if(g.loading){
       const virtual=g.stage==='virtualLoad';
       txt(virtual?'Objetivo: u'+g.objective.axis+'(C) · '+g.objective.method:'Sustituye las cargas por fuerzas nodales equivalentes.',38,600,19);
       txt('Señala un nudo con el mando derecho.',38,628,19);
@@ -904,8 +925,8 @@ export class StructuralXRControls {
       btn('guide-verify','ACEPTAR TABLA',38,983,692,66,true);
     }else if(g.stage==='displacement'){
       txt('Objetivo: u'+g.objective.axis+'(C) · '+g.objective.method,38,626,23);
-      txt(g.objective.method==='Castigliano'?'∂U/∂Q = Σ Nᵢ (∂Nᵢ/∂Q) Lᵢ / (Eᵢ Aᵢ)':'Σ Nᵢ nᵢ Lᵢ / (Eᵢ Aᵢ) · signo según los ejes',38,671,20);
-      txt('Resultado en mm',38,720,22);
+      txt(g.isCastigliano?'Evalúa ∂U/∂P = Σ Nᵢ(P) bᵢ Lᵢ / (Eᵢ Aᵢ)':'Σ Nᵢ nᵢ Lᵢ / (Eᵢ Aᵢ) · signo según los ejes',38,671,20);
+      txt(g.isCastigliano?'P = '+g.parameter.P0+' kN · expresa u según +'+g.objective.axis.toUpperCase()+' (mm)':'Resultado en mm',38,720,22);
       btn('guide-field:delta',String(g.displacements[g.objective.axis]??'Introducir desplazamiento'),38,752,692,75,true);
       btn('guide-verify','VERIFICAR DESPLAZAMIENTO',38,983,692,66,true);
     }else if(g.review){
@@ -944,7 +965,7 @@ export class StructuralXRControls {
       txt('Nudo '+g.node+' · selecciona componente',38,216,23,'#d7e9ef');
       btn('guide-field:fx','Fx (kN)',38,245,335,65,g.field==='fx');
       btn('guide-field:fz','Fz (kN)',395,245,335,65,g.field==='fz');
-    }else txt(g.stage==='displacement'?'Desplazamiento (mm)':'Axil barra '+g.field+' (kN)',38,243,24);
+    }else txt(g.stage==='displacement'?'Desplazamiento (mm)':g.stage==='castAxials'?'Barra '+g.field.slice(2)+' · coeficiente '+g.field[0]:'Axil barra '+g.field+' (kN)',38,243,24);
     txt(textFit(g.expression||'0',34),385,373,32,'#ffdc9c','center');
     const keys=['7','8','9','/','4','5','6','*','1','2','3','-','0','.','(',')','sin(','cos(','sqrt(','+'];
     keys.forEach((key,i)=>btn('guide-key:'+key,({'*':'×','/':'÷','sqrt(':'√(', 'sin(':'sin(', 'cos(':'cos('})[key]??key,38+(i%4)*176,414+Math.floor(i/4)*75,164,64));
@@ -1038,7 +1059,8 @@ export class StructuralXRControls {
     else if(id==='ptv-statement'){this.ptvIntro=true;if(this.energyGuide)this.energyGuide.calculator=false;}
     else if(id.startsWith('guide-')&&this.ptvQuiz.part===1&&!this.ptvIntro){
       const g=this.energyGuide;if(!g)return;
-      if(id.startsWith('guide-field:'))g.edit(id.slice(12));
+      if(id.startsWith('guide-P:')){const [axis,sign]=id.slice(8).split(':');if(g.chooseParameter(axis,Number(sign)))this.syncGuidedVisual();}
+      else if(id.startsWith('guide-field:'))g.edit(id.slice(12));
       else if(id.startsWith('guide-key:'))g.key(id.slice(10));
       else if(id==='guide-calc-close')g.calculator=false;
       else if(id==='guide-calc-open'&&g.field)g.calculator=true;

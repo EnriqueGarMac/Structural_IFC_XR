@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {EnergeticsGuided,energyCalculate} from '../src/energetics-guided.mjs';
+import {EnergeticsGuided,energyCalculate,castiglianoParameter,parameterLoads} from '../src/energetics-guided.mjs';
 import {ENERGETICS_SMALL,solveEnergetics} from '../src/energetics-practice.mjs';
 test('calculator evaluates degrees, arithmetic and roots without arbitrary code',()=>{
  assert.equal(energyCalculate('10*sqrt(2)*cos(45)'),10);
@@ -19,12 +19,20 @@ test('all loads and axials must be checked before results and virtual state',()=
  assert.equal(g.canDeform,false);assert.ok(g.next());assert.deepEqual(g.visualLoads(),[]);
  for(let i=0;i<2;i++){
   const o=ENERGETICS_SMALL.objectives[i],sol=solveEnergetics(ENERGETICS_SMALL,o);
-  g.selectNode('D');g.expression='1';g.save();assert.equal(g.verify(),false);
-  g.selectNode('D');g.expression='0';g.save();
-  g.selectNode('C');g.edit(o.axis==='x'?'fx':'fz');g.expression='1';g.save();
-  assert.ok(g.verify());assert.equal(g.stage,'virtualAxials');
-  assert.equal(g.verify(),false);
-  for(const b of sol.bars){g.edit(b.id);g.expression=String(b.n);g.save();}
+  if(i===0){
+   g.selectNode('D');g.expression='1';g.save();assert.equal(g.verify(),false);
+   g.selectNode('D');g.expression='0';g.save();
+   g.selectNode('C');g.edit('fx');g.expression='1';g.save();
+   assert.ok(g.verify());assert.equal(g.stage,'virtualAxials');
+   assert.equal(g.verify(),false);
+   for(const b of sol.bars){g.edit(b.id);g.expression=String(b.n);g.save();}
+  }else{
+   assert.equal(g.stage,'castLoad');assert.deepEqual(g.visualLoads(),ENERGETICS_SMALL.loads);
+   g.selectNode('D');g.chooseParameter('z',-1);assert.equal(g.verify(),false);
+   g.selectNode('C');g.chooseParameter('z',-1);assert.ok(g.verify());
+   assert.equal(g.stage,'castAxials');assert.equal(g.parameter.P0,10);assert.equal(g.verify(),false);
+   for(const b of sol.bars){g.edit('a:'+b.id);g.expression=String(b.N_kN+10*b.n);g.save();g.edit('b:'+b.id);g.expression=String(-b.n);g.save();}
+  }
   assert.ok(g.verify());assert.equal(g.stage,'displacement');assert.equal(g.canDeform,false);
   g.edit('delta');g.expression=String(sol.ptv_mm);g.save();assert.ok(g.verify());
   assert.equal(g.canDeform,true);assert.ok(g.visualState().guidedDiagram);
@@ -48,4 +56,18 @@ test('global axes remain visible in every guided stage; selection clears on vali
  g.selectNode('D');assert.equal(g.visualState().guidedSelectedNode,'D');
  g.stage='realAxials';assert.equal(g.visualState().guidedAxes,true);
  assert.equal(g.visualState().guidedSelectedNode,null);
+});
+
+test('P replaces one component only, or adds a new one without altering other loads',()=>{
+ const loads=ENERGETICS_SMALL.loads;
+ const p=castiglianoParameter(loads,'C','z',-1);
+ assert.equal(p.P0,10);
+ assert.deepEqual(parameterLoads(loads,p,p.P0),loads);
+ const zero=parameterLoads(loads,p,0);
+ assert.equal(zero.find(l=>l.nodeId==='C').fz_kN,0);
+ assert.equal(zero.find(l=>l.nodeId==='C').fx_kN,6);
+ const newP=castiglianoParameter(loads,'B','z',1);
+ assert.equal(newP.P0,0);
+ assert.deepEqual(parameterLoads(loads,newP,2).find(l=>l.nodeId==='B'),{nodeId:'B',fx_kN:12,fz_kN:2});
+ assert.equal(loads.find(l=>l.nodeId==='C').fz_kN,-10);
 });

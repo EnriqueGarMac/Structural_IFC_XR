@@ -22,32 +22,54 @@ export function energyCalculate(expression){
   const value=sum();if(i!==s.length||!Number.isFinite(value)||Math.abs(value)>1e12)throw Error('Resultado no válido.');
   return Math.abs(value)<1e-12?0:Number(value.toPrecision(10));
 }
+// Parameterize just one signed component, never the entire nodal load.
+export function castiglianoParameter(loads,nodeId,axis,sign){
+  const component=axis==='x'?'fx_kN':'fz_kN';
+  const original=loads.find(l=>l.nodeId===nodeId)?.[component]??0;
+  return {nodeId,axis,sign,original,P0:original/sign};
+}
+export function parameterLoads(loads,p,value){
+  const out=cloneLoads(loads);
+  let row=out.find(l=>l.nodeId===p.nodeId);
+  if(!row){row={nodeId:p.nodeId,fx_kN:0,fz_kN:0};out.push(row);}
+  row[p.axis==='x'?'fx_kN':'fz_kN']=p.sign*value;
+  return out;
+}
 export class EnergeticsGuided{
   constructor(){this.reset();}
   reset(){
     this.stage='loads';this.objectiveIndex=0;this.realLoads={};this.realAxials={};
-    this.virtualLoads={};this.virtualAxials={};this.displacements={};
+    this.virtualLoads={};this.virtualAxials={};this.displacements={};this.parameter=null;this.castAxials={};
     this.node=null;this.field=null;this.expression='';this.calcError='';this.feedback='';
     this.calculator=false;this.view='real';this.diagram=false;this.deformed=false;this.amplification=3;this.inspectNodes=true;this.attempts=0;
   }
   get objective(){return model.objectives[this.objectiveIndex];}
   get solution(){return solutions[this.objectiveIndex];}
-  get loading(){return ['loads','virtualLoad'].includes(this.stage);}
+  get loading(){return ['loads','virtualLoad','castLoad'].includes(this.stage);}
+  get isCastigliano(){return this.objective.method==='Castigliano';}
   get review(){return ['realReview','objectiveReview','complete'].includes(this.stage);}
   get canDeform(){return ['objectiveReview','complete'].includes(this.stage);}
-  get canVirtualDiagram(){return this.canDeform;}
+  get canVirtualDiagram(){return this.canDeform&&!this.isCastigliano;}
   get canInspectNodes(){return this.canDeform&&this.view==='real'&&this.deformed&&this.inspectNodes;}
   get loadMap(){return this.stage==='virtualLoad'?this.virtualLoads:this.realLoads;}
   selectNode(id){
     if(!this.loading||!model.nodes.some(n=>n.id===id))return false;
-    this.node=id;this.edit('fx');return true;
+    this.node=id;
+    if(this.stage==='castLoad'){this.calculator=false;this.field=null;return true;}
+    this.edit('fx');return true;
+  }
+  chooseParameter(axis,sign){
+    if(this.stage!=='castLoad'||!this.node||!['x','z'].includes(axis)||![-1,1].includes(sign))return false;
+    this.parameter=castiglianoParameter(model.loads,this.node,axis,sign);this.feedback='';return true;
   }
   edit(field){
+    if(this.stage==='castLoad')return false;
     if(this.loading&&!this.node)return false;
     let value;
     if(this.loading&&['fx','fz'].includes(field))value=this.loadMap[this.node]?.[field];
     else if(this.stage==='realAxials'&&model.bars.some(b=>b.id===field))value=this.realAxials[field];
     else if(this.stage==='virtualAxials'&&model.bars.some(b=>b.id===field))value=this.virtualAxials[field];
+    else if(this.stage==='castAxials'&&/^[ab]:[1-6]$/.test(field))value=this.castAxials[field];
     else if(this.stage==='displacement'&&field==='delta')value=this.displacements[this.objective.axis];
     else return false;
     this.field=field;this.expression=value===undefined?'':String(value);this.calculator=true;this.calcError='';return true;
@@ -68,6 +90,7 @@ export class EnergeticsGuided{
       map[this.node]={fx:map[this.node]?.fx??0,fz:map[this.node]?.fz??0,[this.field]:n};
     }else if(this.stage==='realAxials')this.realAxials[this.field]=n;
     else if(this.stage==='virtualAxials')this.virtualAxials[this.field]=n;
+    else if(this.stage==='castAxials')this.castAxials[this.field]=n;
     else if(this.stage==='displacement')this.displacements[this.objective.axis]=n;
     if(this.loading&&this.field==='fx'){this.edit('fz');this.feedback='';return true;}
     this.field=null;this.calculator=false;this.calcError='';this.feedback='';return true;
@@ -96,11 +119,22 @@ export class EnergeticsGuided{
     }else if(this.stage==='virtualLoad'){
       ok=this.matchesLoads(this.virtualLoads,[{nodeId:o.node,fx_kN:o.axis==='x'?1:0,fz_kN:o.axis==='z'?1:0}]);
       if(ok)this.stage='virtualAxials';
+    }else if(this.stage==='castLoad'){
+      const p=this.parameter;
+      ok=Boolean(p&&p.nodeId===o.node&&p.axis===o.axis&&p.P0>=0);
+      if(ok)this.stage='castAxials';
+    }else if(this.stage==='castAxials'){
+      const p=this.parameter;
+      ok=Boolean(p)&&sol.bars.every(b=>{
+        const slope=p.sign*b.n,constant=b.N_kN-slope*p.P0;
+        return close(this.castAxials['a:'+b.id],constant,.045,.02)&&close(this.castAxials['b:'+b.id],slope,.025,.025);
+      });
+      if(ok)this.stage='displacement';
     }else if(this.stage==='virtualAxials'){
       ok=sol.bars.every(b=>close(this.virtualAxials[b.id],b.n,.025,.025));
       if(ok)this.stage='displacement';
     }else if(this.stage==='displacement'){
-      ok=close(this.displacements[o.axis],sol.ptv_mm,.015,.025);
+      ok=close(this.displacements[o.axis],this.isCastigliano?sol.castigliano_mm:sol.ptv_mm,.015,.025);
       if(ok){this.stage='objectiveReview';this.view='real';this.diagram=true;this.deformed=false;}
     }else return false;
     this.feedback=ok?'Validado.':'Revisad valores, signos, nudos y unidades.';
@@ -112,12 +146,13 @@ export class EnergeticsGuided{
       this.stage='virtualLoad';
     }else if(this.stage==='objectiveReview'){
       if(this.objectiveIndex===model.objectives.length-1){this.stage='complete';return true;}
-      this.objectiveIndex++;this.stage='virtualLoad';
+      this.objectiveIndex++;this.stage=this.isCastigliano?'castLoad':'virtualLoad';
     }else return false;
-    this.virtualLoads={};this.virtualAxials={};this.node=null;this.field=null;this.calculator=false;
-    this.view='virtual';this.diagram=false;this.deformed=false;this.feedback='';return true;
+    this.virtualLoads={};this.virtualAxials={};this.parameter=null;this.castAxials={};this.node=null;this.field=null;this.calculator=false;
+    this.view=this.isCastigliano?'real':'virtual';this.diagram=false;this.deformed=false;this.feedback='';return true;
   }
   visualLoads(){
+    if(this.isCastigliano)return cloneLoads(model.loads);
     if(this.stage==='loads')return cloneLoads(this.enteredLoads);
     if(this.stage==='virtualLoad')return cloneLoads(this.enteredLoads);
     if(['virtualAxials','displacement'].includes(this.stage)||this.review&&this.view==='virtual'){
@@ -126,6 +161,7 @@ export class EnergeticsGuided{
     return cloneLoads(model.loads);
   }
   visualState(){return {originalLoads:false,guided:true,guidedAxes:true,guidedSelectedNode:this.loading?this.node:null,
+    guidedParameter:this.isCastigliano&&!this.review?this.parameter:null,
     guidedDiagram:this.review&&this.diagram,guidedDeformed:this.canDeform&&this.view==='real'&&this.deformed,
     guidedLoadLabels:true};}
 }
