@@ -686,7 +686,7 @@ export class StructuralScene {
     if(!capability){
       st.hitTestError='El navegador no permite hit-test en esta sesión.';
       if(status)status.textContent=st.hitTestError+
-        ' Para el concurso, introduce manualmente el vano fuera de AR.';
+        ' Para el concurso, se requiere seleccionar dos apoyos; puedes practicar fuera de AR.';
       return;
     }
     try{
@@ -697,7 +697,7 @@ export class StructuralScene {
     }catch(e){
       st.hitTestError='No se pudo iniciar hit-test: '+e.message;
       if(status)status.textContent=st.hitTestError+
-        '. Comprueba los permisos de AR o introduce el vano manualmente.';
+        '. Comprueba los permisos de AR para seleccionar los apoyos.';
     }
   }
   setMobileBridgeStatus(message){
@@ -726,7 +726,7 @@ export class StructuralScene {
     if(!st.source){
       this.setMobileBridgeStatus(st.hitTestError||
         'La detección por cámara aún no está disponible. '+
-        'Prueba a mover el móvil lentamente o introduce el vano manualmente.');
+        'Prueba a mover el móvil lentamente y revisa los permisos de AR.');
       return false;
     }
     this.setMobileBridgeStatus('Medición guiada: apunta al borde interior de la primera mesa '+

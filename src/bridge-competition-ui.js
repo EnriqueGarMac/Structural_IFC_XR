@@ -290,9 +290,7 @@ export function setupBridgeCompetition(app,{selectWorkspace,clearPrevious,modelL
     }
     if(app.mobileAR){
       app.startMobileBridgeScan();
-      // The mobile scan chooses polygon detection or guided hit-test.
-      // Preserve its precise instructions instead of overwriting them
-      // with a misleading unconditional "detecting two tables" claim.
+      // Guided two-point placement is mandatory; preserve its instructions.
       return;
     }
     app.xrControls.command('bridge-scan');

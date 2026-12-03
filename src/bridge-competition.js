@@ -90,6 +90,7 @@ export class BridgeCompetitionExperience {
     clear(this.root);this.pickers=[];this.floorSurface=null;this.previewMesh=null;
   }
   setSpan(value){
+    // Legacy callers may request another span; all contest designs use 1.20 m.
     const span=BRIDGE_DEFAULTS.span_m;
     this.span_m=span;this.bestEligibleMass_kg=null;this.result=null;this.breakAnimation=null;
     this.collisionFloorZ=null;

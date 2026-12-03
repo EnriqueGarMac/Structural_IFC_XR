@@ -365,6 +365,7 @@ export class StructuralXRControls {
       }
     }
     if(this.app.bridgeCompetition?.active){
+      if(this.app.xrMode==='ar'&&!this.app.bridgeCompetition.detectedGap){this.command('bridge-scan');return;}
       const hit=this.app.bridgeCompetition.pick(this._ray(controller));
       if(hit){
         try{
@@ -918,8 +919,7 @@ export class StructuralXRControls {
       document.getElementById('bridge-start')?.click();
       this.page=app.xrMode==='ar'?'placement':'bridge';
       this.selected='Concurso de pasarelas';
-      // In mixed reality, begin looking for two tabletops as soon as the
-      // competition opens. The manual scan button remains available to retry.
+      // Mixed reality requires the student to mark both support points.
       if(app.xrMode==='ar'){
         this.roomScan.reset();this.clearScanOverlay();this.scanError='';this.bridgeScan=true;
         this.bridgeScanStable=0;
@@ -930,6 +930,7 @@ export class StructuralXRControls {
     }
     else if(id.startsWith('bridge-')){
       const bridge=app.bridgeCompetition;
+      if(app.xrMode==='ar'&&bridge?.active&&!bridge.detectedGap&&!['bridge-scan','bridge-manual','bridge-confirm'].includes(id)){this.command('bridge-scan');return;}
       if(!bridge?.active){this.notice='Abre primero el concurso.';}
       else if(id==='bridge-section:+'||id==='bridge-section:-'){
         const keys=Object.keys(BRIDGE_SECTIONS);
