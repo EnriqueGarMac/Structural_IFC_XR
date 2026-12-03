@@ -48,7 +48,7 @@ function makeHeads(items){
   if(!arrows.length)return null;
   // Share one immutable cone mesh across ALL heads, with separate transforms
   // and colours. Geometry is deliberately never attached to a shadow pass.
-  const mesh=new THREE.InstancedMesh(new THREE.ConeGeometry(.5,1,10),
+  const mesh=new THREE.InstancedMesh(new THREE.ConeGeometry(.5,1,5),
     new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,
       depthTest:true,depthWrite:true}),arrows.length);
   const matrix=new THREE.Matrix4(),rotation=new THREE.Quaternion();
