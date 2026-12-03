@@ -34,3 +34,14 @@ export function shouldRenderDeformedLayer({view='deformation',showDeformed=true,
   if(view==='modes'||view==='buckling')return hasModalShape;
   return false;
 }
+
+/**
+ * Loads are analytical annotations, not architectural IFC entities. Show them
+ * only when the user has isolated the resisting structure or calculation
+ * model. Keep the user's showLoads preference unchanged while displaying the
+ * complete BIM, so it is restored automatically in structural-only views.
+ */
+export function shouldRenderLoadArrows({showLoads=true,showSAPOnly=false,
+  showStructureOnly=false}={}){
+  return Boolean(showLoads&&(showSAPOnly||showStructureOnly));
+}
