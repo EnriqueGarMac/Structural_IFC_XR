@@ -121,7 +121,8 @@ export class StructuralScene {
       if(this.isXR){
         if(this.mobileAR)this.updateMobileAR(frame);
         else this.xrControls.update(time,frame);
-      }else this.controls.update();
+      }else if(!this.vrSpectator?.following)this.controls.update();
+      this.vrSpectator?.beforeFrame(time);
       // Competition is a standalone experience. Never render the house/IFC
       // behind the bridge: it shares worldRoot and can appear enormous in AR.
       const bridgeActive=Boolean(this.bridgeCompetition?.active);
@@ -166,6 +167,7 @@ export class StructuralScene {
         (PERFORMANCE_DIAGNOSTICS&&(this.isXR||this.desktopQuestPreview)&&time-(this._xrLastDrawCapture||0)>=5000
           ?this.xrDrawSampler.sample():null);
       withXRTestMode(this,()=>this.renderer.render(this.scene,this.camera));
+      this.vrSpectator?.afterFrame(time);
       // Capture only after the XR camera has been updated and the normal frame rendered.
       this.xrControls.captureQueuedStudentView?.();
       if(capture){
@@ -579,6 +581,7 @@ export class StructuralScene {
     this.loadBatchStats=glyphs.build(this.loadsGroup);
   }
   pickElement(evt){
+    if(this.vrSpectator?.watching)return;
     if(this.isXR||!this.pickStart||Math.hypot(this.pickStart.x-evt.clientX,this.pickStart.y-evt.clientY)>4)return;
     const r=this.renderer.domElement.getBoundingClientRect();this.mouse.set((evt.clientX-r.left)/r.width*2-1,-(evt.clientY-r.top)/r.height*2+1);
     this.pickRaycaster.setFromCamera(this.mouse,this.camera);
