@@ -3,7 +3,7 @@
 export const XR_TEST_MODES=['normal','sin-modelo','solo-bim','sin-bim'];
 export function withXRTestMode(app,render){
   const mode=app.xrTestMode||'normal';
-  if(!(app.isXR||app.benchmarkActive)||mode==='normal')return render();
+  if(!(app.isXR||app.desktopQuestPreview||app.benchmarkActive)||mode==='normal')return render();
   const saved=[];
   const hide=(object)=>{
     if(!object)return;
