@@ -69,6 +69,9 @@ export class TrussExperience {
     this.ampFactor=1;
     this.palette='classic';
     this.showAxialLabels=false;
+    // In the manual energy exercise students see the real geometry and
+    // loads, but not the computed signs, magnitudes or deformation.
+    this.previewOnly=false;
     this.result=solveTruss2D(this.model,this.loads);
     this.pickNodes=[];
     this.pickBars=[];
@@ -168,6 +171,11 @@ export class TrussExperience {
   }
   setPalette(palette){this.palette=palette;this.draw();}
   setAxialLabels(enabled){this.showAxialLabels=Boolean(enabled);this.draw();}
+  setPreviewOnly(enabled){
+    this.previewOnly=Boolean(enabled);
+    if(this.previewOnly)this.showAxialLabels=false;
+    this.draw();
+  }
   getSelectedBar(){
     return this.result.bars.find(b=>b.id===this.selectedBarId)??null;
   }
@@ -195,7 +203,8 @@ export class TrussExperience {
     const result=this.result,disp=new Map(result.displacements.map(d=>[d.nodeId,d]));
     const maxU=result.maxDisplacement_m;
     // Visual deformation only. Physical displacements remain unscaled.
-    const amp=(maxU>1e-12?Math.min(1200,.23/maxU):1)*this.ampFactor;
+    const amp=this.previewOnly?0:
+      (maxU>1e-12?Math.min(1200,.23/maxU):1)*this.ampFactor;
     this.deformationAmplification=amp;
     const moved=node=>{
       const d=disp.get(node.id);
@@ -216,6 +225,7 @@ export class TrussExperience {
         const t=Math.abs(this.mode==='stress'?bar.stress_MPa:bar.strain)/maxBar;
         color=new THREE.Color(color).lerp(new THREE.Color(0xa8b6ba),.45*(1-t)).getHex();
       }
+      if(this.previewOnly)color=COLORS.base;
       const section=this.model.bars.find(b=>b.id===bar.id);
       const area=section?.A_m2??this.model.A_m2??.006;
       const radius=Math.min(.18,Math.max(.025,Math.sqrt(area/Math.PI)*.9));
@@ -224,7 +234,7 @@ export class TrussExperience {
       mesh.userData={trussBarId:bar.id};
       // Reference configuration: a faint ghost behind the calculated deformation.
       // Keep it non-pickable so interaction always targets the deformed member.
-      if(this.ampFactor>0 && maxU>1e-12){
+      if(!this.previewOnly&&this.ampFactor>0 && maxU>1e-12){
         const reference=cylinderBetween(na,nb,radius*.82,COLORS.base);
         reference.material.transparent=true;
         reference.material.opacity=.14;
@@ -235,7 +245,7 @@ export class TrussExperience {
       this.root.add(mesh);this.pickBars.push(mesh);
       // The common force-diagram engine owns characteristic labels when
       // this exercise is attached to the main Analysis tab.
-      if(this.showAxialLabels&&!this.app.teachingAnalysis){
+      if(!this.previewOnly&&this.showAxialLabels&&!this.app.teachingAnalysis){
         const mid=mesh.position.clone().add(new THREE.Vector3(0,-.08,.12));
         const sprite=makeAxialLabel(bar.axial_kN,mid,{scale:Math.max(.14,Math.min(.3,
           this.model.bars.length>40?.14:.23))});
