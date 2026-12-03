@@ -20,14 +20,15 @@ export function originalEnergyArrows(model){
 }
 export function energyLabel(text,point,scale=.48,color='#ffffff'){
   if(typeof document==='undefined')return null;
-  const canvas=document.createElement('canvas');canvas.width=384;canvas.height=96;
+  const canvas=document.createElement('canvas');canvas.height=96;
+  const ratio=Math.max(.85,Math.min(4,String(text).length*.62));canvas.width=Math.ceil(96*ratio);
   const c=canvas.getContext?.('2d');if(!c)return null;
-  c.fillStyle='rgba(12,34,48,.85)';c.fillRect(0,0,384,96);
+  c.fillStyle='rgba(12,34,48,.85)';c.fillRect(0,0,canvas.width,96);
   c.fillStyle=color;c.font='bold 54px system-ui';c.textAlign='center';c.textBaseline='middle';
-  c.fillText(text,192,48,350);
+  c.fillText(text,canvas.width/2,48,canvas.width-10);
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
   const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,depthTest:false,depthWrite:false,transparent:true}));
-  sprite.position.copy(point);sprite.scale.set(scale*4,scale,1);sprite.renderOrder=12001;
+  sprite.position.copy(point);sprite.scale.set(scale*ratio,scale,1);sprite.renderOrder=12001;
   return sprite;
 }
 export function drawOriginalEnergyLoads(group,model,{labels=true}={}){

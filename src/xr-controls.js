@@ -183,7 +183,7 @@ export class StructuralXRControls {
     const pos=new THREE.Vector3(),q=new THREE.Quaternion();
     camera.getWorldPosition(pos);camera.getWorldQuaternion(q);
     this.panel.position.copy(pos).add(new THREE.Vector3(
-      XR_MENU_HEAD_OFFSET.x,XR_MENU_HEAD_OFFSET.y,XR_MENU_HEAD_OFFSET.z
+      XR_MENU_HEAD_OFFSET.x-(this.page==='ptv'?XR_MENU_PHYSICAL_WIDTH*.27:0),XR_MENU_HEAD_OFFSET.y,XR_MENU_HEAD_OFFSET.z
     ).applyQuaternion(q));
     this.panel.quaternion.copy(q);
     this.facePanelToUser();
@@ -191,7 +191,7 @@ export class StructuralXRControls {
   }
   resetPanel(){
     this.drag=null;this.moveMenu=false;
-    this.panel.scale.setScalar(.72);
+    this.panel.scale.setScalar(this.page==='ptv'?.52:.72);
     this.initializedPose=false;this.locatePanel();this.dirty=true;
   }
   _ray(controller){
@@ -920,10 +920,7 @@ export class StructuralXRControls {
       this.ptvQuiz.reset();this.ptvIntro=true;
       if(app.openEnergeticsPart?.(1)===true){
         this.page='ptv';this.selected='Métodos energéticos · Parte I';
-        if(this.session&&this.panel){
-          this.panel.scale.setScalar(.52);
-          this.panel.position.add(new THREE.Vector3(-XR_MENU_PHYSICAL_WIDTH*.27,0,0).applyQuaternion(this.panel.quaternion));
-        }
+        if(this.session&&this.panel)this.resetPanel();
       }
       else this.notice='No se pudo cargar la celosía de la práctica.';
     }

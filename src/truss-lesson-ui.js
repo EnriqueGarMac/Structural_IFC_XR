@@ -55,6 +55,13 @@ export function setupTrussLesson(app,{
   };
   function update(result){
     if(!lesson.active)return;
+    // Visibility toggles and selections must never expose numerical answers in Part I.
+    if(lesson.previewOnly){
+      $('max-u').textContent='—';
+      if(app.teachingAnalysis?.active)app.clearTeachingAnalysis?.();
+      app.xrControls.dirty=true;
+      return;
+    }
     inputs();
     const rx=result.reactions.reduce((t,r)=>t+r.rx_kN,0),
       rz=result.reactions.reduce((t,r)=>t+r.rz_kN,0);
@@ -92,8 +99,7 @@ export function setupTrussLesson(app,{
     $('num-nodes').textContent=String(lesson.model.nodes.length);
     $('num-frames').textContent=String(lesson.model.bars.length);
     $('max-u').textContent=physical(result.maxDisplacement_m)+' mm';
-    if(lesson.previewOnly)app.clearTeachingAnalysis?.();
-    else app.updateTeachingAnalysis?.('truss',result,lesson);
+    app.updateTeachingAnalysis?.('truss',result,lesson);
     app.xrControls.dirty=true;
   }
   lesson.onChange=update;
