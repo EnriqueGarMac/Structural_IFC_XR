@@ -50,6 +50,9 @@ export class PerformanceBenchmarkController {
       renderer:'Three.js WebGLRenderer',
       model:typeof document!=='undefined'?document.getElementById('scene-label')?.textContent??'unknown':'unknown',
       modelParts:app.parts.length,
+      loadRepresentation:app.optimizedLoadsEnabled?'spatial-instanced':'legacy-arrowhelper',
+      loadSymbols:app.loadBatchStats?.arrows??null,
+      loadDrawObjects:app.loadBatchStats?.drawObjects??null,
       originalSceneView:app.sapVisuals?.view??null,
       pixelRatio:app.renderer.getPixelRatio?.()??1,
       source:typeof location!=='undefined'?location.pathname:'unknown'
