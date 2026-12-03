@@ -141,6 +141,14 @@ function populateModes(kind){
 const VIEW_INPUTS={case:['case-select'],component:['force-component'],mode:['mode-select','modal-amplitude'],
   pattern:['pattern-select'],amplification:['amp'],loads:['show-loads'],displaced:['show-displaced']};
 function applyViewControls(view){
+  const forceLines=view==='forces'&&Boolean(app.results?.frames?.length);
+  for(const id of ['show-original','show-frames','show-supports','show-sap-only','show-resistance-only','show-axes','hide-ground']){
+    const input=$(id);if(!input)continue;
+    input.disabled=forceLines;
+    const row=input.closest('.checkrow');
+    row?.classList.toggle('is-frozen',forceLines);
+    if(row)row.title=forceLines?'La vista de esfuerzos muestra solo los ejes de las barras y los diagramas.':'';
+  }
   for(const [control,ids] of Object.entries(VIEW_INPUTS)){
     const active=isControlActive(view,control);
     for(const id of ids){
@@ -419,8 +427,8 @@ for(const [id,key]of Object.entries(showControls)){
     }
     app[key]=e.target.checked;app.axes.visible=app.showAxes;
     if(id==='show-axes'){
-      app.axes.visible=app.showAxes&&!app.showSAPOnly;
-      app.grid.visible=app.showAxes&&!app.isXR&&!app.showSAPOnly;
+      app.axes.visible=app.showAxes&&!app.showSAPOnly&&!app.forceLinesOnly;
+      app.grid.visible=app.showAxes&&!app.isXR&&!app.showSAPOnly&&!app.forceLinesOnly;
       app.groundMarkers.visible=app.grid.visible;
       return;
     }

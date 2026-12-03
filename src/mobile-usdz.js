@@ -31,7 +31,7 @@ export function buildStructuralARScene(app,maximumTriangles=150000){
     content.add(copy);
   };
   try{
-    if(!app.showSAPOnly){
+    if(!app.showSAPOnly&&!app.forceLinesOnly){
       for(const part of app.parts){
         if(app.hideGround&&part.terrain)continue;
         if(app.originalGroup.visible&&part.orig.visible)addMesh(part.orig);
@@ -41,14 +41,14 @@ export function buildStructuralARScene(app,maximumTriangles=150000){
       if(!app.results?.frames?.length)throw Error('La vista Solo SAP requiere un JSON con barras analíticas.');
       const nodes=analyticalNodePositions(
         caseNodes(app.results,app.caseName,app.offset),
-        app.amp,app.showDeformed&&Boolean(app.results.cases?.some(c=>c.name===app.caseName)));
+        app.amp,!app.forceLinesOnly&&app.showDeformed&&Boolean(app.results.cases?.some(c=>c.name===app.caseName)));
       const points=new Map(nodes.map(n=>[n.id,new THREE.Vector3(n.x,n.y,n.z)]));
       const glyphScale=analyticalGlyphScale(app.results);
       const r=glyphScale.width/2;
       const material=new THREE.MeshStandardMaterial({color:0x6bdec9,roughness:.7});
       const barGeometry=new THREE.CylinderGeometry(r,r,1,7);
       const up=new THREE.Vector3(0,1,0);
-      if(app.showFrames)for(const bar of app.results.frames){
+      if(app.showFrames||app.forceLinesOnly)for(const bar of app.results.frames){
         const a=points.get(bar.i),b=points.get(bar.j);
         if(!a||!b)continue;
         const v=b.clone().sub(a),length=v.length();
@@ -61,7 +61,7 @@ export function buildStructuralARScene(app,maximumTriangles=150000){
         content.add(mesh);triangles+=12;
         if(triangles>maximumTriangles)throw Error('Modelo SAP demasiado grande para exportar.');
       }
-      if(app.showFrames){
+      if(app.showFrames&&!app.forceLinesOnly){
         const jointGeometry=new THREE.SphereGeometry(glyphScale.jointRadius,7,5);
         for(const point of points.values()){
           const mesh=new THREE.Mesh(jointGeometry,material);

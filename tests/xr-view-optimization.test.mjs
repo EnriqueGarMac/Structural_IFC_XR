@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {shouldRenderDeformedLayer,shouldRenderLoadArrows} from '../src/view-filters.mjs';
+import {displayModeVisibility,shouldRenderDeformedLayer,shouldRenderLoadArrows} from '../src/view-filters.mjs';
 import {readFileSync} from 'node:fs';
 
 test('forces and reactions omit duplicate deformed IFC geometry',()=>{
@@ -41,4 +41,16 @@ test('rendering prevents allocation of hidden load geometry and XR controls foll
   assert.match(scene,/if\(!this\.loadsGroup\.visible\)return;/);
   assert.match(xr,/CARGAS: SOLO ESTRUCTURA/);
   assert.match(main,/applyViewControls\(\$\('analysis-view'\)\.value\)/);
+});
+
+ test('force diagram view hides solid geometry without changing the user settings',()=>{
+  const preferences={showOriginal:true,showSAPOnly:false,hasCases:true,showDeformed:true};
+  assert.equal(displayModeVisibility({...preferences,forceLinesOnly:true}).original,false);
+  assert.equal(displayModeVisibility({...preferences,forceLinesOnly:true}).deformed,false);
+  assert.equal(displayModeVisibility(preferences).original,true);
+  const scene=readFileSync(new URL('../src/scene.js',import.meta.url),'utf8');
+  assert.match(scene,/if\(this\.showFrames\|\|this\.forceLinesOnly\)/);
+  assert.match(scene,/this\.supportGroup\.visible=this\.showSupports&&!this\.forceLinesOnly/);
+  assert.match(scene,/const joints=this\.forceLinesOnly\?\[\]/);
+  assert.match(scene,/if\(this\.showSAPOnly&&!this\.forceLinesOnly&&points\.length\)/);
 });

@@ -721,8 +721,8 @@ export class StructuralXRControls {
         btn('force-values','ETIQUETAS: '+((teaching?
           app.teachingForceRenderer:app.sapVisuals)?.showCharacteristics?'SÍ':'NO'),
           38,932,334,77,true);
-        btn('sap-only',app.showSAPOnly?'IFC: OCULTO':'IFC: VISIBLE',
-          394,932,336,77);
+        if(app.forceLinesOnly)btn('sap-only','SOLO EJES DE BARRAS',394,932,336,77,false,false);
+        else btn('sap-only',app.showSAPOnly?'IFC: OCULTO':'IFC: VISIBLE',394,932,336,77);
         btn('result-inspection','CONSULTA CON MANDO: '+(app.showResultInspection?'SÍ':'NO'),
           38,1019,692,60,Boolean(app.showResultInspection));
       }else{
@@ -746,20 +746,20 @@ export class StructuralXRControls {
       }else if(app.benchmark?.report){
         txt('BENCHMARK LISTO · DESCARGAR AL SALIR DE XR',38,260,14,'#a8e7dd');
       }
-      btn('sap-only',app.showSAPOnly?'Mostrar modelo BIM':'Solo modelo de cálculo',
-        38,277,692,66,true);
-      btn('terrain',app.hideGround?'Terreno: OCULTO':'Terreno: VISIBLE',38,349,692,66);
-      btn('original','IFC: '+(app.showOriginal?'VISIBLE':'OCULTO'),38,421,692,66);
+      btn('sap-only',app.forceLinesOnly?'Solo ejes de barras':app.showSAPOnly?'Mostrar modelo BIM':'Solo modelo de cálculo',
+        38,277,692,66,true,!app.forceLinesOnly);
+      btn('terrain',app.forceLinesOnly?'Terreno: OCULTO':app.hideGround?'Terreno: OCULTO':'Terreno: VISIBLE',38,349,692,66,false,!app.forceLinesOnly);
+      btn('original','IFC: '+(!app.forceLinesOnly&&app.showOriginal?'VISIBLE':'OCULTO'),38,421,692,66,false,!app.forceLinesOnly);
       btn('deformed','Deformada: '+(app.showDeformed?'visible':'oculta'),38,493,692,66);
-      const structuralLoads=shouldRenderLoadArrows({
+      const structuralLoads=!app.forceLinesOnly&&shouldRenderLoadArrows({
         showLoads:true,showSAPOnly:app.showSAPOnly,showStructureOnly:app.showStructureOnly
       });
       btn('loads',structuralLoads?
         'CARGAS: '+(app.showLoads?'VISIBLES':'OCULTAS'):
         'CARGAS: SOLO ESTRUCTURA',38,565,692,66,false,structuralLoads);
-      btn('frames','Barras: '+(app.showFrames?'visibles':'ocultas'),38,637,692,66);
-      btn('supports','Apoyos 3D: '+(app.showSupports?'visibles':'ocultos'),38,709,692,66);
-      btn('axes','Ejes: '+(app.showAxes?'visibles':'ocultos'),38,781,692,66);
+      btn('frames','Barras: '+(app.forceLinesOnly||app.showFrames?'visibles':'ocultas'),38,637,692,66,false,!app.forceLinesOnly);
+      btn('supports','Apoyos 3D: '+(!app.forceLinesOnly&&app.showSupports?'visibles':'ocultos'),38,709,692,66,false,!app.forceLinesOnly);
+      btn('axes','Ejes: '+(!app.forceLinesOnly&&app.showAxes?'visibles':'ocultos'),38,781,692,66,false,!app.forceLinesOnly);
       btn('ifc-opacity-scope','Transparencia: '+
         (app.ifcOpacityScope==='all'?'TODO EL IFC':'ENVOLVENTE'),38,853,692,66);
       btn('ifc-opacity-step','Opacidad IFC: '+Math.round(app.ifcOpacity*100)+

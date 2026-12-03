@@ -291,7 +291,7 @@ export class StructuralScene {
     if(this.isXR&&this.xrMode==='ar'&&this.arAnchorPoint)
       placeModelOnSurface(this,this.arAnchorPoint);
     // The grid now inherits the exact same worldRoot scale as the columns.
-    this.grid.visible=this.showAxes&&!this.showSAPOnly&&!this.isXR;
+    this.grid.visible=this.showAxes&&!this.showSAPOnly&&!this.forceLinesOnly&&!this.isXR;
     this.groundMarkers.visible=this.grid.visible;
   }
   recenterCamera(){
@@ -327,6 +327,7 @@ export class StructuralScene {
     this.updateVisualization();
     return true;
   }
+  get forceLinesOnly(){return this.sapVisuals?.view==='forces'&&Boolean(this.results?.frames?.length);}
   updateVisualization(rebuildOverlays=true){
     const hasCases=Boolean(this.results?.cases?.some(c=>c.name===this.caseName));
     const nodes=hasCases?caseNodes(this.results,this.caseName,this.offset):[];
@@ -341,10 +342,10 @@ export class StructuralScene {
       makeBeamFieldSampler(this.results,{caseName:this.caseName,offset:this.offset}):
       nodeSample;
     const deform=hasCases&&this.showDeformed&&view==='deformation';
-    this.axes.visible=this.showAxes&&!this.showSAPOnly;
-    this.grid.visible=this.showAxes&&!this.isXR&&!this.showSAPOnly;
+    this.axes.visible=this.showAxes&&!this.showSAPOnly&&!this.forceLinesOnly;
+    this.grid.visible=this.showAxes&&!this.isXR&&!this.showSAPOnly&&!this.forceLinesOnly;
     this.groundMarkers.visible=this.grid.visible;
-    const visibility=displayModeVisibility({showSAPOnly:this.showSAPOnly,
+    const visibility=displayModeVisibility({showSAPOnly:this.showSAPOnly,forceLinesOnly:this.forceLinesOnly,
       hideGround:this.hideGround,showOriginal:this.showOriginal,
       showDeformed:this.showDeformed,hasCases:hasCases||isModal});
     this.originalGroup.visible=visibility.original;
@@ -435,18 +436,18 @@ export class StructuralScene {
     this.loadBatchStats=null;
     // Keep architectural IFC views clean. In structural/calculation-only
     // views, restore the requested load symbols without changing the model.
-    this.loadsGroup.visible=shouldRenderLoadArrows(this);
+    this.loadsGroup.visible=shouldRenderLoadArrows(this)&&!this.forceLinesOnly;
     if(!this.results)return;
     const nodes=caseNodes(this.results,this.caseName,this.offset);
     const size=Math.max(.08,Math.min(.6,(this.maxSize||8)*.028));
-    this.supportGroup.visible=this.showSupports;
-    if(this.showSupports)this.supportGroup.add(buildSupportSymbols(this.results.nodes,this.offset,size));
+    this.supportGroup.visible=this.showSupports&&!this.forceLinesOnly;
+    if(this.supportGroup.visible)this.supportGroup.add(buildSupportSymbols(this.results.nodes,this.offset,size));
     const showAnalyticalDeformation=this.sapVisuals?.view==='deformation'&&this.showSAPOnly&&this.showDeformed&&
       Boolean(this.results.cases?.some(c=>c.name===this.caseName));
     const displayedNodes=analyticalNodePositions(nodes,this.amp,showAnalyticalDeformation);
     const nodeMap=new Map(displayedNodes.map(n=>[n.id,vector(n)]));
     const frameMap=new Map(this.results.frames.map(f=>[f.id,f]));
-    if(this.showFrames){
+    if(this.showFrames||this.forceLinesOnly){
       const points=[],colors=[];
       const glyphScale=analyticalGlyphScale(this.results);
       const scaledColors=showAnalyticalDeformation&&this.maxU>0;
@@ -461,7 +462,7 @@ export class StructuralScene {
       }
       // In calculation-only mode use one batched world-space wide line for
       // the frame members, not one mesh per bar. Shell edges remain thin.
-      if(this.showSAPOnly&&points.length){
+      if(this.showSAPOnly&&!this.forceLinesOnly&&points.length){
         const g=new LineSegmentsGeometry();
         g.setPositions(points);g.setColors(colors);
         const m=new LineMaterial({color:0xffffff,vertexColors:true,
@@ -473,7 +474,7 @@ export class StructuralScene {
         this.framesGroup.add(bars);
         points.length=0;colors.length=0;
       }
-      for(const [i,j] of areaEdges(this.results.areas)){
+      for(const [i,j] of (this.forceLinesOnly?[]:areaEdges(this.results.areas))){
         const a=nodeMap.get(i),b=nodeMap.get(j);
         if(!a||!b)continue;
         points.push(...a.toArray(),...b.toArray());
@@ -490,7 +491,7 @@ export class StructuralScene {
       // and one sphere per joint would multiply the draw calls on Quest.
       const plateOnly=new Set((this.results.areas??[]).flatMap(a=>a.joints));
       for(const f of this.results.frames){plateOnly.delete(f.i);plateOnly.delete(f.j);}
-      const joints=displayedNodes.filter(n=>!plateOnly.has(n.id));
+      const joints=this.forceLinesOnly?[]:displayedNodes.filter(n=>!plateOnly.has(n.id));
       if(joints.length){
         const dots=new THREE.InstancedMesh(new THREE.SphereGeometry(this.showSAPOnly?glyphScale.jointRadius:this.maxSize*.008,7,5),
           new THREE.MeshBasicMaterial({color:0xffffff}),joints.length);
@@ -505,7 +506,7 @@ export class StructuralScene {
         this.framesGroup.add(dots);
       }
     }
-    this.framesGroup.visible=this.showFrames&&!['modes','buckling'].includes(this.sapVisuals?.view);
+    this.framesGroup.visible=(this.showFrames||this.forceLinesOnly)&&!['modes','buckling'].includes(this.sapVisuals?.view);
     // Do not generate any load glyphs when the full IFC is visible.
     // Avoiding this draw work also saves geometry and material allocations.
     if(!this.loadsGroup.visible)return;
@@ -578,7 +579,9 @@ export class StructuralScene {
     }
     if(this.showResultInspection&&this.sapVisuals?.view==='forces'&&this.sapVisuals.pickForce(this.pickRaycaster))return;
     if(this.showResultInspection&&this.sapVisuals?.view==='deformation'&&this.nodeProbe?.pick(this.pickRaycaster))return;
-    const hit=this.pickRaycaster.intersectObjects([...this.originalGroup.children,...this.deformedGroup.children],false)[0];
+    const hit=this.pickRaycaster.intersectObjects([
+      ...(this.originalGroup.visible?this.originalGroup.children:[]),
+      ...(this.deformedGroup.visible?this.deformedGroup.children:[])],false)[0];
     if(hit){const u=hit.object.userData;const id=u.guid?` · GUID ${u.guid}`:'';
       // Merged plate meshes name each triangle after its SAP area.
       this.onSelection?.(`${u.faceNames?.[hit.faceIndex]??u.name}${id}`);}
@@ -588,7 +591,7 @@ export class StructuralScene {
     // shadows). Add invisible cylinder surrogates only to the shadow pass.
     const group=this.mobileSAPShadowGroup;
     this.clearGroup(group);
-    group.visible=Boolean(this.mobileAR&&this.showSAPOnly&&this.showFrames&&this.results?.frames?.length);
+    group.visible=Boolean(this.mobileAR&&this.showSAPOnly&&!this.forceLinesOnly&&this.showFrames&&this.results?.frames?.length);
     if(!group.visible)return;
     const original=caseNodes(this.results,this.caseName,this.offset);
     const nodes=analyticalNodePositions(original,this.amp,
@@ -925,7 +928,7 @@ export class StructuralScene {
       this.xrControls.stop();
       if(this.sapVisuals?.view==='forces')this.sapVisuals.refresh();
       if(this.teachingForceRenderer?.view==='forces')this.teachingForceRenderer.refresh();
-      this.grid.visible=this.showAxes&&!this.showSAPOnly;
+      this.grid.visible=this.showAxes&&!this.showSAPOnly&&!this.forceLinesOnly;
       this.groundMarkers.visible=this.grid.visible;
       this.controls.enabled=true;
       this.renderer.shadowMap.enabled=true;

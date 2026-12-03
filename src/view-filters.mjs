@@ -14,10 +14,10 @@ export function isTerrainElement(piece={}) {
   return false;
 }
 export function displayModeVisibility({showSAPOnly=false,hideGround=true,showOriginal=true,
-  showDeformed=true,hasCases=false,terrain=false}={}) {
+  showDeformed=true,hasCases=false,terrain=false,forceLinesOnly=false}={}) {
   return {
-    original:!showSAPOnly&&showOriginal&&! (hideGround&&terrain),
-    deformed:!showSAPOnly&&hasCases&&showDeformed&&!(hideGround&&terrain),
+    original:!forceLinesOnly&&!showSAPOnly&&showOriginal&&! (hideGround&&terrain),
+    deformed:!forceLinesOnly&&!showSAPOnly&&hasCases&&showDeformed&&!(hideGround&&terrain),
     frames:true
   };
 }
