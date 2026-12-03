@@ -191,12 +191,41 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.91,s
  task('d','Importar las tablas de axiles en Excel. Calcular u_z(L05) por PTV y uₓ(U03) por Castigliano, mostrando las contribuciones de cada barra, y validar ambos resultados en la aplicación.','Import the axial force tables into Excel. Calculate u_z(L05) using PVW and uₓ(U03) using Castigliano’s theorem, showing each member’s contribution, and validate both results in the app.');
  paragraph(bi('Referencia normativa: Orden FOM/2842/2011, IAP-11, apartado 4.1.8 (BOE de 21/10/2011).','Regulatory reference: Order FOM/2842/2011, IAP-11, section 4.1.8 (Spanish Official Gazette, 21 October 2011).'),{size:21,color:GRAY,gap:8});
  if(large?.real){
-  // Keep the 41-member table on a single page with its own section heading.
-  const rows=large.rows();if(rows.length===41)ensure(1450);
   heading(bi('3.1. Resultados de la Parte II','3.1. Part II results'));
-  if(large.virtual)paragraph(bi('Estado virtual: ','Virtual load case: ')+large.virtual.node+' · '+(large.virtual.sign===1?'+':'−')+large.virtual.axis.toUpperCase()+' · 1 kN.',{size:24,gap:6});
-  if(large.param)paragraph(bi('Estado paramétrico: ','Parametric load case: ')+large.param.nodeId+' · '+(large.param.sign===1?'+':'−')+large.param.axis.toUpperCase()+' · P₀ = '+fmt(large.param.P0)+' kN.',{size:24,gap:10});
-  table([bi('Barra','Member'),bi('Nudos','Nodes'),'L (m)','A (cm²)','N (kN)','n','a (kN)','b'],large.rows().map(r=>[r.id,r.i+'–'+r.j,fmt(r.L),fmt(r.A*1e4),fmt(r.N),fmt(r.n,5),fmt(r.a),fmt(r.b,5)]),[100,176,112,118,145,128,150,131],{rowHeight:30,keepTogether:true});
+  if(large.virtual?.correct){
+   paragraph(bi('PTV. Estado virtual: ','PVW. Virtual load case: ')+large.virtual.node+' · '+(large.virtual.sign===1?'+':'−')+large.virtual.axis.toUpperCase()+' · 1 kN. '+bi('La columna n recoge los axiles del estado auxiliar por unidad de fuerza.','Column n gives auxiliary axial forces per unit load.'),{size:24,gap:6});
+   formula('u_z(L05) = sᵥ Σ Nᵢ nᵢ Lᵢ / (Eᵢ Aᵢ)');
+  }
+  if(large.param?.correct){
+   paragraph(bi('Castigliano. Estado paramétrico: ','Castigliano. Parametric load case: ')+large.param.nodeId+' · '+(large.param.sign===1?'+':'−')+large.param.axis.toUpperCase()+' · P₀ = '+fmt(large.param.P0)+' kN. '+bi('Para cada barra, aᵢ es el axil con P = 0 y bᵢ es su variación por unidad de P.','For each member, aᵢ is the axial force at P = 0 and bᵢ is its change per unit P.'),{size:24,gap:6});
+   formula('Nᵢ(P) = aᵢ + bᵢ · P');
+   formula('uₓ(U03) = sₚ Σ (aᵢ + bᵢ P₀) bᵢ Lᵢ / (Eᵢ Aᵢ)');
+   paragraph(bi('Los factores sᵥ y sₚ (±1) convierten el sentido auxiliar al eje global positivo. En P = P₀, Nᵢ(P₀) coincide con el axil real Nᵢ. Los desplazamientos de las expresiones se obtienen en m; multiplicar por 1000 para expresarlos en mm.','Factors sᵥ and sₚ (±1) convert the auxiliary direction to the positive global axis. At P = P₀, Nᵢ(P₀) equals the actual axial force Nᵢ. The expressions give displacements in m; multiply by 1000 to obtain mm.'),{size:23,gap:8});
+  }
+  if(!interim){
+   const stages=[['virtual',bi('PTV · Estado virtual','PVW · Virtual load case')],['parameter',bi('Castigliano · Estado paramétrico','Castigliano · Parametric load case')]];
+   const captures=stages.map(([stage,title])=>{
+    const entry=(record.evidence??[]).findLast(e=>(e.part??e.label?.split(' · ')[0])==='II'&&(e.stage??e.label?.split(' · ').at(-1))===stage);
+    return {entry,title,stage};
+   }).filter(({entry})=>entry&&(entry.view||entry.model||entry.panel));
+   if(captures.length){
+    const cellW=(CW-22)/2,cellH=350;ensure(cellH+20);const yy=y;
+    for(const [k,{entry,title}] of captures.entries()){
+     const xx=M+k*(cellW+22);
+     const url=entry.view||entry.model||entry.panel;
+     if(await picture(url,xx,yy,cellW,290)){
+      font(22,true);c.fillStyle=INK;c.fillText(title,xx,yy+316,cellW);
+      font(20);c.fillStyle=GRAY;c.fillText(entry.view?bi('Vista virtual del estudiante','Student virtual viewpoint'):entry.model?bi('Vista del modelo','Model view'):bi('Panel de la aplicación','Application panel'),xx,yy+340,cellW);
+     }
+    }
+    y=yy+cellH;
+   }
+  }
+  const rows=large.rows();
+  // Keep the 41-member calculation table intact, with its own heading.
+  ensure(1370);
+  heading(bi('Tabla de axiles reales, virtuales y paramétricos','Actual, virtual and parametric axial force table'),{keep:100});
+  table([bi('Barra','Member'),bi('Nudos','Nodes'),'L (m)','A (cm²)','N (kN)','n (—)','a (kN)','b (—)','N(P₀) (kN)'],rows.map(r=>[r.id,r.i+'–'+r.j,fmt(r.L),fmt(r.A*1e4),fmt(r.N),fmt(r.n,5),fmt(r.a),fmt(r.b,5),fmt(r.NP0)]),[88,154,90,100,124,111,125,106,162],{rowHeight:30,keepTogether:true});
   if(large.done){
    formula('u_z(L05) = '+fmt(large.answers.z,5)+' mm     ·     uₓ(U03) = '+fmt(large.answers.x,5)+' mm');
    if(!interim)await deformation('II','5');
@@ -217,7 +246,7 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.91,s
    answerZ:['Desplazamiento vertical por PTV','Vertical displacement using PVW'],
    answerX:['Desplazamiento horizontal por Castigliano','Horizontal displacement using Castigliano']
   };
-  const evidence=(record.evidence??[]).filter(entry=>captions[entry.stage??entry.label?.split(' · ').at(-1)]&&(entry.view||entry.model||entry.panel));
+  const evidence=(record.evidence??[]).filter(entry=>{const stage=entry.stage??entry.label?.split(' · ').at(-1),part=entry.part??entry.label?.split(' · ')[0];return captions[stage]&&!(large?.real&&part==='II'&&['virtual','parameter'].includes(stage))&&(entry.view||entry.model||entry.panel);});
   if(evidence.length){
    heading(bi('4. Registro gráfico de la práctica','4. Graphical record of the exercise'),{major:true,keep:440});
    paragraph(bi('Capturas automáticas de los estados validados en StrucVerse. Se muestra la perspectiva virtual cuando está disponible y, en su defecto, la vista del modelo o del panel de la aplicación.','Automatic captures of the validated stages in StrucVerse. The virtual viewpoint is shown when available; otherwise, the model or application panel is shown.'),{size:24});

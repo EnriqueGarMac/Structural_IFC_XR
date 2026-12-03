@@ -992,8 +992,9 @@ export class StructuralXRControls {
     }else if(p.stage.endsWith('Review')){
       const real=p.stage==='realReview',virtual=p.stage==='virtualReview',rows=p.real.bars;
       const pages=Math.ceil(rows.length/7),at=Math.max(0,Math.min(pages-1,p.page));
-      txt('Barra · nudos',50,610,18);txt(real?'N (kN)':virtual?'n (kN)':'a (kN)',470,610,18,'#8ce9da','center');
-      if(!real&&!virtual)txt('b (—)',645,610,18,'#8ce9da','center');
+      if(!real&&!virtual)txt('Nᵢ(P) = aᵢ + bᵢ P',385,592,18,'#f5d899','center');
+      txt('Barra · nudos',50,622,18);txt(real?'N (kN)':virtual?'n (kN)':'a (kN)',470,622,18,'#8ce9da','center');
+      if(!real&&!virtual)txt('b (—)',645,622,18,'#8ce9da','center');
       rows.slice(at*7,(at+1)*7).forEach((b,i)=>{
         const idx=at*7+i,y=652+i*40,src=FOOTBRIDGE.bars[idx];
         txt(b.id+' · '+src.i+'–'+src.j,50,y,19);

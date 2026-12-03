@@ -18,6 +18,15 @@ test('wrong auxiliary load can be calculated but does not advance; teacher compl
  assert.ok(Math.abs(W-U)<1e-8);
 });
 test('group requires full names and a Gmail address',()=>{assert.equal(validGroup(['Ana Pérez'],'ana@gmail.com','B'),true);assert.equal(validGroup(['Ana Pérez'],'ana@example.org','B'),false);assert.equal(validGroup(['Ana'],'a@gmail.com','B'),false);});
-test('export is locked until all three states are correct, including teacher mode',()=>{const p=new FootbridgePractice();p.teacherPass();assert.equal(p.tablesReady,false);assert.equal(p.csv(),'');p.teacherPass();p.teacherPass();assert.equal(p.tablesReady,false);p.teacherPass();p.teacherPass();assert.equal(p.tablesReady,true);const rows=p.csv().split('\r\n');assert.equal(rows.length,42);assert.ok(rows.slice(1).every(row=>row.split(';').length===13&&row.split(';').every(v=>v!=='')));assert.ok(!p.csv().includes('Ux_mm'));});
+test('export is locked until all three states are correct, including teacher mode',()=>{const p=new FootbridgePractice();p.teacherPass();assert.equal(p.tablesReady,false);assert.equal(p.csv(),'');p.teacherPass();p.teacherPass();assert.equal(p.tablesReady,false);p.teacherPass();p.teacherPass();assert.equal(p.tablesReady,true);const rows=p.csv().split('\r\n');assert.equal(rows.length,42);assert.ok(rows.slice(1).every(row=>row.split(';').length===14&&row.split(';').every(v=>v!=='')));assert.ok(!p.csv().includes('Ux_mm'));});
 
 test('course group is required',()=>{for(const group of ['A','B','C'])assert.equal(validGroup(['Ana Pérez'],'ana@gmail.com',group),true);for(const group of ['',undefined,'D'])assert.equal(validGroup(['Ana Pérez'],'ana@gmail.com',group),false);});
+
+test('Castigliano axial force is affine in P and equals the actual axial force at P0',()=>{
+ const p=new FootbridgePractice();while(!p.done)assert.ok(p.teacherPass());
+ for(const r of p.rows()){
+  assert.ok(Math.abs(r.NP0-(r.a+r.b*p.param.P0))<1e-10);
+  assert.ok(Math.abs(r.NP0-r.N)<1e-8);
+ }
+ assert.match(p.csv(),/P0_kN;N_P0_kN/);
+});

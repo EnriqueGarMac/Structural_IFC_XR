@@ -18,7 +18,7 @@ test('academic report flows on A4, contains both statements and only requested d
   target.getContext=()=>c;target.toDataURL=(type)=>{if(target.width===1240&&target.height===1754)pages.push(drawn.length);return 'data:image/jpeg;base64,/9j/2Q==';};return target;
  }};
  try{
-  const g=new EnergeticsGuided(),record={group:'B',names:['Ana Pérez'],email:'ana@gmail.com',started:'2026-12-03',part1:{},evidence:[{label:'I · PTV · realAxials',part:'I',stage:'realAxials',method:'PTV',view:'data:image/jpeg;base64,/9j/2Q=='}],deformedViews:{I:{model:'data:image/jpeg;base64,/9j/2Q==',amplification:3},II:{model:'data:image/jpeg;base64,/9j/2Q==',amplification:5}}};
+  const g=new EnergeticsGuided(),record={group:'B',names:['Ana Pérez'],email:'ana@gmail.com',started:'2026-12-03',part1:{},evidence:[{label:'I · PTV · realAxials',part:'I',stage:'realAxials',method:'PTV',view:'data:image/jpeg;base64,/9j/2Q=='},{label:'II · virtual',part:'II',stage:'virtual',view:'data:image/jpeg;base64,/9j/2Q=='},{label:'II · parameter',part:'II',stage:'parameter',view:'data:image/jpeg;base64,/9j/2Q=='}],deformedViews:{I:{model:'data:image/jpeg;base64,/9j/2Q==',amplification:3},II:{model:'data:image/jpeg;base64,/9j/2Q==',amplification:5}}};
   for(let j=0;j<20&&g.stage!=='complete';j++){if(g.review)g.next();else g.completeCurrentStage();recordPart1(record,g);}
   const large=new FootbridgePractice();while(!large.done)assert.ok(large.teacherPass());
   for(const lang of ['es','en']){
@@ -38,6 +38,10 @@ test('academic report flows on A4, contains both statements and only requested d
    assert.match(text,lang==='es'?/patrimonio construido/:/built heritage/);
    assert.match(text,lang==='es'?/Enunciado/:/Problem statement/);
    assert.match(text,lang==='es'?/Se pide/:/Required/);
+   assert.match(text,/Nᵢ\(P\) = aᵢ \+ bᵢ · P/);
+   assert.match(text,/N\(P₀\) \(kN\)/);
+   assert.match(text,lang==='es'?/PTV · Estado virtual/:/PVW · Virtual load case/);
+   assert.match(text,lang==='es'?/Castigliano · Estado paramétrico/:/Castigliano · Parametric load case/);
    assert.match(text,/u_z\(L05\) =/);
    assert.match(text,/uₓ\(U03\) =/);
    assert.doesNotMatch(text,/ux \(mm\).*uz \(mm\)/i);
