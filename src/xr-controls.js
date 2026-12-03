@@ -1,6 +1,8 @@
 import {PTVXRQuiz,PTV_XR_TOTAL} from './ptv-xr-quiz.mjs';
 import {nextXRTestMode} from './xr-ab-diagnostics.mjs';
 import {xrPickableMeshes} from './xr-pickables.mjs';
+import {XR_MENU_PHYSICAL_WIDTH,XR_MENU_PHYSICAL_HEIGHT,XR_MENU_HEAD_OFFSET,
+  nextXRMenuHit,xrMenuHitAtUV} from './xr-menu-layout.mjs';
 import * as THREE from 'three';
 import {clamp,rotateIndex,snapModelSize,isValidHorizontalHit,caseLabel,nextUniquePattern,
   amplificationFromSliderX,sliderXFromAmplification} from './xr-logic.mjs';
@@ -40,7 +42,8 @@ export class StructuralXRControls {
       map:this.texture,transparent:true,side:THREE.DoubleSide,
       depthTest:false,depthWrite:false,toneMapped:false
     });
-    this.panel=new THREE.Mesh(new THREE.PlaneGeometry(.73,1.045),material);
+    this.panel=new THREE.Mesh(new THREE.PlaneGeometry(
+      XR_MENU_PHYSICAL_WIDTH,XR_MENU_PHYSICAL_HEIGHT),material);
     this.panel.renderOrder=20000;
     this.panel.visible=false;
     app.scene.add(this.panel);
@@ -88,11 +91,20 @@ export class StructuralXRControls {
     this.basePosition=new THREE.Vector3(0,-.85,-1.55);
     this.vrPosition=new THREE.Vector3(0,.72,-2.4);
     this.lastFrameTime=0;
+    // Desktop-only emulator interaction: native WebXR controllers still work.
+    this.keyboardHover=null;
+    this._keyboardMenuHandler=event=>this.onKeyboardMenu(event);
+    this._pointerMenuHandler=event=>this.onDesktopPointer(event);
+    this._pointerHoverHandler=event=>this.onDesktopPointerMove(event);
+    if(typeof document!=='undefined'&&typeof document.addEventListener==='function')
+      document.addEventListener('keydown',this._keyboardMenuHandler);
+    app.renderer.domElement?.addEventListener?.('pointerup',this._pointerMenuHandler,true);
+    app.renderer.domElement?.addEventListener?.('pointermove',this._pointerHoverHandler,true);
   }
   start(session){
     this.session=session;
     this.initializedPose=false;this.panel.visible=true;
-    this.page='main';this.dirty=true;this.roomScan.reset();this.bridgeScan=false;this.clearScanOverlay();this.placeMode=false;this.moveMenu=false;
+    this.page='main';this.keyboardHover=null;this.dirty=true;this.roomScan.reset();this.bridgeScan=false;this.clearScanOverlay();this.placeMode=false;this.moveMenu=false;
     this.hitAvailable=this.app.xrMode!=='vr' &&
       typeof session.requestHitTestSource==='function' &&
       (!session.enabledFeatures||session.enabledFeatures.includes('hit-test'));
@@ -102,7 +114,7 @@ export class StructuralXRControls {
     this.contact.visible=false;this.hasPlacedSurface=false;
   }
   stop(){
-    this.session=null;this.roomScan.reset();this.bridgeScan=false;this.clearScanOverlay();this.panel.visible=false;this.reticle.visible=false;
+    this.session=null;this.keyboardHover=null;this.roomScan.reset();this.bridgeScan=false;this.clearScanOverlay();this.panel.visible=false;this.reticle.visible=false;
     this.app.sapVisuals?.hideXRHover();
     this.app.reactionVisuals?.hideXRHover();
     this.contact.visible=false;this.hasPlacedSurface=false;this.placeMode=false;this.moveMenu=false;this.drag=null;this.latestHit=null;
@@ -112,6 +124,10 @@ export class StructuralXRControls {
     this.app.worldRoot.quaternion.copy(this.baseQuat);
   }
   dispose(){
+    if(typeof document!=='undefined'&&typeof document.removeEventListener==='function')
+      document.removeEventListener('keydown',this._keyboardMenuHandler);
+    this.app.renderer.domElement?.removeEventListener?.('pointerup',this._pointerMenuHandler,true);
+    this.app.renderer.domElement?.removeEventListener?.('pointermove',this._pointerHoverHandler,true);
     this.stop();
     for(const item of this.controllers){
       item.controller.remove(item.rayLine);
@@ -130,7 +146,9 @@ export class StructuralXRControls {
     camera.updateMatrixWorld();
     const pos=new THREE.Vector3(),q=new THREE.Quaternion();
     camera.getWorldPosition(pos);camera.getWorldQuaternion(q);
-    this.panel.position.copy(pos).add(new THREE.Vector3(-.36,-.04,-1.75).applyQuaternion(q));
+    this.panel.position.copy(pos).add(new THREE.Vector3(
+      XR_MENU_HEAD_OFFSET.x,XR_MENU_HEAD_OFFSET.y,XR_MENU_HEAD_OFFSET.z
+    ).applyQuaternion(q));
     this.panel.quaternion.copy(q);
     this.facePanelToUser();
     this.initializedPose=true;
@@ -146,9 +164,84 @@ export class StructuralXRControls {
     const hits=this._ray(controller).intersectObject(this.panel,false);
     if(!hits.length)return null;
     const uv=hits[0].uv;
-    const x=uv.x*W,y=(1-uv.y)*H;
-    const item=this.hits.find(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h);
+    const item=xrMenuHitAtUV(this.hits,uv);
     return {item,intersection:hits[0]};
+  }
+  // Immersive Web Emulator can accept keyboard events even when its
+  // simulated controllers are difficult to orient. [ and ] move between
+  // active menu buttons, Enter activates, and Backspace returns.
+  onKeyboardMenu(event){
+    if(!this.session||event.ctrlKey||event.metaKey||event.altKey||
+      /^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName??''))return false;
+    const key=event.key;
+    if(key==='['||key===']'){
+      this.keyboardHover=nextXRMenuHit(this.hits,this.keyboardHover,key==='['?-1:1);
+      if(!this.keyboardHover)return false;
+      this.hoverId=this.keyboardHover;this.dirty=true;this.repaint();
+    }else if(key==='Enter'||key==='NumpadEnter'){
+      if(!this.keyboardHover)return false;
+      this.command(this.keyboardHover);
+      // The command can change the active page and its available buttons.
+      this.keyboardHover=null;
+      this.hoverId=null;this.dirty=true;this.repaint();
+    }else if(key==='Backspace'){
+      if(!this.hits.some(h=>h.id==='back'))return false;
+      this.command('back');this.keyboardHover=null;this.hoverId=null;
+      this.dirty=true;this.repaint();
+    }else if(key.toLowerCase()==='r'&&!event.repeat){
+      this.resetPanel();
+    }else return false;
+    event.preventDefault?.();event.stopPropagation?.();
+    return true;
+  }
+  // Mouse support for the desktop immersive emulator. This raycast uses
+  // the XR cameras, never the ordinary desktop OrbitControls camera.
+  desktopMenuHit(event){
+    if(!this.session||this.app.mobileAR||!this.panel.visible)return null;
+    const canvas=this.app.renderer.domElement;
+    const rect=canvas?.getBoundingClientRect?.();
+    if(!rect?.width||!rect?.height)return null;
+    const ndc=new THREE.Vector2(
+      2*(event.clientX-rect.left)/rect.width-1,
+      1-2*(event.clientY-rect.top)/rect.height
+    );
+    const xrCamera=this.app.renderer.xr.getCamera();
+    const cameras=[xrCamera,...(xrCamera.cameras||[])];
+    this.panel.updateMatrixWorld(true);
+    for(const camera of cameras){
+      if(!camera?.isPerspectiveCamera)continue;
+      camera.updateMatrixWorld(true);
+      this.raycaster.setFromCamera(ndc,camera);
+      const hit=this.raycaster.intersectObject(this.panel,false)[0];
+      if(hit?.uv)return {item:xrMenuHitAtUV(this.hits,hit.uv),intersection:hit};
+    }
+    return null;
+  }
+  onDesktopPointerMove(event){
+    if(!this.session||event.pointerType&&event.pointerType!=='mouse')return;
+    const hit=this.desktopMenuHit(event);
+    if(hit?.item?.id&&hit.item.id!=='menu-handle'){
+      this.keyboardHover=hit.item.id;
+      if(this.hoverId!==hit.item.id){
+        this.hoverId=hit.item.id;this.dirty=true;
+      }
+    }
+  }
+  onDesktopPointer(event){
+    if(!this.session||event.pointerType&&event.pointerType!=='mouse')return;
+    const hit=this.desktopMenuHit(event);
+    const id=hit?.item?.id;
+    if(!id||id==='menu-handle')return;
+    // Keep clicking on the XR canvas from also picking/rotating the IFC.
+    event.preventDefault?.();
+    event.stopPropagation?.();
+    event.stopImmediatePropagation?.();
+    if(id==='amp-slider'){
+      this.setAmplificationFromX(hit.intersection.uv.x*W);
+    }else{
+      this.command(id);
+    }
+    this.dirty=true;
   }
   onSelectStart(controller){
     if(!this.session)return;
@@ -1435,6 +1528,9 @@ export class StructuralXRControls {
       }
     }
     if(!forceHovered){this.app.teachingAnalysis?.hideXRHover();this.app.sapVisuals?.hideXRHover();this.app.reactionVisuals?.hideXRHover();this.app.nodeProbe?.hideXRHover();}
+    // Keyboard selection stays highlighted when emulator controllers do not
+    // aim at the panel. Controller hits take priority when they are present.
+    hovered??=this.keyboardHover;
     if(hovered!==this.hoverId){this.hoverId=hovered;this.dirty=true;}
     if(this.moveMenu&&!this.drag){
       const ctrl=this.controllers.find(x=>x.controller.userData.xrInput)?.controller;
