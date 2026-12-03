@@ -92,7 +92,8 @@ export function setupTrussLesson(app,{
     $('num-nodes').textContent=String(lesson.model.nodes.length);
     $('num-frames').textContent=String(lesson.model.bars.length);
     $('max-u').textContent=physical(result.maxDisplacement_m)+' mm';
-    app.updateTeachingAnalysis?.('truss',result,lesson);
+    if(lesson.previewOnly)app.clearTeachingAnalysis?.();
+    else app.updateTeachingAnalysis?.('truss',result,lesson);
     app.xrControls.dirty=true;
   }
   lesson.onChange=update;

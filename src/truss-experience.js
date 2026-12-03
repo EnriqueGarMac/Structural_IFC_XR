@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {TRUSS_LESSON,defaultTrussLoads,normaliseTrussLoads,solveTruss2D} from './truss-solver.mjs';
 import {resultColourHex,forceSignColour} from './visual-palettes.mjs';
 import {makeAxialLabel} from './teaching-axial-label.js';
+import {drawOriginalEnergyLoads,energyLabel} from './energetics-load-visuals.js';
 
 const V=(n)=>new THREE.Vector3(n.x,0,n.z);
 
@@ -72,6 +73,7 @@ export class TrussExperience {
     // In the manual energy exercise students see the real geometry and
     // loads, but not the computed signs, magnitudes or deformation.
     this.previewOnly=false;
+    this.energeticsVisual=null;
     this.result=solveTruss2D(this.model,this.loads);
     this.pickNodes=[];
     this.pickBars=[];
@@ -85,11 +87,12 @@ export class TrussExperience {
   deactivate(){
     this.active=false;this.root.visible=false;
     clearGroup(this.root);this.pickNodes=[];this.pickBars=[];
-    this.selectedBarId=null;
+    this.selectedBarId=null;this.energeticsVisual=null;this.previewOnly=false;
   }
-  setModel(model,{loads=[]}={}){
+  setModel(model,{loads=[],energeticsVisual=null}={}){
     const result=solveTruss2D(model,loads);
     this.model=model;
+    this.energeticsVisual=energeticsVisual;
     this.importedModel=true;
     this.nodeMap=new Map(model.nodes.map(n=>[n.id,n]));
     this.loads=normaliseTrussLoads(model,loads);
@@ -201,6 +204,7 @@ export class TrussExperience {
     if(!this.active)return;
     clearGroup(this.root);this.pickNodes=[];this.pickBars=[];
     const result=this.result,disp=new Map(result.displacements.map(d=>[d.nodeId,d]));
+    const ev=this.energeticsVisual;
     const maxU=result.maxDisplacement_m;
     // Visual deformation only. Physical displacements remain unscaled.
     const amp=this.previewOnly?0:
@@ -228,13 +232,13 @@ export class TrussExperience {
       if(this.previewOnly)color=COLORS.base;
       const section=this.model.bars.find(b=>b.id===bar.id);
       const area=section?.A_m2??this.model.A_m2??.006;
-      const radius=Math.min(.18,Math.max(.025,Math.sqrt(area/Math.PI)*.9));
+      const radius=Math.min(.18,Math.max(.025,Math.sqrt(area/Math.PI)*.9))*(ev?.thickness??1);
       const mesh=cylinderBetween(moved(na),moved(nb),bar.id===this.selectedBarId?radius*1.32:radius,
         bar.id===this.selectedBarId?COLORS.selected:color);
       mesh.userData={trussBarId:bar.id};
       // Reference configuration: a faint ghost behind the calculated deformation.
       // Keep it non-pickable so interaction always targets the deformed member.
-      if(!this.previewOnly&&this.ampFactor>0 && maxU>1e-12){
+      if(!this.previewOnly&&ev?.bars!==false&&ev?.reference!==false&&this.ampFactor>0 && maxU>1e-12){
         const reference=cylinderBetween(na,nb,radius*.82,COLORS.base);
         reference.material.transparent=true;
         reference.material.opacity=.14;
@@ -242,7 +246,12 @@ export class TrussExperience {
         reference.renderOrder=-1;
         this.root.add(reference);
       }
-      this.root.add(mesh);this.pickBars.push(mesh);
+      mesh.visible=ev?.bars!==false;
+      this.root.add(mesh);if(mesh.visible)this.pickBars.push(mesh);
+      if(ev?.labels&&ev.bars!==false&&this.model.bars.length<=10){
+        const sprite=energyLabel(bar.id,mesh.position.clone().add(new THREE.Vector3(.27,0,.23)),.26,'#ffda91');
+        if(sprite)this.root.add(sprite);
+      }
       // The common force-diagram engine owns characteristic labels when
       // this exercise is attached to the main Analysis tab.
       if(!this.previewOnly&&this.showAxialLabels&&!this.app.teachingAnalysis){
@@ -261,15 +270,21 @@ export class TrussExperience {
           metalness:.16,roughness:.54}));
       marker.position.set(p.x,0,p.z);
       marker.userData={trussNodeId:node.id};
-      this.root.add(marker);this.pickNodes.push(marker);
+      marker.visible=ev?.nodes!==false;
+      this.root.add(marker);if(marker.visible)this.pickNodes.push(marker);
+      if(ev?.labels&&(this.model.nodes.length<=5||['L00','L06','L12','U06','U08'].includes(node.id))){
+        const sprite=energyLabel(node.id,marker.position.clone().add(new THREE.Vector3(.22,0,.32)),.30);
+        if(sprite)this.root.add(sprite);
+      }
       // Transparent, slightly larger hit target improves Quest controller and mobile touch.
       const hitMesh=new THREE.Mesh(new THREE.SphereGeometry(.31,12,8),
         new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,
           opacity:.006,depthTest:false,depthWrite:false}));
       hitMesh.position.copy(marker.position);
       hitMesh.userData={trussNodeId:node.id};
-      this.root.add(hitMesh);this.pickNodes.push(hitMesh);
-      if(node.fixX||node.fixZ){
+      hitMesh.visible=ev?.nodes!==false;
+      this.root.add(hitMesh);if(hitMesh.visible)this.pickNodes.push(hitMesh);
+      if(ev?.supports!==false&&(node.fixX||node.fixZ)){
         const support=new THREE.Mesh(new THREE.ConeGeometry(.24,.30,3),
           new THREE.MeshStandardMaterial({color:0x699d9c,roughness:.85}));
         support.rotation.x=Math.PI/2;
@@ -285,7 +300,9 @@ export class TrussExperience {
       }
     }
     const maxLoad=Math.max(1,...this.loads.flatMap(l=>[Math.abs(l.fx_kN),Math.abs(l.fz_kN)]));
-    for(const l of this.loads){
+    if(ev?.loads!==false&&ev?.originalLoads&&this.model.originalLoads){
+      drawOriginalEnergyLoads(this.root,this.model,{labels:ev.labels});
+    }else if(ev?.loads!==false)for(const l of this.loads){
       const n=moved(this.nodeMap.get(l.nodeId));
       if(Math.abs(l.fx_kN)>1e-9)arrow(this.root,
         new THREE.Vector3(n.x,0,n.z+.23),{x:l.fx_kN,z:0},COLORS.load,maxLoad);
@@ -295,7 +312,7 @@ export class TrussExperience {
     // Do not duplicate the main application's reaction arrows. Its
     // ReactionVisuals component now draws them in Analysis → Reactions.
     const maxR=Math.max(1,...result.reactions.flatMap(r=>[Math.abs(r.rx_kN),Math.abs(r.rz_kN)]));
-    for(const r of this.app.teachingAnalysis?[]:result.reactions){
+    for(const r of this.previewOnly||this.app.teachingAnalysis?[]:result.reactions){
       const n=moved(this.nodeMap.get(r.nodeId));
       if(Math.abs(r.rx_kN)>1e-8)arrow(this.root,
         new THREE.Vector3(n.x,0,n.z-.20),{x:r.rx_kN,z:0},COLORS.reaction,maxR);

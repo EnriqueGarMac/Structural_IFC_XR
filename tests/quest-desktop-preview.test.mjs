@@ -66,5 +66,5 @@ test('desktop Quest preview is wired to the actual scene and HTML controls',()=>
   assert.match(html,/id="quest-desktop-open"/);
   assert.match(html,/id="quest-desktop-panel"/);
   assert.match(html,/id="quest-desktop-commands"/);
-  assert.match(controls,/this\.hits\.push\(\{id,label:String\(label\),accent,x,y,w,h\}\)/);
+  assert.match(controls,/targets\.push\(\{id,label:String\(label\),accent,x,y,w,h\}\)/);
 });

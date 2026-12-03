@@ -134,7 +134,7 @@ function manualContent(){
   }).join('');
   return '<p class="energetics-lead">Resolución individual o en grupos, <strong>sin consultar el cálculo numérico</strong>. Reproduce el enunciado del documento: 5 nudos, 6 barras, E = 21.000 kN/cm² y A = 10 cm².</p>'+
     graph(m,{small:true})+
-    '<p class="energetics-given"><strong>Cargas:</strong> '+m.givenLoads.map(escapeHTML).join(' ')+'</p>'+
+    '<p class="energetics-given"><strong>Cargas:</strong> 3 kN/m horizontales hacia la derecha a lo largo de AC, 10 kN hacia abajo en C y 10√2 kN a 45° hacia abajo y hacia la izquierda en D.</p>'+
     '<div class="energetics-task"><strong>1.</strong> Transforma la carga horizontal de 3 kN/m en cargas equivalentes en los nudos de la celosía. Calcula las reacciones y los seis axiles reales N, con tracción positiva.</div>'+
     select('loadEquivalent','Cargas equivalentes (A, B y C)',[
       ['6-12-6','6 / 12 / 6 kN hacia la derecha'],
@@ -268,12 +268,14 @@ export function setupPTVCastigliano(app=null,{modelLabel=()=>{}}={}){
       app.showLoads=false;app.showAxes=false;app.hideGround=true;
       app.showStructureOnly=false;
       lesson.previewOnly=part===1;
+      lesson.ampFactor=part===1?0:1;
       lesson.showAxialLabels=false;
       lesson.mode='axial';
       // Previous building results are not valid for this new truss.
       app.setResults(null);
       app.setModel(trussGeometry(model));
-      lesson.setModel(model,{loads:model.loads});
+      lesson.setModel(model,{loads:model.loads,energeticsVisual:{originalLoads:part===1,loads:true,
+        bars:true,nodes:true,supports:true,labels:true,reference:true,thickness:1}});
       lesson.root.visible=true;
       app.updateVisualization();
       // The reference geometry is intentionally hidden in favour of the

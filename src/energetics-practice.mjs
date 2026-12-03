@@ -25,6 +25,11 @@ export const ENERGETICS_SMALL=Object.freeze({
     {nodeId:'C',fx_kN:6,fz_kN:-10},
     {nodeId:'D',fx_kN:-10,fz_kN:-10}
   ],
+  originalLoads:{
+    distributed:[{from:'A',to:'C',qx_kN_m:3,qz_kN_m:0,label:'3 kN/m'}],
+    point:[{nodeId:'C',fx_kN:0,fz_kN:-10,label:'10 kN'},
+      {nodeId:'D',fx_kN:-10,fz_kN:-10,label:'10√2 kN'}]
+  },
   givenLoads:[
     'Carga horizontal distribuida de 3 kN/m a lo largo de AC (8 m), sustituida en el cálculo de la celosía por 6 kN en A, 12 kN en B y 6 kN en C.',
     'Carga vertical de 10 kN hacia abajo en C.',

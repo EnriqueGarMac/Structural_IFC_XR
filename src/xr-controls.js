@@ -52,6 +52,19 @@ export class StructuralXRControls {
     this.panel.scale.setScalar(.72);
     this.panel.visible=false;
     app.scene.add(this.panel);
+    // Secondary panel inherits movement and scaling from the question panel.
+    this.practiceCanvas=document.createElement('canvas');
+    this.practiceCanvas.width=W;this.practiceCanvas.height=H;
+    this.practiceCtx=this.practiceCanvas.getContext('2d');
+    this.practiceTexture=new THREE.CanvasTexture(this.practiceCanvas);
+    this.practiceTexture.colorSpace=THREE.SRGBColorSpace;
+    this.practicePanel=new THREE.Mesh(new THREE.PlaneGeometry(XR_MENU_PHYSICAL_WIDTH,XR_MENU_PHYSICAL_HEIGHT),
+      new THREE.MeshBasicMaterial({map:this.practiceTexture,transparent:true,side:THREE.DoubleSide,
+        depthTest:false,depthWrite:false,toneMapped:false}));
+    this.practicePanel.position.x=XR_MENU_PHYSICAL_WIDTH*1.04;
+    this.practicePanel.renderOrder=20000;this.practicePanel.visible=false;
+    this.panel.add(this.practicePanel);
+    this.practiceHits=[];this.ptvIntro=true;
     // Diagnostic overlay: triangulated polygons supplied by WebXR plane detection.
     // This is NOT a full room mesh; no geometry is invented for unseen areas.
     this.scanGapMarkers=new THREE.Group();app.scene.add(this.scanGapMarkers);
@@ -158,6 +171,7 @@ export class StructuralXRControls {
     }
     this.clearScanOverlay();this.app.scene.remove(this.scanOverlay);
     this.app.scene.remove(this.panel,this.reticle,this.contact);
+    this.practicePanel.geometry.dispose();this.practicePanel.material.dispose();this.practiceTexture.dispose();
     this.panel.geometry.dispose();this.panel.material.dispose();this.texture.dispose();
     this.reticle.geometry.dispose();this.reticle.material.dispose();
     this.contact.geometry.dispose();this.contact.material.dispose();
@@ -184,13 +198,17 @@ export class StructuralXRControls {
     this.raycaster.setFromXRController(controller);
     return this.raycaster;
   }
-  _menuHit(controller){
-    const hits=this._ray(controller).intersectObject(this.panel,false);
-    if(!hits.length)return null;
-    const uv=hits[0].uv;
-    const item=xrMenuHitAtUV(this.hits,uv);
-    return {item,intersection:hits[0]};
+  allMenuHits(){return this.practicePanel?.visible?[...this.hits,...this.practiceHits]:this.hits;}
+  intersectMenu(ray){
+    const objects=[this.panel];
+    if(this.practicePanel?.visible)objects.push(this.practicePanel);
+    this.panel.updateMatrixWorld(true);
+    const hit=ray.intersectObjects(objects,false)[0];
+    if(!hit?.uv)return null;
+    const targets=hit.object===this.practicePanel?this.practiceHits:this.hits;
+    return {item:xrMenuHitAtUV(targets,hit.uv),intersection:hit};
   }
+  _menuHit(controller){return this.intersectMenu(this._ray(controller));}
   // Immersive Web Emulator can accept keyboard events even when its
   // simulated controllers are difficult to orient. [ and ] move between
   // active menu buttons, Enter activates, and Backspace returns.
@@ -200,7 +218,7 @@ export class StructuralXRControls {
     const key=event.key;
     if(key==='['||key===']'||key.toLowerCase()==='n'||key.toLowerCase()==='p'){
       const previous=key==='['||key.toLowerCase()==='p';
-      this.keyboardHover=nextXRMenuHit(this.hits,this.keyboardHover,previous?-1:1);
+      this.keyboardHover=nextXRMenuHit(this.allMenuHits(),this.keyboardHover,previous?-1:1);
       if(!this.keyboardHover)return false;
       this.hoverId=this.keyboardHover;this.dirty=true;this.repaint();
     }else if(key==='Enter'||key==='NumpadEnter'){
@@ -237,8 +255,8 @@ export class StructuralXRControls {
       if(!camera?.isPerspectiveCamera)continue;
       camera.updateMatrixWorld(true);
       this.raycaster.setFromCamera(ndc,camera);
-      const hit=this.raycaster.intersectObject(this.panel,false)[0];
-      if(hit?.uv)return {item:xrMenuHitAtUV(this.hits,hit.uv),intersection:hit};
+      const hit=this.intersectMenu(this.raycaster);
+      if(hit)return hit;
     }
     return null;
   }
@@ -384,7 +402,7 @@ export class StructuralXRControls {
       if(hit){
         if(hit.kind==='node')this.app.trussExperience.selectNode(hit.id);
         else this.app.trussExperience.selectBar(hit.id);
-        this.page='truss';
+        if(this.page!=='ptv')this.page='truss';
         this.selected=(hit.kind==='node'?'Nodo ':'Barra ')+hit.id;
         this.dirty=true;return;
       }
@@ -470,11 +488,10 @@ export class StructuralXRControls {
     return this.setAmplification(amplificationFromSliderX(x,163,604,
       this.app.teachingAnalysis?.active?150:(this.app.ampMax??150)));
   }
-  _buttons(){
-    const c=this.ctx;
+  _buttons(c=this.ctx,targets=this.hits){
     // A disabled button is drawn dimmed and registers no hit area.
     const btn=(id,label,x,y,w,h,accent=false,enabled=true)=>{
-      if(enabled)this.hits.push({id,label:String(label),accent,x,y,w,h});
+      if(enabled)targets.push({id,label:String(label),accent,x,y,w,h});
       const active=enabled&&id===this.hoverId;
       rounded(c,x,y,w,h,13,!enabled?'#112633':active?'#356c76':accent?'#1f6670':uiColour.surface,
         active?'#90ffdc':enabled?uiColour.edge:'#253c49');
@@ -548,15 +565,45 @@ export class StructuralXRControls {
       const quiz=this.ptvQuiz,q=quiz.current;
       btn('back','‹ Recursos docentes',38,117,310,64);
       txt('MÉTODOS ENERGÉTICOS · DOS PARTES',38,215,26,'#e4f8ff');
-      txt('RETO '+Math.min(quiz.index+1,PTV_XR_TOTAL)+' / '+PTV_XR_TOTAL+' · Intentos '+quiz.getSummary().totalAttempts,38,262,21,'#8ce9da');
-      if(quiz.done){
+      txt('PARTE '+(quiz.part===2?'II':'I')+' · '+(quiz.part===2?'Computacional':'Resolución manual'),38,262,21,'#8ce9da');
+      if(this.ptvIntro){
+        const lines=quiz.part===2?[
+          'Celosía Pratt de 36 m de luz y 4 m de canto.',
+          '26 nudos · 49 barras · 12 paneles de 3 m.',
+          'E = 210 GPa.',
+          'Áreas: inferior 40, superior 30,',
+          'montantes 20 y diagonales 25 cm².',
+          'Cargas verticales en L02, L04, L06, L08 y L10:',
+          '18, 25, 30, 25 y 18 kN hacia abajo.',
+          'Cargas horizontales: U06 = 9 kN, U09 = 6 kN.',
+          'Obtén u_z(L06) por PTV y Castigliano.',
+          'Contrasta con el cálculo matricial.'
+        ]:[
+          'Celosía plana articulada de 5 nudos y 6 barras.',
+          'Dimensiones: 5 m de ancho y 8 m de alto.',
+          'E = 21.000 kN/cm² · A = 10 cm².',
+          'q = 3 kN/m horizontal hacia la derecha en AC.',
+          '10 kN vertical hacia abajo en C.',
+          '10√2 kN a 45° hacia abajo e izquierda en D.',
+          'Determina las reacciones y los axiles reales.',
+          'Calcula el desplazamiento horizontal de C',
+          'por el principio de los trabajos virtuales (PTV).',
+          'Calcula el desplazamiento vertical de C',
+          'mediante el teorema de Castigliano.'
+        ];
+        txt('ENUNCIADO',38,322,25,'#ffffff');
+        lines.forEach((line,i)=>txt(line,38,374+i*43,22,'#d7e9ef'));
+        btn('ptv-begin','COMENZAR / CONTINUAR PREGUNTAS',38,937,692,94,true);
+      }else if(quiz.done){
         txt('¡RETO COMPLETADO!',38,340,32,'#86f7d9');
         txt('Los tres compañeros completan la hoja en el móvil.',38,423,19);
         txt('Enviad una única entrega a enriquegm@ugr.es.',38,474,20);
         txt('Intentos totales: '+quiz.getSummary().totalAttempts,38,535,23,'#f5d899');
         btn('ptv-reset','Repetir reto XR',38,625,692,90);
       }else{
-        txt(q.stage,38,314,20,'#8ce9da');
+        btn('ptv-statement','VER ENUNCIADO',422,117,308,64);
+        txt('PREGUNTA '+Math.min(quiz.index+1,PTV_XR_TOTAL)+' / '+PTV_XR_TOTAL,38,286,18,'#8ce9da');
+        txt(q.stage,38,325,20,'#8ce9da');
         txt(q.title,38,363,26,'#ffffff');
         q.help.forEach((line,i)=>txt(line,38,409+i*36,19));
         if(q.kind==='choice'){
@@ -816,7 +863,45 @@ export class StructuralXRControls {
       txt('Ajusta la posición y el tamaño con los mandos.',38,903,21);
       txt('Carga los modelos desde el navegador antes de entrar.',38,977,19);
     }
+    if(this.practicePanel){
+      this.practicePanel.visible=this.page==='ptv';
+      if(this.practicePanel.visible)this.repaintPracticeControls();
+      else this.practiceHits=[];
+    }
     this.texture.needsUpdate=true;this.dirty=false;
+  }
+  repaintPracticeControls(){
+    const c=this.practiceCtx;c.clearRect(0,0,W,H);this.practiceHits=[];
+    rounded(c,0,0,W,H,22,'rgba(7,26,40,.97)','#4b8290');
+    rounded(c,15,15,W-30,86,15,'#164450');
+    const {btn,txt}=this._buttons(c,this.practiceHits);
+    const lesson=this.app.trussExperience,ev=lesson?.energeticsVisual;
+    txt('VISUALIZACIÓN',35,55,30,uiColour.accent);
+    txt('Controles del modelo · independientes de las preguntas',38,145,20);
+    const toggle=(key,label,y)=>btn('ptv-vis:'+key,label+': '+(ev?.[key]!==false?'SÍ':'NO'),38,y,692,64,false,Boolean(ev));
+    toggle('loads','CARGAS',202);toggle('supports','APOYOS',278);
+    toggle('nodes','NUDOS',354);toggle('labels','IDENTIFICADORES',430);
+    btn('ptv-vis:bars','BARRAS: '+(ev?.bars!==false?'SÍ':'NO'),38,506,334,64,false,Boolean(ev));
+    btn('ptv-thickness','GROSOR ×'+(ev?.thickness??1).toFixed(2),394,506,336,64,false,Boolean(ev));
+    txt('Tamaño de la maqueta',38,610,21);
+    btn('size:-','−',38,640,126,64);
+    txt(Number(this.app.targetMeters??2.5).toFixed(1)+' m',385,672,25,'#edffff','center');
+    btn('size:+','+',606,640,124,64);
+    btn('reset-model','RECENTRAR MODELO',38,722,692,64);
+    if(this.ptvQuiz.part===2){
+      const views={forces:'Axiles',deformation:'Desplazamientos',reactions:'Reacciones',stress:'Tensiones',strain:'Deformación unitaria'};
+      const current=$('analysis-view')?.value;
+      btn('ptv-view','RESULTADO: '+(views[current]??'Axiles'),38,798,692,64,true,Boolean(this.app.teachingAnalysis?.active));
+      btn('ptv-vis:reference','GEOMETRÍA ORIGINAL: '+(ev?.reference!==false?'SÍ':'NO'),38,874,692,64,false,Boolean(ev));
+      btn('ptv-amp:-','−',38,950,126,64);
+      txt('Amp. ×'+Number(lesson?.ampFactor??1).toFixed(1),385,982,24,'#edffff','center');
+      btn('ptv-amp:+','+',606,950,124,64);
+    }else{
+      txt('Resolución manual: resultados numéricos ocultos.',38,849,21,'#8ce9da');
+      txt('Gatillo izquierdo: mover ambos paneles.',38,940,20);
+      txt('Gatillo + joystick izquierdo: escalar paneles.',38,982,20);
+    }
+    this.practiceTexture.needsUpdate=true;
   }
   syncControl(id,checked){
     const el=document.getElementById(id);
@@ -832,9 +917,33 @@ export class StructuralXRControls {
     else if(id==='bridge-menu')this.page='bridge';
     else if(id==='exit'){this.session?.end();return;}
     else if(id==='ptv-open'||id==='ptv-reset'){
-      this.ptvQuiz.reset();
-      if(app.openEnergeticsPart?.(1)===true){this.page='ptv';this.selected='Métodos energéticos · Parte I';}
+      this.ptvQuiz.reset();this.ptvIntro=true;
+      if(app.openEnergeticsPart?.(1)===true){
+        this.page='ptv';this.selected='Métodos energéticos · Parte I';
+        if(this.session&&this.panel){
+          this.panel.scale.setScalar(.52);
+          this.panel.position.add(new THREE.Vector3(-XR_MENU_PHYSICAL_WIDTH*.27,0,0).applyQuaternion(this.panel.quaternion));
+        }
+      }
       else this.notice='No se pudo cargar la celosía de la práctica.';
+    }
+    else if(id==='ptv-begin'){this.ptvIntro=false;}
+    else if(id==='ptv-statement'){this.ptvIntro=true;}
+    else if(id.startsWith('ptv-vis:')){
+      const lesson=app.trussExperience,ev=lesson?.energeticsVisual,key=id.slice(8);
+      if(ev&&['loads','supports','nodes','labels','bars','reference'].includes(key)){ev[key]=!ev[key];lesson.draw();}
+    }
+    else if(id==='ptv-thickness'){
+      const lesson=app.trussExperience,ev=lesson?.energeticsVisual;
+      if(ev){ev.thickness=ev.thickness>=2?.5:ev.thickness+.25;lesson.draw();}
+    }
+    else if(id==='ptv-view'&&this.ptvQuiz.part===2){
+      const options=[...($('analysis-view')?.options??[])].filter(o=>!o.disabled).map(o=>o.value);
+      if(options.length)app.teachingAnalysis?.selectView(options[(options.indexOf($('analysis-view').value)+1)%options.length]);
+    }
+    else if((id==='ptv-amp:+'||id==='ptv-amp:-')&&this.ptvQuiz.part===2){
+      const lesson=app.trussExperience;
+      if(lesson)lesson.setAmplification(clamp(lesson.ampFactor+(id.endsWith(':+')?.25:-.25),0,10));
     }
     else if(id.startsWith('ptv-choice:')){this.ptvQuiz.value=id.slice(11);this.ptvQuiz.feedback='';}
     else if(id.startsWith('ptv-key:')){this.ptvQuiz.input(id.slice(8));this.ptvQuiz.feedback='';}
@@ -845,7 +954,7 @@ export class StructuralXRControls {
       const accepted=this.ptvQuiz.submit();
       if(accepted&&before!==this.ptvQuiz.part){
         if(app.openEnergeticsPart?.(this.ptvQuiz.part)!==true)this.notice='No se pudo cargar la Parte II.';
-        else this.selected='Métodos energéticos · Parte II';
+        else {this.selected='Métodos energéticos · Parte II';this.ptvIntro=true;}
       }
     }
     else if(id==='bridge-open'){

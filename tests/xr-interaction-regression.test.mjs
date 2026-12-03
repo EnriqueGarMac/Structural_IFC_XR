@@ -28,3 +28,22 @@ test('opening XR energetics invokes the actual first-part model loader',()=>{
   assert.deepEqual(loaded,[1]);
   assert.equal(menu.page,'ptv');
 });
+
+test('energetics opens at the statement before enabling the questions',()=>{
+  const menu=Object.create(StructuralXRControls.prototype);
+  menu.app={openEnergeticsPart:()=>true};menu.ptvQuiz={reset(){}};
+  menu.command('ptv-open');assert.equal(menu.ptvIntro,true);
+  menu.command('ptv-begin');assert.equal(menu.ptvIntro,false);
+  menu.command('ptv-statement');assert.equal(menu.ptvIntro,true);
+});
+test('side panel hit targets remain independent of question hit targets',()=>{
+  const menu=Object.create(StructuralXRControls.prototype);
+  menu.panel=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial());
+  menu.practicePanel=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial());
+  menu.panel.add(menu.practicePanel);menu.practicePanel.position.x=1.1;
+  menu.hits=[{id:'question',x:0,y:0,w:768,h:1100}];
+  menu.practiceHits=[{id:'ptv-vis:loads',x:0,y:0,w:768,h:1100}];
+  const ray=new THREE.Raycaster(new THREE.Vector3(1.1,0,2),new THREE.Vector3(0,0,-1));
+  assert.equal(menu.intersectMenu(ray)?.item.id,'ptv-vis:loads');
+  assert.equal(menu.allMenuHits().length,2);
+});

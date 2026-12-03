@@ -26,7 +26,7 @@ export function setupQuestDesktopPreview(app){
   const refresh=(force=false)=>{
     if(!active)return;
     menu.repaint();
-    const items=questPreviewItems(menu.hits);
+    const items=questPreviewItems(menu.allMenuHits());
     currentItems=items;
     heading.textContent=pageNames[menu.page]??'Menú de Quest';
     for(const button of shortcuts.querySelectorAll('button[data-quest-page]')){
