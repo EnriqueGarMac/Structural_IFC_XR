@@ -11,7 +11,7 @@ test('academic report flows on A4, contains both statements and only requested d
  const realDocument=globalThis.document,realImage=globalThis.Image;
  const drawn=[],pages=[];
  globalThis.Image=class{width=1000;height=460;set src(v){queueMicrotask(()=>this.onload?.());}};
- globalThis.document={createElement(){
+ globalThis.document={documentElement:{},createElement(){
   const target={width:0,height:0};
   const c={font:'26px Arial',fillText(v,x,y){drawn.push({v:String(v),y,x});},measureText(v){return {width:String(v).length*(parseInt(this.font.match(/\d+px/)?.[0]??'26')*.45)};}};
   for(const k of ['fillRect','drawImage','save','restore','beginPath','moveTo','lineTo','stroke','fill','arc','closePath'])c[k]=()=>{};

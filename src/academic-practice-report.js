@@ -160,16 +160,16 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.91,s
   ['Cargas nodales','Nodal loads','Extremos: 11,25 kN; interiores: 22,5 kN','Ends: 11.25 kN; interior nodes: 22.5 kN']
  ];
  // A compact storyboard using all four frames of the same in-app animation.
- const gridH=470;ensure(gridH+65);
- const start=y,cellW=(CW-20)/2,cellH=230;
+ const gridH=610;ensure(gridH+65);
+ const start=y,cellW=(CW-20)/2,cellH=300;
  for(let k=0;k<4;k++){
   const frame=document.createElement('canvas');frame.width=768;frame.height=460;const fc=frame.getContext('2d');fc.fillStyle='#fff';fc.fillRect(0,0,768,460);paintFootbridgeContext(fc,k,1,{academic:true});
   const xx=M+(k%2)*(cellW+20),yy=start+Math.floor(k/2)*cellH;
   c.fillStyle=RULE;c.fillRect(xx,yy,cellW,1);
   font(23,true);c.fillStyle=INK;c.fillText((k+1)+'. '+bi(frames[k][0],frames[k][1]),xx+5,yy+26,cellW-10);
   // Crop only empty padding from the isometric canvas, not the structural geometry.
-  c.drawImage(frame,35,45,635,370,xx+5,yy+34,cellW-10,162);
-  font(21);c.fillStyle=GRAY;c.fillText(bi(frames[k][2],frames[k][3]),xx+5,yy+222,cellW-10);
+  c.drawImage(frame,35,90,640,330,xx+5,yy+31,cellW-10,(cellW-10)*330/640);
+  font(21);c.fillStyle=GRAY;c.fillText(bi(frames[k][2],frames[k][3]),xx+5,yy+288,cellW-10);
  }
  y=start+gridH;
  paragraph(bi('Figura 3. Secuencia de transformación de la sobrecarga superficial en fuerzas nodales. La componente longitudinal se distribuye con el mismo criterio tributario.','Figure 3. Sequence transforming the area imposed load into nodal forces. The longitudinal component is distributed using the same tributary-width criterion.'),{size:22,color:GRAY,gap:12});
