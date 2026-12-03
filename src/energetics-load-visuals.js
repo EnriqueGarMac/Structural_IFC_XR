@@ -19,7 +19,7 @@ export function originalEnergyArrows(model){
   return arrows;
 }
 export function energyLabel(text,point,scale=.48,color='#ffffff'){
-  if(typeof document==='undefined')return null;
+  if(typeof document==='undefined'||typeof document.createElement!=='function')return null;
   const canvas=document.createElement('canvas');canvas.height=96;
   const ratio=Math.max(.85,Math.min(4,String(text).length*.62));canvas.width=Math.ceil(96*ratio);
   const c=canvas.getContext?.('2d');if(!c)return null;
