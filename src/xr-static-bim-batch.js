@@ -107,7 +107,7 @@ export class XRStaticBIMBatch {
   }
   candidates(){
     const app=this.app;
-    if(!app.isXR||app.mobileAR||app.bridgeCompetition?.active||
+    if(!(app.isXR||app.benchmarkAllowDesktopBatch)||app.mobileAR||app.bridgeCompetition?.active||
       !app.originalGroup.visible)return [];
     return app.parts.filter(part=>{
       const mesh=part.orig,mat=mesh?.material,geom=mesh?.geometry;
