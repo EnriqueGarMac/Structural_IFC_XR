@@ -139,7 +139,7 @@ test('teaching UI and XR quiz both use the same two-part source',()=>{
   const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   assert.match(ui,/evaluateEnergeticsPart1/);
   assert.match(ui,/evaluateEnergeticsPart2/);
-  assert.match(ui,/Abrir la celosía en el visor 3D/);
+  assert.match(ui,/Recentrar la celosía en el visor 3D/);
   assert.match(ui,/data-energy-part/);
   assert.match(xr,/ENERGETICS_SMALL,ENERGETICS_LARGE,solveEnergetics/);
   assert.match(main,/setupPTVCastigliano\(app\)/);
