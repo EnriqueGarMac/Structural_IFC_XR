@@ -1,3 +1,4 @@
+import {PERFORMANCE_DIAGNOSTICS} from './feature-flags.mjs';
 import {PerformanceBenchmarkController} from './performance-benchmark-controller.js';
 
 // Desktop access to the same benchmark used by the in-headset Quest menu.
@@ -56,7 +57,10 @@ export function setupPerformanceBenchmark(app){
     app.xrControls&&(app.xrControls.dirty=true);
   }});
   app.benchmark=benchmark;
+  open.hidden=!PERFORMANCE_DIAGNOSTICS;
+  if(!PERFORMANCE_DIAGNOSTICS)panel.hidden=true;
   open.addEventListener('click',()=>{
+    if(!PERFORMANCE_DIAGNOSTICS)return;
     panel.hidden=!panel.hidden;
     open.setAttribute('aria-expanded',String(!panel.hidden));
   });

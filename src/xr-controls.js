@@ -4,6 +4,8 @@ import {xrPickableMeshes} from './xr-pickables.mjs';
 import {XR_MENU_PHYSICAL_WIDTH,XR_MENU_PHYSICAL_HEIGHT,XR_MENU_HEAD_OFFSET,
   nextXRMenuHit,xrMenuHitAtUV} from './xr-menu-layout.mjs';
 import * as THREE from 'three';
+import {PERFORMANCE_DIAGNOSTICS} from './feature-flags.mjs';
+import {beginPanelGrab,updatePanelGrab,panelScaleAfterStick} from './xr-panel-grab.mjs';
 import {clamp,rotateIndex,snapModelSize,isValidHorizontalHit,
   amplificationFromSliderX,sliderXFromAmplification} from './xr-logic.mjs';
 import {nextXRIFCOpacity} from './ifc-opacity.mjs';
@@ -46,6 +48,7 @@ export class StructuralXRControls {
     this.panel=new THREE.Mesh(new THREE.PlaneGeometry(
       XR_MENU_PHYSICAL_WIDTH,XR_MENU_PHYSICAL_HEIGHT),material);
     this.panel.renderOrder=20000;
+    this.panel.scale.setScalar(.72);
     this.panel.visible=false;
     app.scene.add(this.panel);
     // Diagnostic overlay: triangulated polygons supplied by WebXR plane detection.
@@ -71,7 +74,10 @@ export class StructuralXRControls {
       rayLine.scale.z=2.6;rayLine.renderOrder=19000;
       controller.add(rayLine);
       controller.addEventListener('connected',e=>{controller.userData.xrInput=e.data;});
-      controller.addEventListener('disconnected',()=>{controller.userData.xrInput=null;});
+      controller.addEventListener('disconnected',()=>{
+        if(this.drag?.controller===controller){this.drag=null;this.dirty=true;}
+        controller.userData.xrInput=null;
+      });
       controller.addEventListener('selectstart',()=>this.onSelectStart(controller));
       controller.addEventListener('selectend',()=>this.onRelease(controller,'select'));
       controller.addEventListener('squeezestart',()=>this.onSqueezeStart(controller,grip));
@@ -105,6 +111,7 @@ export class StructuralXRControls {
   start(session){
     this.session=session;
     this.initializedPose=false;this.panel.visible=true;
+    this.panel.scale.setScalar(.72);this.drag=null;this.lastFrameTime=0;
     this.page='main';this.keyboardHover=null;this.dirty=true;this.roomScan.reset();this.bridgeScan=false;this.clearScanOverlay();this.placeMode=false;this.moveMenu=false;
     this.hitAvailable=this.app.xrMode!=='vr' &&
       typeof session.requestHitTestSource==='function' &&
@@ -155,6 +162,8 @@ export class StructuralXRControls {
     this.initializedPose=true;
   }
   resetPanel(){
+    this.drag=null;this.moveMenu=false;
+    this.panel.scale.setScalar(.72);
     this.initializedPose=false;this.locatePanel();this.dirty=true;
   }
   _ray(controller){
@@ -247,17 +256,17 @@ export class StructuralXRControls {
   }
   onSelectStart(controller){
     if(!this.session)return;
-    // In the bridge competition the left trigger is reserved for moving
-    // the panel, even if its ray crosses a menu button.
-    if(this.app.bridgeCompetition?.active&&controller.userData.xrInput?.handedness==='left'){
-      if(!this.drag)this.beginDrag('menu',controller,controller,this.panel);
+    // Left trigger always grabs the menu, on every page and experience.
+    // The right trigger is reserved for UI buttons and structure interaction.
+    if(controller.userData.xrInput?.handedness==='left'){
+      if(!this.drag){
+        this.locatePanel();
+        this.beginDrag('menu',controller,controller,this.panel);
+        this.dirty=true;
+      }
       return;
     }
-    if(this.moveMenu){
-      // Second trigger confirms the current panel placement even when
-      // the menu is physically following the ray.
-      this.moveMenu=false;this.dirty=true;return;
-    }
+    if(this.drag?.kind==='menu')return;
     if(this.placeMode){
       // Buttons remain usable while scanning, but other clicks place the model.
       const menuHit=this._menuHit(controller);
@@ -313,9 +322,7 @@ export class StructuralXRControls {
     }
     const menuHit=this._menuHit(controller);
     if(menuHit){
-      if(menuHit.item?.id==='menu-handle'){
-        this.beginDrag('menu',controller,controller,this.panel);return;
-      }
+      if(menuHit.item?.id==='menu-handle')return;
       if(menuHit.item?.id==='amp-slider'){
         this.drag={kind:'amp-slider',controller};
         this.setAmplificationFromX(menuHit.intersection.uv.x*W);
@@ -418,12 +425,15 @@ export class StructuralXRControls {
     source.getWorldPosition(point);source.getWorldQuaternion(q);
     this.drag={kind,controller,source,object,startPos:point,
       startQ:q,startObjectPos:object.position.clone(),startObjectQ:object.quaternion.clone()};
+    if(kind==='menu')this.drag.panelGrab=beginPanelGrab(object,source);
   }
   onRelease(controller,button){
     const d=this.drag;
     if(!d||d.controller!==controller)return;
-    if(d.kind==='menu'&&button==='select'||
-       d.kind==='rotate'&&button==='select'||
+    if(d.kind==='menu'&&button==='select'){
+      this.drag=null;this.facePanelToUser();this.panel.updateMatrixWorld(true);this.dirty=true;return;
+    }
+    if(d.kind==='rotate'&&button==='select'||
        d.kind==='move'&&button==='squeeze'||
        d.kind==='amp-slider'&&button==='select')this.drag=null;
   }
@@ -468,13 +478,13 @@ export class StructuralXRControls {
     rounded(c,0,0,W,H,22,'rgba(7,26,40,.97)','#4b8290');
     rounded(c,15,15,W-30,86,15,'#164450');
     const {btn,txt}=this._buttons();
-    txt('IMIS · STRUCTURAL XR',35,55,30,uiColour.accent);
+    txt('STRUCTURA XR',35,55,30,uiColour.accent);
     // In-headset A/B isolation: compare the live draw-call counter with
     // the model, with just BIM and without BIM before changing quality.
-    if(this.app?.isXR||this.app?.desktopQuestPreview)
+    if(PERFORMANCE_DIAGNOSTICS&&(this.app?.isXR||this.app?.desktopQuestPreview))
       btn('xr-test','A/B '+(this.app.xrTestMode||'normal'),515,27,225,59);
-    else txt('ARRASTRAR',722,55,17,'#b0d3df','right');
-    if((this.app?.isXR||this.app?.desktopQuestPreview)&&this.app.xrPerf){
+    else txt(this.drag?.kind==='menu'?'JOYSTICK ↑↓: ESCALA':'GATILLO IZQ.: MOVER',722,55,17,'#b0d3df','right');
+    if(PERFORMANCE_DIAGNOSTICS&&(this.app?.isXR||this.app?.desktopQuestPreview)&&this.app.xrPerf){
       const p=this.app.xrPerf;
       txt('XR '+p.fps+' FPS · '+p.calls+' draw · '+p.triangles+' tri · '+p.geometries+' geom',38,112,16,
         p.fps&&p.fps<65?'#ffb79b':'#9ddbd5');
@@ -506,7 +516,7 @@ export class StructuralXRControls {
       txt(app.targetMeters.toFixed(1)+' m',385,705,27,'#f3ffff','center');
       btn('size:+','+',586,671,144,64);
       btn('reset-model','RECENTRAR MODELO',38,769,335,70);
-      btn('menu-move',this.moveMenu?'GATILLO: FIJAR MENÚ':'REUBICAR MENÚ',395,769,335,70);
+      btn('menu-move','RECENTRAR MENÚ',395,769,335,70);
       txt('ELEGIR MODELO',38,847,18,'#8ce9da');
       btn('demo-frame','EDIFICIO · 3 PLANTAS',38,867,335,60);
       btn('demo-roof','NAVE INDUSTRIAL',395,867,335,60);
@@ -698,14 +708,14 @@ export class StructuralXRControls {
       btn('layers','VISUALIZACIÓN DEL MODELO',38,940,692,72);
     }else if(this.page==='layers'){
       btn('back','‹ Volver',38,117,230,66);
-      btn('xr-bim-batch','AGRUPACIÓN BIM: '+(app.xrStaticBatchEnabled?'ACTIVA':'DESACTIVADA'),280,117,450,66);
+      if(PERFORMANCE_DIAGNOSTICS)btn('xr-bim-batch','AGRUPACIÓN BIM: '+(app.xrStaticBatchEnabled?'ACTIVA':'DESACTIVADA'),280,117,450,66);
       txt('CAPAS / VISUALIZACIÓN',38,224,28,'#e1f7fc');
-      btn('benchmark',app.benchmark?.active?'DETENER BENCHMARK':'BENCHMARK FPS',
+      if(PERFORMANCE_DIAGNOSTICS)btn('benchmark',app.benchmark?.active?'DETENER BENCHMARK':'BENCHMARK FPS',
         444,198,286,55,true);
-      if(app.benchmark?.active){
+      if(PERFORMANCE_DIAGNOSTICS&&app.benchmark?.active){
         const p=app.benchmark.status;
         txt('BENCH '+(p.completed+1)+'/'+p.total+' · '+p.label,38,260,14,'#a8e7dd');
-      }else if(app.benchmark?.report){
+      }else if(PERFORMANCE_DIAGNOSTICS&&app.benchmark?.report){
         txt('BENCHMARK LISTO · DESCARGAR AL SALIR DE XR',38,260,14,'#a8e7dd');
       }
       btn('display-mode',app.forceLinesOnly?'Solo ejes de barras':app.showSAPOnly?'Solo modelo de cálculo':app.showStructureOnly?'ESTRUCTURA RESISTENTE':'MODELO BIM COMPLETO',
@@ -731,7 +741,7 @@ export class StructuralXRControls {
       btn('palette:results','ESCALA DE RESULTADOS: '+
         (FORCE_PALETTES[app.sapVisuals?.palette]?.label??'Clásica'),38,1000,692,66);
       const batch=app.xrStaticBatch;
-      txt('BIM GPU: '+(batch?.count??0)+' elementos / '+(batch?.meshes?.length??0)+' lotes',38,1090,15,'#a8d6e3');
+      if(PERFORMANCE_DIAGNOSTICS)txt('BIM GPU: '+(batch?.count??0)+' elementos / '+(batch?.meshes?.length??0)+' lotes',38,1090,15,'#a8d6e3');
     }else if(this.page==='placement' && app.xrMode==='vr'){
       btn('back','‹ Volver',38,117,230,66);
       txt('ESTUDIO VIRTUAL · VR',38,219,29,'#e4f8ff');
@@ -933,8 +943,8 @@ export class StructuralXRControls {
       this.dirty=true;
     }
     else if(id==='menu-move'){
-      this.moveMenu=!this.moveMenu;
-      // The first click only arms placement; the following click pins the panel.
+      this.resetPanel();
+      this.notice='Gatillo izquierdo: mover menú. Mantenlo pulsado y usa joystick arriba/abajo para escalar.';
     }
     else if(id==='reset-model'){
       app.worldRoot.position.copy(app.xrMode==='vr'?this.vrPosition:this.basePosition);
@@ -981,6 +991,7 @@ export class StructuralXRControls {
       }
     }
     else if(id==='benchmark'){
+      if(!PERFORMANCE_DIAGNOSTICS)return;
       if(app.benchmark?.active){
         app.benchmark.cancel();
         this.notice='Benchmark cancelado. Se ha restaurado la maqueta.';
@@ -998,6 +1009,7 @@ export class StructuralXRControls {
       this.notice='Agrupación BIM '+(app.xrStaticBatchEnabled?'activada':'desactivada')+'. Compara FPS y draw calls.';
     }
     else if(id==='xr-test'){
+      if(!PERFORMANCE_DIAGNOSTICS)return;
       app.xrTestMode=nextXRTestMode(app.xrTestMode);
       this.notice='Diagnóstico XR: '+app.xrTestMode+'. Espera 5 s para medir.';
     }
@@ -1355,11 +1367,23 @@ export class StructuralXRControls {
       const ref=this.app.renderer.xr.getReferenceSpace();
       this.app.bridgeCompetition.observeFloor(frame,ref);
     }
+    const dt=Math.min(.05,Math.max(0,(time-(this.lastFrameTime||time))/1000));
+    this.lastFrameTime=time;
     if(this.drag){
       const d=this.drag;
       if(d.kind==='amp-slider'){
         const hit=this._menuHit(d.controller);
         if(hit?.intersection)this.setAmplificationFromX(hit.intersection.uv.x*W);
+      }else if(d.kind==='menu'){
+        const head=new THREE.Vector3();
+        this.app.renderer.xr.getCamera().getWorldPosition(head);
+        updatePanelGrab(this.panel,d.source,head,d.panelGrab);
+        const axes=d.controller.userData.xrInput?.gamepad?.axes;
+        if(axes?.length>=2){
+          const y=axes.length>3?axes[3]:axes[1];
+          this.panel.scale.setScalar(panelScaleAfterStick(this.panel.scale.x,y,dt));
+        }
+        this.panel.updateMatrixWorld(true);
       }else{
         d.source.updateMatrixWorld();
         const p=new THREE.Vector3(),q=new THREE.Quaternion();
@@ -1381,8 +1405,6 @@ export class StructuralXRControls {
         }
       }
     }
-    const dt=Math.min(.05,Math.max(0,(time-(this.lastFrameTime||time))/1000));
-    this.lastFrameTime=time;
     let hovered=null;
     let forceHovered=false;
     const pollForceHover=time-(this.lastForceHoverPoll||0)>=350;
@@ -1470,7 +1492,7 @@ export class StructuralXRControls {
       rayLine.scale.z=hit?.intersection?.distance||2.8;
       const source=controller.userData.xrInput;
       const resetPressed=!!source.gamepad?.buttons?.[4]?.pressed;
-      if(resetPressed&&!this.buttonLatches.get(source))this.resetPanel();
+      if(resetPressed&&!this.buttonLatches.get(source)&&source.handedness==='left')this.resetPanel();
       this.buttonLatches.set(source,resetPressed);
       const axes=source.gamepad?.axes;
       if(!axes||axes.length<2||this.drag)continue;
@@ -1522,15 +1544,6 @@ export class StructuralXRControls {
     // aim at the panel. Controller hits take priority when they are present.
     hovered??=this.keyboardHover;
     if(hovered!==this.hoverId){this.hoverId=hovered;this.dirty=true;}
-    if(this.moveMenu&&!this.drag){
-      const ctrl=this.controllers.find(x=>x.controller.userData.xrInput)?.controller;
-      if(ctrl){
-        const ray=this._ray(ctrl).ray;
-        const target=ray.origin.clone().addScaledVector(ray.direction,1.2);
-        this.panel.position.copy(target);
-        // Do not copy headset rotation: it introduces visible jitter.
-      }
-    }
     if(this.dirty)this.repaint();
   }
 }

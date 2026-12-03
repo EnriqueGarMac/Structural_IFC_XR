@@ -1,9 +1,9 @@
-# IMIS Structural XR
+# Structura XR
 
 **XR-EDU - Integración curricular de la realidad extendida en ingeniería civil, edificación, arquitectura y patrimonio construido.**  
 Proyecto de Innovación Docente 2026 · Universidad de Granada
 
-### 🌐 [Abrir la aplicación web — Structural IFC XR](https://enriquegarmac.github.io/Structural_IFC_XR/)
+### 🌐 [Abrir la aplicación web — Structura XR](https://enriquegarmac.github.io/Structural_IFC_XR/)
 
 **Visualización interactiva de modelos BIM y análisis estructural en 3D, realidad aumentada, mixta y virtual.** Funciona desde el navegador, con experiencias inmersivas para Meta Quest y opciones móviles según el dispositivo.
 
@@ -35,6 +35,15 @@ Las experiencias docentes se encuentran en la sección **Recursos docentes** de 
 - **iPhone/iPad:** visualización en AR Quick Look mediante exportación USDZ de una instantánea de la escena. No permite editar interactivamente el modelo dentro de Quick Look.
 
 Para utilizar las gafas, abre el **[enlace de la aplicación](https://enriquegarmac.github.io/Structural_IFC_XR/)** en Quest Browser y selecciona el modo RM o VR.
+
+## Controles en Quest
+
+- Gatillo izquierdo mantenido: mueve el menú con el mando, sin saltos al agarrarlo.
+- Mientras mantienes el gatillo izquierdo, mueve el joystick izquierdo arriba/abajo para aumentar/reducir el menú.
+- Suelta el gatillo para fijar el menú. Pulsa X en el mando izquierdo para recentrarlo y recuperar su escala inicial.
+- Gatillo derecho: botones y selección estructural. Se conservan los controles de la maqueta.
+
+Las herramientas de benchmark y diagnóstico están ocultas por defecto. Para habilitarlas, abre la aplicación con `?diagnostics=1`.
 
 ## Modelos y resultados propios
 

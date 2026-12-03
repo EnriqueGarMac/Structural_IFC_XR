@@ -688,3 +688,5 @@ select:focus-visible,.offset-inputs input:focus-visible{border-color:#267a86}
 .xr-edu-credit strong{display:block;color:#34434c;font-size:10px;font-weight:650}
 .xr-edu-credit small{display:block;color:#697981;font-size:9px;margin-top:4px}
 #toggle-result-inspection[aria-pressed="true"]{background:#dcefeb;border-color:#659e96;color:#245a54}
+
+#benchmark-open[hidden],#quest-desktop-metrics[hidden],#quest-desktop-layers[hidden]{display:none!important}

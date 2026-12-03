@@ -1,3 +1,4 @@
+import {PERFORMANCE_DIAGNOSTICS} from './feature-flags.mjs';
 import {questPreviewItems,desktopPreviewCommand} from './quest-desktop-preview.mjs';
 
 // A desktop-only, accessible facade over StructuralXRControls.command().
@@ -9,6 +10,7 @@ export function setupQuestDesktopPreview(app){
   const heading=$('quest-desktop-page'),buttons=$('quest-desktop-commands');
   const message=$('quest-desktop-feedback'),summary=$('quest-desktop-metrics');
   const layers=$('quest-desktop-layers');
+  summary.hidden=layers.hidden=!PERFORMANCE_DIAGNOSTICS;
   const shortcuts=$('quest-desktop-shortcuts');
   const menu=app.xrControls;
   let active=false,saved=null,lastRender=0,lastSignature='';
@@ -75,7 +77,7 @@ export function setupQuestDesktopPreview(app){
     const count=app.xrStaticBatch?.count??0,meshes=app.xrStaticBatch?.meshes?.length??0;
     const loadStats=app.loadBatchStats;
     layers.textContent='BIM GPU: '+count+' elementos / '+meshes+' lotes'+
-      ' · Cargas: '+(app.optimizedLoadsEnabled?'agrupadas':'individuales')+
+      ' · Cargas: '+'agrupadas'+
       (loadStats?' ('+loadStats.arrows+' flechas / '+loadStats.drawObjects+' objetos)':'')+
       (draw?.byLayer?' · Draws: '+Object.entries(draw.byLayer)
         .map(([key,value])=>key+' '+value).join(' · '):'');

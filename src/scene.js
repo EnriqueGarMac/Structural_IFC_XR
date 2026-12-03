@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {PERFORMANCE_DIAGNOSTICS} from './feature-flags.mjs';
 import {loadChoice} from './load-selection.mjs';
 import {analyticalGlyphScale,clampBarThickness} from './analytical-glyph-scale.mjs';
 import {xrSceneInventory} from './xr-scene-inventory.mjs';
@@ -161,7 +162,7 @@ export class StructuralScene {
       const benchmarking=Boolean(this.benchmark?.active);
       const capture=benchmarking?
         (this.benchmark.wantsDrawSample()?this.xrDrawSampler.sample():null):
-        ((this.isXR||this.desktopQuestPreview)&&time-(this._xrLastDrawCapture||0)>=5000
+        (PERFORMANCE_DIAGNOSTICS&&(this.isXR||this.desktopQuestPreview)&&time-(this._xrLastDrawCapture||0)>=5000
           ?this.xrDrawSampler.sample():null);
       withXRTestMode(this,()=>this.renderer.render(this.scene,this.camera));
       if(capture){
@@ -170,7 +171,7 @@ export class StructuralScene {
         else this._xrLastDrawCapture=time;
       }
       this.benchmark?.afterFrame(time);
-      if(this.isXR||this.desktopQuestPreview){
+      if(PERFORMANCE_DIAGNOSTICS&&(this.isXR||this.desktopQuestPreview)){
         if(!this._xrPerfStart)this._xrPerfStart=time;
         this._xrPerfFrames++;
         if(time-this._xrPerfStart>=1000){

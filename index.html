@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0a1721" />
   <link rel="icon" type="image/svg+xml" href="./imis-structural-xr-mark.svg" />
-  <title>IMIS Structural XR · Visor de estructuras</title>
+  <title>Structura XR · Visor de estructuras</title>
 </head>
 <body>
   <div id="app" class="app">
     <aside class="panel">
       <div class="brand">
           <div class="brand-logo"><img src="./imis-structural-xr-mark.svg" alt="" width="40" height="40" /></div>
-          <div class="brand-copy"><strong>IMIS Structural XR</strong><small>Laboratorio de análisis estructural</small></div>
+          <div class="brand-copy"><strong>Structura XR</strong><small>Aprende estructuras en realidad extendida</small></div>
           <span class="brand-affiliation">UGR</span>
         </div>
         <nav class="workspace-tabs" role="tablist" aria-label="Herramientas del visor">
@@ -259,7 +259,7 @@
               <p>Menú XR real, botones HTML con ratón</p></div>
             <button type="button" id="quest-desktop-close" aria-label="Cerrar simulación Quest">✕</button>
           </div>
-          <div id="quest-desktop-metrics" class="quest-desktop-metrics" role="status" aria-live="off">Métricas de Chrome</div>
+          <div id="quest-desktop-metrics" hidden class="quest-desktop-metrics" role="status" aria-live="off">Métricas de Chrome</div>
           <p class="quest-desktop-note">Esta vista usa la GPU de tu ordenador, no la de las gafas. Puedes orbitar y acercar la maqueta con el ratón.</p>
           <div id="quest-desktop-shortcuts" class="quest-desktop-shortcuts" role="group" aria-label="Navegar por el menú Quest">
             <button type="button" data-quest-page="main">Inicio</button>
@@ -270,7 +270,7 @@
           <h3 id="quest-desktop-page" class="quest-desktop-page">Menú principal</h3>
           <div id="quest-desktop-commands" class="quest-desktop-commands" aria-label="Controles Quest"></div>
           <p id="quest-desktop-feedback" class="quest-desktop-feedback" aria-live="polite"></p>
-          <p id="quest-desktop-layers" class="quest-desktop-layers">Desglose BIM y llamadas de dibujo</p>
+          <p id="quest-desktop-layers" hidden class="quest-desktop-layers">Desglose BIM y llamadas de dibujo</p>
         </aside>
         <div class="viewer-top"><div class="scene-pill"><span id="scene-label">MODELO DE EJEMPLO</span></div></div>
         <div class="legend" id="legend">
@@ -304,7 +304,7 @@
         <div class="viewer-controls-row">
           <div class="mode-tabs"><button type="button" class="tab active" id="btn-3d">Vista 3D</button><button type="button" class="tab" id="btn-cam">Cámara</button><button type="button" class="tab accent" id="btn-xr" title="Realidad mixta: ver el modelo sobre tu entorno real">Quest RM</button><button type="button" class="tab accent" id="btn-vr" title="Realidad virtual: entrar en un estudio 3D inmersivo sin passthrough">Quest VR</button><button type="button" class="tab accent" id="btn-mobile-ar">AR móvil</button></div>
           <div class="help-text" id="help-text">Arrastrar: orbitar · Rueda: zoom · Botón derecho: desplazar</div>
-          <div class="nav-tools"><button type="button" id="benchmark-open" aria-expanded="false" aria-controls="benchmark-panel" title="Medir FPS, draw calls y geometría en una ruta reproducible">Benchmark FPS</button><button type="button" id="reset-view" title="Centrar cámara">⌖</button></div>
+          <div class="nav-tools"><button type="button" id="benchmark-open" hidden aria-expanded="false" aria-controls="benchmark-panel" title="Medir FPS, draw calls y geometría en una ruta reproducible">Benchmark FPS</button><button type="button" id="reset-view" title="Centrar cámara">⌖</button></div>
         </div>
         <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
       </div>
@@ -334,7 +334,7 @@
       aria-label="Toca los nudos de la pasarela para crear barras"></div>
     <div class="mobile-ar-crosshair" aria-hidden="true">＋</div>
     <div class="mobile-ar-toolbar">
-      <strong>IMIS Structural XR · AR móvil</strong>
+      <strong>Structura XR · AR móvil</strong>
       <span id="mobile-ar-status" aria-live="polite">Busca una mesa o el suelo con la cámara.</span>
       <span id="mobile-ar-bridge-legend" hidden></span>
       <div id="mobile-ar-bridge-editor" class="mobile-ar-bridge-editor" hidden>
