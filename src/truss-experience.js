@@ -3,7 +3,7 @@ import {TRUSS_LESSON,defaultTrussLoads,normaliseTrussLoads,solveTruss2D} from '.
 import {resultColourHex,forceSignColour} from './visual-palettes.mjs';
 import {makeAxialLabel} from './teaching-axial-label.js';
 import {drawOriginalEnergyLoads,energyLabel} from './energetics-load-visuals.js';
-import {drawGuidedAxes,drawGuidedLoads,drawGuidedAxials} from './energetics-guided-visuals.js';
+import {drawGuidedAxes,drawGuidedLoads,drawGuidedAxials,drawGuidedSelection} from './energetics-guided-visuals.js';
 
 const V=(n)=>new THREE.Vector3(n.x,0,n.z);
 
@@ -264,15 +264,18 @@ export class TrussExperience {
     }
     for(const node of this.model.nodes){
       const p=moved(node);
-      const isSelected=node.id===this.selectedNode;
+      const isSelected=ev?.guided?node.id===ev.guidedSelectedNode:node.id===this.selectedNode;
       const marker=new THREE.Mesh(
-        new THREE.SphereGeometry(isSelected?.20:.155,16,10),
+        new THREE.SphereGeometry(isSelected?.24:.155,16,10),
         new THREE.MeshStandardMaterial({color:isSelected?COLORS.selected:0xd5e4e6,
+          emissive:ev?.guided&&isSelected?0xffbd3d:0x000000,
+          emissiveIntensity:ev?.guided&&isSelected?1.1:0,
           metalness:.16,roughness:.54}));
       marker.position.set(p.x,0,p.z);
       marker.userData={trussNodeId:node.id};
-      marker.visible=ev?.nodes!==false;
+      marker.visible=ev?.nodes!==false||Boolean(ev?.guided&&isSelected);
       this.root.add(marker);if(marker.visible)this.pickNodes.push(marker);
+      if(ev?.guided&&isSelected)drawGuidedSelection(this.root,{...p,id:node.id});
       if(ev?.labels&&(this.model.nodes.length<=5||['L00','L06','L12','U06','U08'].includes(node.id))){
         const sprite=energyLabel(node.id,marker.position.clone().add(new THREE.Vector3(.22,0,.32)),.30);
         if(sprite)this.root.add(sprite);

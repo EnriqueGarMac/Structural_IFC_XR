@@ -40,3 +40,12 @@ test('calculator moves from horizontal to vertical component without another con
  g.expression='-10';g.save();assert.equal(g.calculator,false);
  assert.deepEqual(g.realLoads.C,{fx:6,fz:-10});
 });
+
+test('global axes remain visible in every guided stage; selection clears on validation',()=>{
+ const g=new EnergeticsGuided();
+ assert.equal(g.visualState().guidedAxes,true);
+ assert.equal(g.visualState().guidedSelectedNode,null);
+ g.selectNode('D');assert.equal(g.visualState().guidedSelectedNode,'D');
+ g.stage='realAxials';assert.equal(g.visualState().guidedAxes,true);
+ assert.equal(g.visualState().guidedSelectedNode,null);
+});

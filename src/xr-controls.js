@@ -388,7 +388,10 @@ export class StructuralXRControls {
     if(this.app.trussExperience?.active){
       const hit=this.app.trussExperience.pick(this._ray(controller));
       if(this.page==='ptv'&&this.ptvQuiz.part===1&&this.energyGuide?.loading&&!this.ptvIntro){
-        if(hit?.kind==='node'){this.energyGuide.selectNode(hit.id);this.app.trussExperience.selectNode(hit.id);this.dirty=true;}
+        if(hit?.kind==='node'&&this.energyGuide.selectNode(hit.id)){
+          this.app.trussExperience.energeticsVisual.loads=true;
+          this.syncGuidedVisual();
+        }
         return;
       }
       if(hit){
@@ -874,6 +877,8 @@ export class StructuralXRControls {
     const g=this.energyGuide,lesson=this.app.trussExperience;
     if(!g||!lesson?.active||!lesson.energeticsVisual)return;
     Object.assign(lesson.energeticsVisual,g.visualState());
+    lesson.selectedNode=g.loading?g.node:null;lesson.selectedBarId=null;
+    if(g.loading){lesson.energeticsVisual.loads=true;lesson.energeticsVisual.nodes=true;}
     lesson.previewOnly=true;lesson.ampFactor=g.deformed?g.amplification:0;
     lesson.loads=g.visualLoads();lesson.calculate();
     this.dirty=true;
@@ -907,7 +912,10 @@ export class StructuralXRControls {
     txt('Controles del modelo · independientes de las preguntas',38,145,20);
     const toggle=(key,label,y)=>btn('ptv-vis:'+key,label+': '+(ev?.[key]!==false?'SÍ':'NO'),38,y,692,64,false,Boolean(ev));
     toggle('loads','CARGAS',202);toggle('supports','APOYOS',278);
-    toggle('nodes','NUDOS',354);toggle('labels','IDENTIFICADORES',430);
+    if(guided?.loading){
+      btn('ptv-vis:nodes','NUDOS: VISIBLES',38,354,692,64,false,false);
+    }else toggle('nodes','NUDOS',354);
+    toggle('labels','IDENTIFICADORES',430);
     btn('ptv-vis:bars','BARRAS: '+(ev?.bars!==false?'SÍ':'NO'),38,506,334,64,false,Boolean(ev));
     btn('ptv-thickness','GROSOR ×'+(ev?.thickness??1).toFixed(2),394,506,336,64,false,Boolean(ev));
     txt('Tamaño de la maqueta',38,610,21);
