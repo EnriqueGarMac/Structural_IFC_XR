@@ -103,12 +103,10 @@ test('bad load entries are discarded, and no dynamic shadows are created',()=>{
   assert.equal(group.children.length,0);
 });
 
-test('the scene preserves an A/B switch between batched glyphs and ArrowHelper',()=>{
+test('the shared viewer uses only batched load glyphs',()=>{
   const src=readFileSync(new URL('../src/scene.js',import.meta.url),'utf8');
   const controls=readFileSync(new URL('../src/xr-controls.js',import.meta.url),'utf8');
-  assert.match(src,/this\.optimizedLoadsEnabled=true/);
-  assert.match(src,/this\.optimizedLoadsEnabled\?new LoadGlyphBatch\(\):null/);
-  assert.match(src,/else this\.loadsGroup\.add\(new THREE\.ArrowHelper/);
-  assert.match(controls,/btn\('load-batch'/);
-  assert.match(controls,/app\.optimizedLoadsEnabled=!app\.optimizedLoadsEnabled/);
+  assert.match(src,/const glyphs=new LoadGlyphBatch\(\)/);
+  assert.doesNotMatch(src,/optimizedLoadsEnabled|new THREE\.ArrowHelper/);
+  assert.doesNotMatch(controls,/load-batch|FLECHAS:.*INDIVIDUALES/);
 });

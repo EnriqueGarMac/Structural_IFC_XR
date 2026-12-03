@@ -83,6 +83,11 @@ export function solveFramePlane({nodes,frames,cases}){
   const Kff=free.map(i=>free.map(j=>K[i][j]));
   const results={nodes:nodes.map(n=>({
       id:String(n.id),x:n.x,y:n.y,z:n.z,
+      // Numerical out-of-plane restraints must not be shown as physical supports.
+      support_dof:n.restrained_dof??(n.fixed2D?.every(Boolean)&&n.fixed2D.length===3?
+        [true,true,true,true,true,true]:[
+          !!n.fixed2D?.[0],!!(n.fixed2D?.[0]&&n.fixed2D?.[1]),!!n.fixed2D?.[1],
+          false,!!n.fixed2D?.[2],false]),
       restrained_dof:n.restrained_dof??[
         !!n.fixed2D?.[0],true,!!n.fixed2D?.[1],
         true,!!n.fixed2D?.[2],true]

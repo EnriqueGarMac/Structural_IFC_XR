@@ -5,6 +5,9 @@ import {XRStaticBIMBatch} from './xr-static-bim-batch.js';
 import {LoadGlyphBatch} from './load-glyph-batch.js';
 import {withXRTestMode} from './xr-ab-diagnostics.mjs';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import {LineSegments2} from 'three/addons/lines/LineSegments2.js';
+import {LineSegmentsGeometry} from 'three/addons/lines/LineSegmentsGeometry.js';
+import {LineMaterial} from 'three/addons/lines/LineMaterial.js';
 import { caseNodes, makeDisplacementSampler, maxDisplacement, selectedLoads, loadMagnitude, analyticalNodePositions, areaEdges } from './results.mjs';
 import { StructuralXRControls } from './xr-controls.js';
 import {isTerrainElement,displayModeVisibility,shouldRenderDeformedLayer,
@@ -107,8 +110,7 @@ export class StructuralScene {
     this.xrStaticBatch=new XRStaticBIMBatch(this);
     // Spatially partitioned IFC batches; disable in Quest menu for A/B tests.
     this.xrStaticBatchEnabled=true;
-    // Keep the legacy ArrowHelper representation available for measured A/B.
-    this.optimizedLoadsEnabled=true;this.loadBatchStats=null;
+    this.loadBatchStats=null;
     this._xrPerfStart=0;this._xrPerfFrames=0;
     this.renderer.setAnimationLoop((time,frame)=>{
       if(this.isXR){
@@ -189,6 +191,7 @@ export class StructuralScene {
     for(const child of [...group.children]){
       group.remove(child);
       child.traverse(o=>{
+        if(o.isInstancedMesh)o.dispose();
         if(o.geometry&&disposeGeometry)o.geometry.dispose();
         if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.dispose());}
       });
@@ -429,9 +432,8 @@ export class StructuralScene {
     if(!this.results)return;
     const nodes=caseNodes(this.results,this.caseName,this.offset);
     const size=Math.max(.08,Math.min(.6,(this.maxSize||8)*.028));
-    const symbols=buildSupportSymbols(this.results.nodes,this.offset,size);
-    for(const symbol of [...symbols.children])this.supportGroup.add(symbol);
     this.supportGroup.visible=this.showSupports;
+    if(this.showSupports)this.supportGroup.add(buildSupportSymbols(this.results.nodes,this.offset,size));
     const showAnalyticalDeformation=this.sapVisuals?.view==='deformation'&&this.showSAPOnly&&this.showDeformed&&
       Boolean(this.results.cases?.length);
     const displayedNodes=analyticalNodePositions(nodes,this.amp,showAnalyticalDeformation);
@@ -448,6 +450,20 @@ export class StructuralScene {
         if(!a||!b)continue;
         points.push(...a.toArray(),...b.toArray());
         colors.push(...heat.get(f.i).toArray(),...heat.get(f.j).toArray());
+      }
+      // In calculation-only mode use one batched world-space wide line for
+      // the frame members, not one mesh per bar. Shell edges remain thin.
+      if(this.showSAPOnly&&points.length){
+        const g=new LineSegmentsGeometry();
+        g.setPositions(points);g.setColors(colors);
+        const m=new LineMaterial({color:0xffffff,vertexColors:true,
+          worldUnits:true,linewidth:Math.max(.001,(this.maxSize||8)*.005),
+          toneMapped:false});
+        const bars=new LineSegments2(g,m);
+        bars.name='Barras analíticas gruesas';
+        bars.castShadow=false;bars.receiveShadow=false;
+        this.framesGroup.add(bars);
+        points.length=0;colors.length=0;
       }
       for(const [i,j] of areaEdges(this.results.areas)){
         const a=nodeMap.get(i),b=nodeMap.get(j);
@@ -466,18 +482,26 @@ export class StructuralScene {
       // and one sphere per joint would multiply the draw calls on Quest.
       const plateOnly=new Set((this.results.areas??[]).flatMap(a=>a.joints));
       for(const f of this.results.frames){plateOnly.delete(f.i);plateOnly.delete(f.j);}
-      for(const n of displayedNodes){
-        if(plateOnly.has(n.id))continue;
-        const dot=new THREE.Mesh(new THREE.SphereGeometry(this.maxSize*.008,7,5),
-          new THREE.MeshBasicMaterial({color:heat.get(n.id)}));
-        dot.position.copy(vector(n));this.framesGroup.add(dot);
+      const joints=displayedNodes.filter(n=>!plateOnly.has(n.id));
+      if(joints.length){
+        const dots=new THREE.InstancedMesh(new THREE.SphereGeometry(this.maxSize*.008,7,5),
+          new THREE.MeshBasicMaterial({color:0xffffff}),joints.length);
+        const transform=new THREE.Matrix4();
+        joints.forEach((n,i)=>{
+          transform.makeTranslation(n.x,n.y,n.z);
+          dots.setMatrixAt(i,transform);dots.setColorAt(i,heat.get(n.id));
+        });
+        dots.instanceMatrix.needsUpdate=true;
+        dots.instanceColor.needsUpdate=true;dots.computeBoundingSphere();
+        dots.name='Nudos analíticos agrupados';
+        this.framesGroup.add(dots);
       }
     }
     this.framesGroup.visible=this.showFrames&&!['modes','buckling'].includes(this.sapVisuals?.view);
     // Do not generate any load glyphs when the full IFC is visible.
     // Avoiding this draw work also saves geometry and material allocations.
     if(!this.loadsGroup.visible)return;
-    const glyphs=this.optimizedLoadsEnabled?new LoadGlyphBatch():null;
+    const glyphs=new LoadGlyphBatch();
     // In the buckling view, show the reference loads of the selected mode.
     const buckling=this.sapVisuals?.view==='buckling'?
       this.sapVisuals.activeModes(this.results)[this.sapVisuals.modeIndex]:null;
@@ -495,9 +519,7 @@ export class StructuralScene {
       const length=this.maxSize*(.08+.1*magnitude/maxP);
       const c=colorMap(magnitude/maxP,this.sapVisuals?.palette);
       const origin=tip.clone().addScaledVector(dir,-length);
-      if(glyphs)glyphs.addArrow(dir,origin,length,c,length*.28,length*.12);
-      else this.loadsGroup.add(new THREE.ArrowHelper(dir,origin,length,
-        c.getHex(),length*.28,length*.12));
+      glyphs.addArrow(dir,origin,length,c,length*.28,length*.12);
     }
     const loads=(reference?this.results.loads.filter(inPattern):selectedLoads(this.results,this.pattern))
       .filter(l=>l.type==='force_per_length');
@@ -521,25 +543,14 @@ export class StructuralScene {
             const axis=l.dir===4?new THREE.Vector3(1,0,0):l.dir===5?new THREE.Vector3(0,1,0):new THREE.Vector3(0,0,1);
             axis.multiplyScalar(Math.sign(intensity));
             const length=this.maxSize*(.035+.15*Math.abs(intensity)/maxW);
-            if(glyphs)glyphs.addArrow(axis,base,length,c,length*.28,length*.12);
-            else this.loadsGroup.add(new THREE.ArrowHelper(axis,base,length,
-              c.getHex(),length*.28,length*.12));
+            glyphs.addArrow(axis,base,length,c,length*.28,length*.12);
             arrowCount++;
           }
         }
       }
-      if(pts.length){
-        if(glyphs)glyphs.addLineSegments(pts,colors);
-        else{
-          const g=new THREE.BufferGeometry();
-          g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
-          g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-          this.loadsGroup.add(new THREE.LineSegments(g,
-            new THREE.LineBasicMaterial({vertexColors:true,linewidth:3})));
-        }
-      }
+      if(pts.length)glyphs.addLineSegments(pts,colors);
     }
-    if(glyphs)this.loadBatchStats=glyphs.build(this.loadsGroup);
+    this.loadBatchStats=glyphs.build(this.loadsGroup);
   }
   pickElement(evt){
     if(this.isXR||!this.pickStart||Math.hypot(this.pickStart.x-evt.clientX,this.pickStart.y-evt.clientY)>4)return;
@@ -605,7 +616,7 @@ export class StructuralScene {
         obj.castShadow=true;
       });
     }
-    this.framesGroup.traverse(obj=>{if(obj.isMesh)obj.castShadow=true;});
+    this.framesGroup.traverse(obj=>{if(obj.isMesh&&!obj.isLineSegments2)obj.castShadow=true;});
   }
   disableMobileCastShadows(){
     for(const [obj,original] of this.mobileCastShadowState)obj.castShadow=original;

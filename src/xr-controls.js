@@ -755,10 +755,7 @@ export class StructuralXRControls {
       });
       btn('loads',structuralLoads?
         'CARGAS: '+(app.showLoads?'VISIBLES':'OCULTAS'):
-        'CARGAS: SOLO ESTRUCTURA',38,565,334,66,false,structuralLoads);
-      btn('load-batch',structuralLoads?
-        'FLECHAS: '+(app.optimizedLoadsEnabled?'AGRUPADAS':'INDIVIDUALES'):
-        'FLECHAS: NO APLICABLE',394,565,336,66,false,structuralLoads);
+        'CARGAS: SOLO ESTRUCTURA',38,565,692,66,false,structuralLoads);
       btn('frames','Barras: '+(app.showFrames?'visibles':'ocultas'),38,637,692,66);
       btn('supports','Apoyos 3D: '+(app.showSupports?'visibles':'ocultos'),38,709,692,66);
       btn('axes','Ejes: '+(app.showAxes?'visibles':'ocultos'),38,781,692,66);
@@ -1020,18 +1017,6 @@ export class StructuralXRControls {
           'Carga un modelo para iniciar la prueba.';
       }
       this.dirty=true;
-    }
-    else if(id==='load-batch'){
-      if(!shouldRenderLoadArrows({showLoads:true,
-        showSAPOnly:app.showSAPOnly,showStructureOnly:app.showStructureOnly})){
-        this.notice='Las cargas se muestran en Solo modelo de cálculo o Solo estructura resistente.';
-        this.dirty=true;return;
-      }
-      app.optimizedLoadsEnabled=!app.optimizedLoadsEnabled;
-      app.updateOverlays();
-      this.notice='Representación de cargas: '+(app.optimizedLoadsEnabled?
-        'agrupación espacial e instanciación, sin sombras.':
-        'flechas individuales de referencia, sin sombras.');
     }
     else if(id==='xr-bim-batch'){
       app.xrStaticBatchEnabled=!app.xrStaticBatchEnabled;

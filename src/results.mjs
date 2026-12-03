@@ -9,7 +9,8 @@ export function normalizeResults(input) {
   if (!input || typeof input !== 'object') throw new Error('El archivo JSON no contiene un objeto válido.');
   const nodes = (input.nodes || []).map((n, i) => ({
     id: String(n.id ?? n.name ?? i), x: finite(n.x), y: finite(n.y), z: finite(n.z),
-    restrained_dof:Array.isArray(n.restrained_dof)?n.restrained_dof.map(Boolean):[]
+    restrained_dof:Array.isArray(n.restrained_dof)?n.restrained_dof.map(Boolean):[],
+    ...(Array.isArray(n.support_dof)?{support_dof:n.support_dof.map(Boolean)}:{})
   }));
   if (nodes.some(n => ![n.x,n.y,n.z].every(valid))) throw new Error('Hay coordenadas SAP no numéricas.');
   const seen = new Set();
