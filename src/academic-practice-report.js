@@ -55,27 +55,27 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.91,s
   for(const line of lines){ensure(step);font(size,bold);c.fillStyle=color;c.fillText(line,M+indent,y+size);y+=step;}
   y+=gap;
  }
- function heading(text,{major=false}={}){
+ function heading(text,{major=false,keep=major?210:110}={}){
   const size=major?35:29,lines=wrap(text,CW,size,true),height=lines.length*(size+9)+18;
-  ensure(height+95);y+=8;
+  ensure(height+keep);y+=8;
   font(size,true);c.fillStyle=major?RED:INK;
   for(const line of lines){c.fillText(line,M,y+size);y+=size+9;}
   y+=8;
  }
- function sub(text){paragraph(text,{size:26,bold:true,gap:5});}
+ function sub(text){ensure(108);paragraph(text,{size:26,bold:true,gap:5});}
  function formula(text){
   ensure(57);c.fillStyle='#f3f4f4';c.fillRect(M,y,CW,48);
   c.fillStyle=INK;font(28,true);c.textAlign='center';c.fillText(text,M+CW/2,y+33,CW-22);c.textAlign='left';y+=58;
  }
  function task(letter,es,english){paragraph(letter+')  '+bi(es,english),{indent:20,gap:8});}
- function table(headers,rows,widths){
-  const rh=32,hh=37;
+ function table(headers,rows,widths,{rowHeight=32,keepTogether=rows.length<=7}={}){
+  const rh=rowHeight,hh=37;
   const header=()=>{
    c.fillStyle='#56595b';c.fillRect(M,y,CW,hh);
    font(22,true);c.fillStyle='#fff';let x=M;
    headers.forEach((v,i)=>{c.fillText(v,x+9,y+26,widths[i]-16);x+=widths[i];});y+=hh;
   };
-  ensure(hh+Math.min(3,rows.length)*rh);header();
+  ensure(hh+(keepTogether?rows.length:Math.min(5,rows.length))*rh+15);header();
   for(let i=0;i<rows.length;i++){
    if(y+rh>BOTTOM){page();header();}
    c.fillStyle=i%2?'#f0f2f3':'#fff';c.fillRect(M,y,CW,rh);
@@ -139,8 +139,10 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.91,s
  task('c','Introducir la carga generalizada P asociada al desplazamiento vertical de C. Expresar Nᵢ(P) = aᵢ + bᵢP, formular U(P) y determinar u_z(C) mediante Castigliano.','Introduce the generalised load P associated with the vertical displacement at C. Express Nᵢ(P) = aᵢ + bᵢP, formulate U(P) and determine u_z(C) using Castigliano’s theorem.');
  task('d','Contrastar los desplazamientos con la solución matricial e interpretar sus signos a partir de la deformada.','Compare the displacements with the matrix solution and interpret their signs using the deformed shape.');
  if(Object.keys(p.realAxials??{}).length){
-  heading(bi('2.1. Resultados de la Parte I','2.1. Part I results'));
-  table([bi('Nudo','Node'),'Fx (kN)','Fz (kN)'],ENERGETICS_SMALL.nodes.map(n=>[n.id,fmt(p.realLoads?.[n.id]?.fx??0),fmt(p.realLoads?.[n.id]?.fz??0)]),[260,400,400]);
+  heading(bi('2.1. Resultados de la Parte I','2.1. Part I results'),{keep:120});
+  sub(bi('Cargas nodales equivalentes','Equivalent nodal loads'));
+  table([bi('Nudo','Node'),...ENERGETICS_SMALL.nodes.map(n=>n.id)],['fx','fz'].map(axis=>[axis==='fx'?'Fx (kN)':'Fz (kN)',...ENERGETICS_SMALL.nodes.map(n=>fmt(p.realLoads?.[n.id]?.[axis]??0))]),[210,170,170,170,170,170]);
+  ensure(320);sub(bi('Axiles y coeficientes paramétricos','Axial forces and parametric coefficients'));
   table([bi('Barra','Member'),'L (m)','N (kN)','n','a (kN)','b'],ENERGETICS_SMALL.bars.map(b=>{
    const i=ENERGETICS_SMALL.nodes.find(n=>n.id===b.i),j=ENERGETICS_SMALL.nodes.find(n=>n.id===b.j);
    return [b.id+' ('+b.i+'–'+b.j+')',fmt(Math.hypot(j.x-i.x,j.z-i.z)),fmt(p.realAxials?.[b.id]),fmt(p.virtualAxials?.[b.id],5),fmt(p.castAxials?.['a:'+b.id]),fmt(p.castAxials?.['b:'+b.id],5)];
@@ -180,10 +182,12 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.91,s
  task('d','Importar las tablas de axiles en Excel. Calcular u_z(L05) por PTV y uₓ(U03) por Castigliano, mostrando las contribuciones de cada barra, y validar ambos resultados en la aplicación.','Import the axial force tables into Excel. Calculate u_z(L05) using PVW and uₓ(U03) using Castigliano’s theorem, showing each member’s contribution, and validate both results in the app.');
  paragraph(bi('Referencia normativa: Orden FOM/2842/2011, IAP-11, apartado 4.1.8 (BOE de 21/10/2011).','Regulatory reference: Order FOM/2842/2011, IAP-11, section 4.1.8 (Spanish Official Gazette, 21 October 2011).'),{size:21,color:GRAY,gap:8});
  if(large?.real){
+  // Keep the 41-member table on a single page with its own section heading.
+  const rows=large.rows();if(rows.length===41)ensure(1450);
   heading(bi('3.1. Resultados de la Parte II','3.1. Part II results'));
   if(large.virtual)paragraph(bi('Estado virtual: ','Virtual load case: ')+large.virtual.node+' · '+(large.virtual.sign===1?'+':'−')+large.virtual.axis.toUpperCase()+' · 1 kN.',{size:24,gap:6});
   if(large.param)paragraph(bi('Estado paramétrico: ','Parametric load case: ')+large.param.nodeId+' · '+(large.param.sign===1?'+':'−')+large.param.axis.toUpperCase()+' · P₀ = '+fmt(large.param.P0)+' kN.',{size:24,gap:10});
-  table([bi('Barra','Member'),bi('Nudos','Nodes'),'L (m)','A (cm²)','N (kN)','n','a (kN)','b'],large.rows().map(r=>[r.id,r.i+'–'+r.j,fmt(r.L),fmt(r.A*1e4),fmt(r.N),fmt(r.n,5),fmt(r.a),fmt(r.b,5)]),[100,176,112,118,145,128,150,131]);
+  table([bi('Barra','Member'),bi('Nudos','Nodes'),'L (m)','A (cm²)','N (kN)','n','a (kN)','b'],large.rows().map(r=>[r.id,r.i+'–'+r.j,fmt(r.L),fmt(r.A*1e4),fmt(r.N),fmt(r.n,5),fmt(r.a),fmt(r.b,5)]),[100,176,112,118,145,128,150,131],{rowHeight:30,keepTogether:true});
   if(large.done){
    formula('u_z(L05) = '+fmt(large.answers.z,5)+' mm     ·     uₓ(U03) = '+fmt(large.answers.x,5)+' mm');
    if(!interim)await deformation('II','4');

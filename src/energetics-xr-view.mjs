@@ -17,7 +17,7 @@ export function energyModelBounds(model){
 export function paintEnergyDiagram(c,model,{x=38,y=220,w=692,h=310,academic=false}={}){
   if(!model)return;
   const small=model.id==='manual';
-  const scale=Math.min((w-(small?205:100))/model.span_m,(h-(small?75:65))/model.height_m);
+  const scale=Math.min((w-(small?205:100))/model.span_m,(h-(small?(academic?115:75):65))/model.height_m);
   const sx=x+(w-model.span_m*scale)/2,sy=y+(h+model.height_m*scale)/2-12;
   const point=n=>[sx+n.x*scale,sy-n.z*scale];
   const nodes=new Map(model.nodes.map(n=>[n.id,n]));
