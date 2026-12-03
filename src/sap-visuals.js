@@ -242,7 +242,8 @@ export class SAPVisuals{
       geometry.setAttribute('color',new THREE.Float32BufferAttribute(filledColours,3));
       geometry.computeVertexNormals();
       const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({
-        vertexColors:true,side:THREE.DoubleSide,depthWrite:true,depthTest:true,
+        vertexColors:true,side:THREE.DoubleSide,transparent:true,opacity:.84,
+        depthWrite:false,depthTest:true,forceSinglePass:true,
         polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4
       }));
       mesh.name='Force diagrams - combined visible patches';
