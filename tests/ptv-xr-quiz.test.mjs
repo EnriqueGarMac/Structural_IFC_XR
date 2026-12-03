@@ -22,6 +22,7 @@ test('XR quiz validates both energy exercises and all twelve milestones',()=>{
   ];
   for(const [index,value] of actual.entries()){
     q.value=String(value);
+    assert.equal(q.part,index<7?1:2);
     assert.equal(q.submit(),true,'failed at '+index+' with '+value+
       ', reason: '+q.feedback);
   }

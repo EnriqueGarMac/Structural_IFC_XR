@@ -77,9 +77,12 @@ export class StructuralXRControls {
         new THREE.Vector3(0,0,0),new THREE.Vector3(0,0,-1)
       ]);
       const rayLine=new THREE.Line(geometry,
-        new THREE.LineBasicMaterial({color:0x6beadd,depthTest:false,transparent:true,opacity:.85}));
-      rayLine.scale.z=2.6;rayLine.renderOrder=19000;
+        new THREE.LineBasicMaterial({color:0x6beadd,depthTest:false,depthWrite:false,transparent:true,opacity:1}));
+      rayLine.scale.z=2.6;rayLine.renderOrder=21000;
       controller.add(rayLine);
+      const rayTip=new THREE.Mesh(new THREE.SphereGeometry(.006,8,6),
+        new THREE.MeshBasicMaterial({color:0xe6ffff,transparent:true,depthTest:false,depthWrite:false}));
+      rayTip.renderOrder=21001;rayTip.visible=false;controller.add(rayTip);
       controller.addEventListener('connected',e=>{controller.userData.xrInput=e.data;});
       controller.addEventListener('disconnected',()=>{
         if(this.drag?.controller===controller){this.drag=null;this.dirty=true;}
@@ -90,7 +93,7 @@ export class StructuralXRControls {
       controller.addEventListener('squeezestart',()=>this.onSqueezeStart(controller,grip));
       controller.addEventListener('squeezeend',()=>this.onRelease(controller,'squeeze'));
       app.scene.add(controller);app.scene.add(grip);
-      this.controllers.push({controller,grip,rayLine,model});
+      this.controllers.push({controller,grip,rayLine,rayTip,model});
     }
     this.reticle=new THREE.Mesh(new THREE.RingGeometry(.07,.095,32),
       new THREE.MeshBasicMaterial({color:0x60ffbd,side:THREE.DoubleSide,depthTest:false,transparent:true,opacity:.85}));
@@ -130,7 +133,7 @@ export class StructuralXRControls {
     this.contact.visible=false;this.hasPlacedSurface=false;
   }
   stop(){
-    for(const {model} of this.controllers)model.visible=false;
+    for(const {model,rayTip} of this.controllers){model.visible=false;rayTip.visible=false;}
     this.session=null;this.keyboardHover=null;this.roomScan.reset();this.bridgeScan=false;this.clearScanOverlay();this.panel.visible=false;this.reticle.visible=false;
     this.app.sapVisuals?.hideXRHover();
     this.app.reactionVisuals?.hideXRHover();
@@ -147,7 +150,8 @@ export class StructuralXRControls {
     this.app.renderer.domElement?.removeEventListener?.('pointermove',this._pointerHoverHandler,true);
     this.stop();
     for(const item of this.controllers){
-      item.controller.remove(item.rayLine);
+      item.controller.remove(item.rayLine,item.rayTip);
+      item.rayTip.geometry.dispose();item.rayTip.material.dispose();
       item.grip.remove(item.model);
       item.rayLine.geometry.dispose();item.rayLine.material.dispose();
       this.app.scene.remove(item.controller,item.grip);
@@ -773,10 +777,10 @@ export class StructuralXRControls {
       txt('Mallas acumuladas: '+this.planeDiagnostics.polygon+
         ' · con posición: '+this.planeDiagnostics.pose+
         ' · horizontales: '+this.planeDiagnostics.horizontal,38,468,18);
-      txt('Apunta al plano sombreado para elegir el primer y segundo apoyo.',38,515,18);
+      txt('Señala los bordes interiores de ambas mesas.',38,515,18);
       txt(!this.planeApiAvailable?
-        'WebXR no expone detectedPlanes en esta sesión.':
-        this.rawPlaneCount===0?'API disponible, pero no devuelve planos.':
+        (this.hitAvailable?'Sin polígonos: medición manual con hit-test.':'Sin acceso a detección de superficies.'):
+        this.rawPlaneCount===0?'Buscando planos; puedes usar el cursor de superficie.':
         'API activa: comprobando geometría y dimensiones.',38,577,19,'#ffce9d');
       if(this.manualBridge){
         txt('MANUAL · '+this.manualBridgePoints.length+'/2 apoyos',38,638,21,'#86f7d9');
@@ -788,10 +792,11 @@ export class StructuralXRControls {
           ' · vano '+this.bridgeLastGap.span_m.toFixed(2)+' m',38,638,21,'#86f7d9');
         txt('Apunta al vano: verde = vista previa. Gatillo = aceptar.',38,705,19,'#86f7d9');
       }
-      btn('bridge-manual','REINICIAR SELECCIÓN DE APOYOS',38,750,692,70,true);
-      btn('bridge-scan','REINICIAR ESCANEO',38,830,692,70);
+      btn('bridge-manual',this.manualBridge?'REINICIAR SELECCIÓN DE APOYOS':'MEDIR DOS APOYOS MANUALMENTE',38,750,692,70,true);
+      if(!this.manualBridge&&this.bridgeLastGap)btn('bridge-confirm','ACEPTAR VANO DETECTADO',38,666,692,65,true);
+      btn('bridge-scan','DETECTAR DOS MESAS AUTOMÁTICAMENTE',38,830,692,70);
       btn('bridge-menu','VOLVER AL CONCURSO',38,910,692,65);
-      txt('Apunta con el mando derecho a la pasarela sombreada.',38,978,19);
+      txt('Usa el mando derecho para marcar los apoyos.',38,978,19);
       txt('Gatillo izquierdo: mover menú · derecho: elegir.',38,1010,19);
       txt('La retícula se colocará entre las mesas al detectar el vano.',
         38,895,19);
@@ -826,13 +831,23 @@ export class StructuralXRControls {
     else if(id==='teaching-menu')this.page='teaching';
     else if(id==='bridge-menu')this.page='bridge';
     else if(id==='exit'){this.session?.end();return;}
-    else if(id==='ptv-open'){this.page='ptv';this.ptvQuiz.reset();}
-    else if(id==='ptv-reset'){this.ptvQuiz.reset();}
+    else if(id==='ptv-open'||id==='ptv-reset'){
+      this.ptvQuiz.reset();
+      if(app.openEnergeticsPart?.(1)===true){this.page='ptv';this.selected='Métodos energéticos · Parte I';}
+      else this.notice='No se pudo cargar la celosía de la práctica.';
+    }
     else if(id.startsWith('ptv-choice:')){this.ptvQuiz.value=id.slice(11);this.ptvQuiz.feedback='';}
     else if(id.startsWith('ptv-key:')){this.ptvQuiz.input(id.slice(8));this.ptvQuiz.feedback='';}
     else if(id==='ptv-clear'){this.ptvQuiz.input('clear');}
     else if(id==='ptv-backspace'){this.ptvQuiz.input('backspace');}
-    else if(id==='ptv-submit'){this.ptvQuiz.submit();}
+    else if(id==='ptv-submit'){
+      const before=this.ptvQuiz.part;
+      const accepted=this.ptvQuiz.submit();
+      if(accepted&&before!==this.ptvQuiz.part){
+        if(app.openEnergeticsPart?.(this.ptvQuiz.part)!==true)this.notice='No se pudo cargar la Parte II.';
+        else this.selected='Métodos energéticos · Parte II';
+      }
+    }
     else if(id==='bridge-open'){
       document.getElementById('bridge-start')?.click();
       this.page=app.xrMode==='ar'?'placement':'bridge';
@@ -843,7 +858,8 @@ export class StructuralXRControls {
         this.roomScan.reset();this.clearScanOverlay();this.scanError='';this.bridgeScan=true;
         this.bridgeScanStable=0;
         this.bridgeLastGap=null;this.manualBridge=true;
-        this.notice='Selecciona el primer apoyo sobre un plano detectado.';
+        this.placeMode=false;
+        this.notice='Señala el primer borde interior de mesa.';
       }
     }
     else if(id.startsWith('bridge-')){
@@ -891,7 +907,7 @@ export class StructuralXRControls {
         if(app.xrMode!=='ar')this.notice='La detección de mesas requiere Quest RM.';
         else {
           this.roomScan.reset();this.clearScanOverlay();this.bridgeScan=true;this.bridgeScanStable=0;this.bridgeLastGap=null;
-          this.bridgeOptionIndex=0;this.manualBridge=true;this.scanError='';this.page='placement';
+          this.bridgeOptionIndex=0;this.manualBridge=false;this.placeMode=false;this.scanError='';this.page='placement';
           this.notice='Busca dos mesas horizontales y enfrentadas.';
         }
       }else if(id==='bridge-evaluate'){
@@ -1123,7 +1139,7 @@ export class StructuralXRControls {
     this.dirty=true;
   }
   updateHitTesting(frame){
-    if(!frame||!this.placeMode||!this.hitAvailable||!this.session)return;
+    if(!frame||(!this.placeMode&&!this.bridgeScan)||!this.hitAvailable||!this.session)return;
     const ref=this.app.renderer.xr.getReferenceSpace();
     if(!ref)return;
     for(const input of this.session.inputSources){
@@ -1157,8 +1173,8 @@ export class StructuralXRControls {
     }else this.hitObservation=null;
     const stable=Boolean(chosen&&this.hitObservation?.count>=3);
     this.latestHit=stable?chosen:null;
-    if(!stable)this.hitByInput.clear();
-    this.reticle.visible=stable;
+    if(!stable&&!this.bridgeScan)this.hitByInput.clear();
+    this.reticle.visible=stable&&this.placeMode&&!this.bridgeScan;
     if(stable)this.reticle.position.copy(chosen.point).add(new THREE.Vector3(0,.012,0));
   }
   clearScanOverlay(){
@@ -1207,9 +1223,12 @@ export class StructuralXRControls {
     this.scanOverlay.updateMatrixWorld(true);
     const hits=ray.intersectObjects([...this.scanPlaneMeshes.values()],false);
     const hit=hits.find(h=>h.object.userData.scanHorizontal);
-    if(!hit)return null;
-    const normal=new THREE.Vector3(0,1,0).transformDirection(hit.object.matrixWorld).normalize();
-    return {point:hit.point.clone(),normal};
+    if(hit){
+      const normal=new THREE.Vector3(0,1,0).transformDirection(hit.object.matrixWorld).normalize();
+      return {point:hit.point.clone(),normal,source:'plane-detection'};
+    }
+    const sample=this.hitByInput.get(controller.userData.xrInput);
+    return sample?{point:sample.point.clone(),normal:new THREE.Vector3(...sample.normal),source:'hit-test'}:null;
   }
   manualBridgePick(controller){
     if(this.manualBridgeGap){
@@ -1222,7 +1241,7 @@ export class StructuralXRControls {
     }
     const target=this.manualBridgeRayPoint(controller);
     if(!target){
-      this.notice='Apunta al plano horizontal sombreado con el mando derecho.';
+      this.notice='Apunta a una superficie horizontal con el mando derecho. Espera al cursor.';
       this.dirty=true;return;
     }
     const point=target.point;
@@ -1326,6 +1345,9 @@ export class StructuralXRControls {
     this.paintScanPlanes(frame,ref);
     // The competition uses detected plane polygons only, never automatic table pairing.
     if(this.manualBridge){if(this.scanFrameCount%15===0)this.dirty=true;return;}
+    if(this.scanFrameCount>180&&!this.bridgeLastGap&&this.rawPlaneCount===0){
+      this.manualBridge=true;this.notice=this.hitAvailable?'Sin planos: marca los dos bordes con el cursor.':'Detección no disponible; vuelve al concurso y ajusta el vano.';this.dirty=true;return;
+    }
     const scan=this.roomScan.observe(frame,ref);
     if(scan.frames%15===0)this.dirty=true;
     if(scan.frames%30===0){
@@ -1417,7 +1439,7 @@ export class StructuralXRControls {
     if(pollForceHover)this.lastForceHoverPoll=time;
     if(this.bridgeScan&&this.page==='placement'&&this.manualBridge){
       const right=this.controllers.find(c=>c.controller.userData.xrInput?.handedness==='right');
-      const target=right?this.manualBridgeRayPoint(right.controller):null;
+      const target=right&&!this._menuHit(right.controller)?this.manualBridgeRayPoint(right.controller):null;
       const point=target?.point;
       this.manualCursor.visible=!!point&&!this.manualBridgeGap;
       if(point){
@@ -1447,8 +1469,8 @@ export class StructuralXRControls {
         }
       }
     }
-    for(const {controller,rayLine} of this.controllers){
-      if(!controller.userData.xrInput)continue;
+    for(const {controller,rayLine,rayTip} of this.controllers){
+      if(!controller.userData.xrInput){rayTip.visible=false;continue;}
       const hit=this._menuHit(controller);
       hovered??=hit?.item?.id??null;
       if(!hit&&!this.drag&&!this.placeMode&&!forceHovered){
@@ -1496,6 +1518,8 @@ export class StructuralXRControls {
         }
       }
       rayLine.scale.z=hit?.intersection?.distance||2.8;
+      rayTip.visible=Boolean(hit?.intersection);
+      rayTip.position.z=-rayLine.scale.z;
       const source=controller.userData.xrInput;
       const resetPressed=!!source.gamepad?.buttons?.[4]?.pressed;
       if(resetPressed&&!this.buttonLatches.get(source)&&source.handedness==='left')this.resetPanel();

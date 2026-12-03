@@ -51,6 +51,7 @@ const questions=[
 export class PTVXRQuiz{
   constructor(){this.reset();}
   get current(){return questions[this.index];}
+  get part(){return this.index>=7?2:1;}
   input(key){
     if(this.done)return;
     if(key==='clear'){this.value='';return;}

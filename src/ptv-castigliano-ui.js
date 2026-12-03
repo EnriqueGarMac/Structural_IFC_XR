@@ -249,7 +249,7 @@ export function setupPTVCastigliano(app=null,{modelLabel=()=>{}}={}){
   function showViewer(){
     if(!app?.trussExperience){
       status('El visor tridimensional no está disponible en esta sesión. Usa el diagrama y el CSV.');
-      return;
+      return false;
     }
     try{
       const model=part===1?ENERGETICS_SMALL:ENERGETICS_LARGE;
@@ -306,11 +306,17 @@ export function setupPTVCastigliano(app=null,{modelLabel=()=>{}}={}){
         if(hi)hi.textContent='—';
       }
       app.recenterCamera();
+      if(app.isXR&&app.xrMode==='vr'){
+        app.worldRoot.position.copy(app.xrControls.vrPosition);
+        app.worldRoot.quaternion.copy(app.xrControls.baseQuat);
+        app.worldRoot.visible=true;
+      }
       app.xrControls&&(app.xrControls.dirty=true);
       status('Estructura cargada automáticamente: '+model.name+
         '. '+model.nodes.length+' nudos y '+model.bars.length+
         ' barras. Gira con el ratón o entra en Quest VR.',true);
-    }catch(error){status('No se pudo mostrar el modelo 3D: '+error.message);}
+      return true;
+    }catch(error){status('No se pudo mostrar el modelo 3D: '+error.message);return false;}
   }
   const render=()=>{
     root.hidden=false;
@@ -399,6 +405,12 @@ export function setupPTVCastigliano(app=null,{modelLabel=()=>{}}={}){
       root.hidden=true;$('teaching-picker').hidden=false;
     });
     revealResults();
+  };
+  // Same real model loader used by both the worksheet and the XR quiz.
+  if(app)app.openEnergeticsPart=number=>{
+    part=number===2?2:1;reveal=false;persist();
+    $('teaching-picker').hidden=true;render();
+    return showViewer();
   };
   start.addEventListener('click',()=>{
     $('teaching-picker').hidden=true;render();
