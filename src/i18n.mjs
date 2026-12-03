@@ -42,6 +42,8 @@ export function setLanguage(lang,{persist=true}={}){
  return true;
 }
 export function toggleLanguage(){return setLanguage(selected==='es'?'en':'es');}
+const literalCanvasContexts=new WeakSet();
+export function keepCanvasTextLiteral(ctx){literalCanvasContexts.add(ctx);return ctx;}
 let installed=false;
 export function setupLanguage(app){
  if(installed||typeof document==='undefined')return;installed=true;
@@ -75,7 +77,7 @@ export function setupLanguage(app){
  for(const proto of [globalThis.CanvasRenderingContext2D?.prototype,globalThis.OffscreenCanvasRenderingContext2D?.prototype].filter(Boolean)){
   for(const method of ['fillText','strokeText','measureText']){
    const original=proto[method];if(typeof original!=='function')continue;
-   proto[method]=function(value,...args){return original.call(this,translate(value),...args);};
+   proto[method]=function(value,...args){return original.call(this,literalCanvasContexts.has(this)?value:translate(value),...args);};
   }
  }
  for(const method of ['alert','confirm']){
