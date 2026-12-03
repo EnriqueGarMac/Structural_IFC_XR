@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {TrussExperience,trussGeometry} from '../src/truss-experience.js';
 import {bridgeSampleMembers} from '../src/bridge-competition-solver.mjs';
+import {applyBridgeGapPlacement,bridgeGapFromHitPoints} from '../src/bridge-table-detection.mjs';
 import {BridgeCompetitionExperience,bridgeReferenceGeometry}
   from '../src/bridge-competition.js';
 
@@ -68,7 +69,7 @@ test('mouse design rays snap to grid endpoints and ghost bar follows pointer',()
   assert.equal(exercise.addMode,false);
   exercise.deactivate();
 });
-test('bridge visual tube diameter scales with physical section and span',()=>{
+test('bridge visual scaling preserves the nominal mechanical span and relative section dimensions',()=>{
   const app=makeApp(),exercise=new BridgeCompetitionExperience(app);
   exercise.activate();exercise.sample();
   const diameter=()=>{
@@ -80,10 +81,12 @@ test('bridge visual tube diameter scales with physical section and span',()=>{
   };
   const diameter12=diameter();
   assert.ok(diameter12<.023,'Light bar must not look oversized at 1.2 m');
-  exercise.setSpan(2.4);
+  const gap=bridgeGapFromHitPoints(new THREE.Vector3(0,.8,0),new THREE.Vector3(2.4,.8,0));
+  applyBridgeGapPlacement(app,gap,exercise);
   const diameter24=diameter();
-  assert.ok(Math.abs(diameter12/diameter24-2)<1e-6,
-    'Same steel area shown across twice the span must appear half as thick');
+  assert.equal(exercise.span_m,1.2);
+  assert.ok(Math.abs(diameter12-diameter24)<1e-6,'Local member dimensions remain unchanged');
+  assert.equal(exercise.root.scale.x,2,'Only the entire representation is scaled');
   exercise.deactivate();
 });
 test('three-member triangle visualizes mid-chord bending, without moving unused grid nodes',()=>{
@@ -401,9 +404,11 @@ test('bridge renderer allows a lightweight design, editing and animated failure'
   const repeat=exercise.evaluate();
   assert.equal(repeat.status,'stable',repeat.reason);
   assert.ok(exercise.bestEligibleMass_kg>0);
-  exercise.setSpan(1.8);
-  assert.equal(exercise.span_m,1.8);
-  assert.equal(app.targetMeters,1.8);
+  const physicalGap=bridgeGapFromHitPoints(new THREE.Vector3(0,.8,0),new THREE.Vector3(1.8,.8,0));
+  applyBridgeGapPlacement(app,physicalGap,exercise);
+  assert.equal(exercise.span_m,1.2);
+  assert.equal(exercise.root.scale.x,1.5);
+  assert.equal(exercise.result,repeat,'Placement must preserve the calculated result');
   exercise.clearAnimationIfNeeded?.();
   exercise.reset();
   const fail=exercise.evaluate();

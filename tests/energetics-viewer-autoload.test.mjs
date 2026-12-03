@@ -49,7 +49,8 @@ test('worksheet opens and switches parts by loading the matching scene automatic
   const ui=readFileSync(new URL('../src/ptv-castigliano-ui.js',import.meta.url),'utf8');
   const main=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   const truss=readFileSync(new URL('../src/truss-lesson-ui.js',import.meta.url),'utf8');
-  assert.match(ui,/function showViewer\(\)/);
+  assert.match(ui,/function showViewer\(\{guided=false\}=\{\}\)/);
+  assert.match(ui,/loads:guided&&part===1\?\[\]:model\.loads/);
   assert.match(ui,/part===1\?ENERGETICS_SMALL:ENERGETICS_LARGE/);
   assert.match(ui,/app\.setModel\(trussGeometry\(model\)\)/);
   assert.match(ui,/lesson\.previewOnly=part===1/);

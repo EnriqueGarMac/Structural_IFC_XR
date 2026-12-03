@@ -859,7 +859,7 @@ export class StructuralXRControls {
       btn('guide-verify','ACEPTAR TABLA',38,983,692,66,true);
     }else if(g.stage==='displacement'){
       txt('Objetivo: u'+g.objective.axis+'(C) · '+g.objective.method,38,626,23);
-      txt('Σ Nᵢ nᵢ Lᵢ / (Eᵢ Aᵢ) · signo según los ejes',38,671,21);
+      txt(g.objective.method==='Castigliano'?'∂U/∂Q = Σ Nᵢ (∂Nᵢ/∂Q) Lᵢ / (Eᵢ Aᵢ)':'Σ Nᵢ nᵢ Lᵢ / (Eᵢ Aᵢ) · signo según los ejes',38,671,20);
       txt('Resultado en mm',38,720,22);
       btn('guide-field:delta',String(g.displacements[g.objective.axis]??'Introducir desplazamiento'),38,752,692,75,true);
       btn('guide-verify','VERIFICAR DESPLAZAMIENTO',38,983,692,66,true);
@@ -874,7 +874,7 @@ export class StructuralXRControls {
     const g=this.energyGuide,lesson=this.app.trussExperience;
     if(!g||!lesson?.active||!lesson.energeticsVisual)return;
     Object.assign(lesson.energeticsVisual,g.visualState());
-    lesson.previewOnly=true;lesson.ampFactor=g.deformed?Math.max(.25,lesson.ampFactor||1):0;
+    lesson.previewOnly=true;lesson.ampFactor=g.deformed?g.amplification:0;
     lesson.loads=g.visualLoads();lesson.calculate();
     this.dirty=true;
   }
@@ -929,7 +929,10 @@ export class StructuralXRControls {
     }else if(guided?.review){
       if(guided.canVirtualDiagram)btn('guide-view',guided.view==='real'?'ESTADO REAL · VER VIRTUAL':'ESTADO VIRTUAL · VER REAL',38,832,692,58,true);
       btn('guide-diagram','DIAGRAMA DE AXILES: '+(guided.diagram?'SÍ':'NO'),38,900,692,58);
-      if(guided.canDeform&&guided.view==='real')btn('guide-deform','DEFORMADA REAL: '+(guided.deformed?'SÍ':'NO'),38,968,692,58);
+      if(guided.canDeform&&guided.view==='real'){
+        btn('guide-deform','DEFORMADA REAL: '+(guided.deformed?'SÍ':'NO'),38,968,440,58);
+        if(guided.deformed)btn('guide-amp','AMP. ×'+guided.amplification,490,968,240,58);
+      }
     }else{
       if(guided?.field)btn('guide-calc-open','ABRIR CALCULADORA',38,832,692,62,true);
       txt('Resultados ocultos hasta validar la etapa.',38,928,20,'#8ce9da');
@@ -979,8 +982,9 @@ export class StructuralXRControls {
           else g.feedback='No se pudo cargar la Parte II.';
         }else if(g.next())this.syncGuidedVisual();
       }else if(id==='guide-view'&&g.canVirtualDiagram){g.view=g.view==='real'?'virtual':'real';g.deformed=false;this.syncGuidedVisual();}
-      else if(id==='guide-diagram'&&g.review){g.diagram=!g.diagram;this.syncGuidedVisual();}
-      else if(id==='guide-deform'&&g.canDeform&&g.view==='real'){g.deformed=!g.deformed;this.syncGuidedVisual();}
+      else if(id==='guide-diagram'&&g.review){g.diagram=!g.diagram;if(g.diagram)g.deformed=false;this.syncGuidedVisual();}
+      else if(id==='guide-deform'&&g.canDeform&&g.view==='real'){g.deformed=!g.deformed;if(g.deformed)g.diagram=false;this.syncGuidedVisual();}
+      else if(id==='guide-amp'&&g.canDeform&&g.deformed){g.amplification=g.amplification>=10?1:g.amplification+1;this.syncGuidedVisual();}
     }
     else if(id.startsWith('ptv-vis:')){
       const lesson=app.trussExperience,ev=lesson?.energeticsVisual,key=id.slice(8);

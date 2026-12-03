@@ -33,3 +33,10 @@ test('all loads and axials must be checked before results and virtual state',()=
  }
  assert.equal(g.stage,'complete');
 });
+
+test('calculator moves from horizontal to vertical component without another controller selection',()=>{
+ const g=new EnergeticsGuided();g.selectNode('C');g.expression='3*(4/2)';g.save();
+ assert.equal(g.field,'fz');assert.equal(g.calculator,true);assert.equal(g.node,'C');
+ g.expression='-10';g.save();assert.equal(g.calculator,false);
+ assert.deepEqual(g.realLoads.C,{fx:6,fz:-10});
+});

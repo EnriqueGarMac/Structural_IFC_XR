@@ -28,7 +28,7 @@ export class EnergeticsGuided{
     this.stage='loads';this.objectiveIndex=0;this.realLoads={};this.realAxials={};
     this.virtualLoads={};this.virtualAxials={};this.displacements={};
     this.node=null;this.field=null;this.expression='';this.calcError='';this.feedback='';
-    this.calculator=false;this.view='real';this.diagram=false;this.deformed=false;this.attempts=0;
+    this.calculator=false;this.view='real';this.diagram=false;this.deformed=false;this.amplification=3;this.attempts=0;
   }
   get objective(){return model.objectives[this.objectiveIndex];}
   get solution(){return solutions[this.objectiveIndex];}
@@ -68,6 +68,7 @@ export class EnergeticsGuided{
     }else if(this.stage==='realAxials')this.realAxials[this.field]=n;
     else if(this.stage==='virtualAxials')this.virtualAxials[this.field]=n;
     else if(this.stage==='displacement')this.displacements[this.objective.axis]=n;
+    if(this.loading&&this.field==='fx'){this.edit('fz');this.feedback='';return true;}
     this.field=null;this.calculator=false;this.calcError='';this.feedback='';return true;
   }
   get enteredLoads(){
