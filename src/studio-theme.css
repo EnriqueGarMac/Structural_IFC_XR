@@ -540,3 +540,22 @@ select:focus-visible,.offset-inputs input:focus-visible{border-color:#267a86}
 .teaching-active-head strong{color:#29444c;font-size:14px;font-weight:730}
 .teaching-active-head span{color:#75828a;font-size:10.5px}
 @media(max-width:700px){.workspace-tab{font-size:10px;padding:10px 2px}}
+
+/* Reproducible, opt-in performance measurements; does not obscure the canvas. */
+.nav-tools #benchmark-open{width:auto;min-width:106px;padding:7px 11px;font-size:12px;white-space:nowrap}
+#benchmark-panel[hidden]{display:none!important}
+.benchmark-panel{margin:10px 12px 12px;padding:14px;border:1px solid #416d79;
+  border-radius:12px;background:#102936;color:#e8f4f6;max-height:360px;overflow:auto}
+.benchmark-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.benchmark-heading strong{font-size:15px;color:#a0f4e3}
+.benchmark-heading p,.benchmark-footnote{font-size:12px;line-height:1.55;color:#b8d1d8;margin:6px 0}
+.benchmark-actions{display:flex;flex-wrap:wrap;gap:6px}
+.benchmark-actions button{background:#1b5966;color:#edfaff;border:1px solid #528896;
+  border-radius:7px;padding:8px 10px;font-size:12px}
+.benchmark-actions button:disabled{opacity:.42;cursor:not-allowed}
+#benchmark-status{font-size:13px;font-weight:650;margin:10px 0;color:#7fe9d9}
+.benchmark-summary{overflow-x:auto}
+.benchmark-summary table{border-collapse:collapse;width:100%;font-size:12px;min-width:570px}
+.benchmark-summary th,.benchmark-summary td{padding:7px 8px;text-align:left;border-bottom:1px solid #395e6b}
+.benchmark-summary th{color:#c3e9ee}
+.benchmark-summary p{margin:8px 0;font-size:12px;color:#bedce2;line-height:1.5}
