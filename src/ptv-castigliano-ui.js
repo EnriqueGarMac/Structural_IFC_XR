@@ -160,6 +160,8 @@ function manualContent(){
       input('energy','Energía axial total U',{unit:'J'})+
       input('derivation','Justifica la derivación de Castigliano y el signo de cada desplazamiento',
         {type:'textarea',wide:true,hint:'Escribe U(P), deriva y explica la relación con el estado virtual.'})+
+    '</div><div class="energetics-actions">'+
+      '<button type="button" class="secondary-btn" data-energy-action="viewer">Mostrar / recentrar estructura en 3D</button>'+
     '</div>';
 }
 function largeContent(){
@@ -189,11 +191,11 @@ function largeContent(){
     '</div>'+
     '<div class="energetics-actions">'+
       '<button type="button" class="secondary-btn" data-energy-action="template">Descargar tabla de 49 barras (CSV)</button>'+
-      '<button type="button" class="secondary-btn" data-energy-action="viewer">Abrir la celosía en el visor 3D</button>'+
+      '<button type="button" class="secondary-btn" data-energy-action="viewer">Recentrar la celosía en el visor 3D</button>'+
       '<button type="button" class="secondary-btn" data-energy-action="reference">Mostrar solución matricial para contrastar</button>'+
     '</div><div id="energetics-computed" class="energetics-computed" hidden></div>';
 }
-export function setupPTVCastigliano(app=null){
+export function setupPTVCastigliano(app=null,{modelLabel=()=>{}}={}){
   const root=$('ptv-castigliano-root'),start=$('ptv-castigliano-start');
   if(!root||!start)return;
   let part=1,answers={1:{},2:{}},checked={1:false,2:false},reveal=false,group='';
@@ -251,29 +253,63 @@ export function setupPTVCastigliano(app=null){
     }
     try{
       const model=part===1?ENERGETICS_SMALL:ENERGETICS_LARGE;
-      // Use the existing interactive stiffness solver and XR renderer.
-      // Its own controls remain usable; the worksheet is not discarded.
-      const activate=$('truss-start');
-      if(!app.trussExperience.active)activate?.click();
+      // Activate the existing lesson/rendering stack rather than changing
+      // only the worksheet or relying on a hidden button in Part II.
+      if(!app.trussExperience.active)app.startTrussLesson?.();
+      if(!app.trussExperience.active)
+        throw new Error('No se pudo activar el visor de celosías.');
       if(app.benchmark?.active)app.benchmark.cancel();
+      const lesson=app.trussExperience;
+      // Configure the visibility before setModel: the reference structure
+      // must not be obscured by the previous building or displaced IFC mesh.
+      app.showSAPOnly=false;
+      app.showOriginal=false;app.showDeformed=false;
+      app.showFrames=false;app.showSupports=false;
+      app.showLoads=false;app.showAxes=false;app.hideGround=true;
+      app.showStructureOnly=false;
+      lesson.previewOnly=part===1;
+      lesson.showAxialLabels=false;
+      lesson.mode='axial';
+      // Previous building results are not valid for this new truss.
       app.setResults(null);
       app.setModel(trussGeometry(model));
-      app.trussExperience.setModel(model,{loads:model.loads});
-      app.trussExperience.setMode('axial');
-      app.trussExperience.showAxialLabels=false;
-      app.showOriginal=false;
+      lesson.setModel(model,{loads:model.loads});
+      lesson.root.visible=true;
+      app.updateVisualization();
+      // The reference geometry is intentionally hidden in favour of the
+      // interactive teaching rods; both use the same physical coordinates.
       app.originalGroup.visible=false;
-      app.trussExperience.root.visible=true;
-      app.trussExperience.draw();
       $('truss-controls').hidden=true;
+      $('truss-stage-status').hidden=true;
       $('stage').classList.add('truss-mode');
-      const statusNode=$('truss-stage-detail');
-      if(statusNode)statusNode.textContent=model.name+' · '+
-        model.nodes.length+' nudos · '+model.bars.length+' barras';
-      $('teaching-picker').hidden=true;
-      root.hidden=false;
-      app.fit?.();
-      status('Modelo '+model.name+' visible en el visor. Gira con el ratón o entra en Quest VR.');
+      for(const [id,value] of [
+        ['show-sap-only',false],['show-original',false],
+        ['show-displaced',false],['show-frames',false],
+        ['show-supports',false],['show-loads',false],
+        ['show-axes',false],['hide-ground',true]
+      ]){const input=$(id);if(input)input.checked=value;}
+      modelLabel(model.name);
+      $('num-nodes').textContent=String(model.nodes.length);
+      $('num-frames').textContent=String(model.bars.length);
+      $('num-elements').textContent=String(model.bars.length);
+      $('sap-state').textContent=part===1?
+        'Ejercicio manual · modelo sin resultados visibles':
+        'Celosía computacional · resultados por rigidez';
+      if(part===1){
+        // No displacements or force legends should give away the manual
+        // answer. The underlying numeric solver is used for validation only.
+        app.clearTeachingAnalysis?.();
+        $('max-u').textContent='—';
+        const title=$('legend-title'),lo=$('legend-min'),hi=$('legend-max');
+        if(title)title.textContent='GEOMETRÍA · SIN RESULTADOS';
+        if(lo)lo.textContent='—';
+        if(hi)hi.textContent='—';
+      }
+      app.recenterCamera();
+      app.xrControls&&(app.xrControls.dirty=true);
+      status('Estructura cargada automáticamente: '+model.name+
+        '. '+model.nodes.length+' nudos y '+model.bars.length+
+        ' barras. Gira con el ratón o entra en Quest VR.',true);
     }catch(error){status('No se pudo mostrar el modelo 3D: '+error.message);}
   }
   const render=()=>{
@@ -311,6 +347,7 @@ export function setupPTVCastigliano(app=null){
     for(const tab of root.querySelectorAll('[data-energy-part]')){
       tab.addEventListener('click',()=>{
         part=Number(tab.dataset.energyPart);reveal=false;persist();render();
+        showViewer();
       });
     }
     for(const button of root.querySelectorAll('[data-energy-action]')){
@@ -365,6 +402,7 @@ export function setupPTVCastigliano(app=null){
   };
   start.addEventListener('click',()=>{
     $('teaching-picker').hidden=true;render();
+    showViewer();
     root.scrollIntoView({behavior:'smooth',block:'start'});
   });
 }
