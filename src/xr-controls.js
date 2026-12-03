@@ -1,3 +1,4 @@
+import {translate,getLanguage,toggleLanguage} from './i18n.mjs';
 import {PTVXRQuiz,PTV_XR_TOTAL} from './ptv-xr-quiz.mjs';
 import {nextXRTestMode} from './xr-ab-diagnostics.mjs';
 import {xrPickableMeshes} from './xr-pickables.mjs';
@@ -37,7 +38,7 @@ function rounded(ctx,x,y,w,h,r,fill,stroke){
   if(fill){ctx.fillStyle=fill;ctx.fill();}
   if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke();}
 }
-const textFit=(value,max=52)=>String(value??'').length>max?String(value).slice(0,max-1)+'…':String(value??'');
+const textFit=(value,max=52)=>{const s=translate(String(value??''));return s.length>max?s.slice(0,max-1)+'…':s;};
 
 export class StructuralXRControls {
   constructor(app){
@@ -518,6 +519,7 @@ export class StructuralXRControls {
     rounded(c,15,15,W-30,86,15,'#164450');
     const {btn,txt}=this._buttons();
     txt('StrucVerse',35,55,32,uiColour.accent);
+    btn('language-toggle',getLanguage()==='es'?'EN':'ES',265,26,92,55,true);
     txt(this.drag?.kind==='menu'?'JOYSTICK ↑↓: ESCALA':'GATILLO IZQ.: MOVER',722,55,17,'#b0d3df','right');
     if(PERFORMANCE_DIAGNOSTICS&&(this.app?.isXR||this.app?.desktopQuestPreview)&&this.app.xrPerf){
       const p=this.app.xrPerf;
@@ -921,7 +923,7 @@ export class StructuralXRControls {
     for(let i=0;i<5;i++){
       const label=i===4?'Correo Gmail (@gmail.com)':'Estudiante '+(i+1);
       const value=fields[i]||label+(i>0&&i<4?' (opcional)':'');
-      btn('group-field:'+i,textFit(value,49),38,262+i*51,692,46,this.groupField===i);
+      btn('group-field:'+i,fields[i]?String(fields[i]).slice(0,49):textFit(value,49),38,262+i*51,692,46,this.groupField===i);
     }
     txt('Grupo:',38,551,21);
     ['A','B','C'].forEach((group,i)=>btn('group-course:'+group,group,180+i*185,530,170,45,this.courseGroup===group));
@@ -1247,6 +1249,7 @@ export class StructuralXRControls {
   }
   command(id){
     const app=this.app;
+    if(id==='language-toggle'){toggleLanguage();this.dirty=true;return;}
     if(id!=='bridge-sample')this.bridgeExampleArmed=false;
     if(id==='back'){
       if(this.page==='energy-mail-sent'){this.command('mail-sent-close');return;}

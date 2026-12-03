@@ -19,7 +19,7 @@ export function setupQuestDesktopPreview(app){
     main:'Menú principal',results:'Resultados estructurales',
     layers:'Capas y visualización',teaching:'Recursos docentes',
     truss:'Celosía',bridge:'Concurso de puentes',ptv:'PTV y Castigliano',
-    placement:'Colocación',buckling:'Pandeo','energy-group':'Identificación del grupo','teacher-login':'Modo profesor'
+    placement:'Colocación',buckling:'Pandeo','energy-group':'Identificación del grupo','teacher-login':'Modo profesor','energy-mail-code':'Envío directo por correo','energy-mail-sent':'Tablas enviadas correctamente'
   };
   const pageShortcutTargets={main:null,results:'results',
     layers:'layers',teaching:'teaching-menu'};

@@ -1,3 +1,4 @@
+import {translate,languageLocale} from './i18n.mjs';
 import * as THREE from 'three';
 import {FOOTBRIDGE,HOMEWORK,validGroup} from './footbridge-energetics.mjs';
 import {ENERGETICS_SMALL} from './energetics-practice.mjs';
@@ -6,7 +7,7 @@ import {paintEnergyDiagram} from './energetics-xr-view.mjs';
 import {paintFootbridgeContext,CONTEXT_TEXT} from './footbridge-context.js';
 import {MAIL_MAX_BYTES,smallPracticeCSV,smallTablesReady,sendPracticeAttachments} from './practice-mail.mjs';
 const $=id=>document.getElementById(id);
-const fmt=(n,d=3)=>Number.isFinite(n)?Number(n.toFixed(d)).toLocaleString('es-ES',{maximumFractionDigits:d,useGrouping:false}):'—';
+const fmt=(n,d=3)=>Number.isFinite(n)?Number(n.toFixed(d)).toLocaleString(languageLocale(),{maximumFractionDigits:d,useGrouping:false}):'—';
 const imageFrom=url=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=url;});
 const bytes=url=>Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0));
 export function newPracticeRecord(names,email,teacher=false,group=''){return {group,names:names.map(n=>n.trim()).filter(Boolean),email:email.trim(),started:new Date().toISOString(),teacher,part1:{},evidence:[],manualCaptures:[]};}
@@ -97,7 +98,7 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.91,s
  }
  function ensure(n,title='Continuación'){if(y+n>H-110)page(title);}
  function para(text,{bold=false,size=28,gap=20}={}){
-  const words=String(text).split(/\s+/);let line='';c.font=(bold?'bold ':'')+size+'px Georgia';
+  const words=String(translate(String(text))).split(/\s+/);let line='';c.font=(bold?'bold ':'')+size+'px Georgia';
   const lines=[];for(const w of words){const next=line?line+' '+w:w;if(line&&c.measureText(next).width>W-2*M){lines.push(line);line=w;}else line=next;}if(line)lines.push(line);
   ensure(lines.length*(size+10)+gap);
   c.font=(bold?'bold ':'')+size+'px Georgia';c.fillStyle='#292929';for(const l of lines){c.fillText(l,M,y);y+=size+10;}y+=gap;
@@ -111,7 +112,7 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.91,s
  page('Práctica · Métodos energéticos');
  para('Estructuras I · Graduado en Edificación · Curso 2026-2027',{bold:true});
  para('Grupo: '+(record.group||'Sin indicar'),{bold:true});
- para('Integrantes: '+(record.names.join(' · ')||'Sin identificación'),{bold:true});para('Correo de contacto: '+(record.email||'No facilitado'));para('Fecha: '+new Date(record.started).toLocaleString('es-ES'));
+ para('Integrantes: '+(record.names.join(' · ')||'Sin identificación'),{bold:true});para('Correo de contacto: '+(record.email||'No facilitado'));para('Fecha: '+new Date(record.started).toLocaleString(languageLocale()));
  para('Departamento de Mecánica de Estructuras e Ingeniería Hidráulica. Escuela Técnica Superior de Ingeniería de Edificación. Universidad de Granada.',{size:25});
  para('Objetivos: obtener desplazamientos por PTV y Castigliano, contrastar resultados matriciales y comprobar el balance energético.');
  page('1. Fundamentos teóricos');
@@ -228,7 +229,7 @@ export function setupEnergeticsReport(app){
   if(!code){status.textContent='Introduce el código de clase para enviar.';return;}
   const buttons=[$('energy-mail'),$('energy-mail-tables')];buttons.forEach(b=>b.disabled=true);
   status.textContent='Enviando…';
-  try{await sendEnergeticsMail(current,app.xrControls.largePractice,{code,kind});app.xrControls.mailCode=code;status.textContent=kind==='tables'?'Tablas enviadas. Abre Gmail en el PC (revisa también el correo no deseado), importa el CSV en Excel y calcula los desplazamientos antes de volver a StrucVerse.':'Correo enviado correctamente. Si no lo encuentras en tu bandeja de entrada, revisa la carpeta de correo no deseado.';$('energy-class-code').value='';if(kind==='tables')window.alert(status.textContent);}
+  try{await sendEnergeticsMail(current,app.xrControls.largePractice,{code,kind});app.xrControls.mailCode=code;status.textContent=kind==='tables'?'Tablas enviadas. Abre Gmail en el PC (revisa también el correo no deseado), importa el CSV en Excel y calcula los desplazamientos antes de volver a StrucVerse.':'Correo enviado correctamente. Si no lo encuentras en tu bandeja de entrada, revisa la carpeta de correo no deseado.';$('energy-class-code').value='';if(kind==='tables')window.alert(translate(status.textContent));}
   catch(e){status.textContent=e.message;if(e.status===401){app.xrControls.mailCode='';$('energy-class-code').value='';}}
   finally{buttons[0].disabled=!app.xrControls.largePractice?.done;buttons[1].disabled=!app.xrControls.largePractice?.tablesReady;}
  };

@@ -1,3 +1,4 @@
+import {setupLanguage} from './i18n.mjs';
 import './style.css';
 import './studio-theme.css';
 import {setupWorkspaceTabs} from './workspace-tabs.js';
@@ -35,6 +36,7 @@ setupPTVCastigliano(app,{modelLabel:setModelLabel});
 setupPerformanceBenchmark(app);
 setupQuestDesktopPreview(app);
 setupTeachingAnalysis(app,{selectWorkspace:name=>workspace.selectTab(name)});
+setupLanguage(app);
 app.sapVisuals=new SAPVisuals(app);
 app.reactionVisuals=new ReactionVisuals(app);
 app.nodeProbe=new NodeDisplacementProbe(app);

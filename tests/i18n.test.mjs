@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {translate,getLanguage,setLanguage,toggleLanguage,languageLocale} from '../src/i18n.mjs';
+test('Spanish is default, and the same catalogue localises the viewer, XR and report',()=>{
+ assert.equal(getLanguage(),'es');assert.equal(translate('Modelo'),'Modelo');
+ assert.equal(translate('Modelo','en'),'Model');
+ assert.equal(translate('MÉTODOS ENERGÉTICOS','en'),'ENERGY METHODS');
+ assert.equal(translate('Grupo: B','en'),'Group: B');
+ assert.equal(translate('Página 2 / 6','en'),'Page 2 / 6');
+ assert.equal(translate('Cargas y resultados','en'),'Loads and results');
+ assert.equal(translate('Estructuras I · Graduado en Edificación · Curso 2026-2027','en'),'Structures I · Degree in Building Engineering · Academic year 2026–2027');
+ assert.equal(translate('Axiles reales calculados.','en'),'Actual axial forces calculated.');
+ assert.equal(translate('PTV','en'),'PVW');
+ assert.equal(translate('sin(30)','en'),'sin(30)');
+ assert.equal(translate('grupo.ejemplo@gmail.com','en'),'grupo.ejemplo@gmail.com');
+ assert.equal(translate('B01','en'),'B01');
+ assert.equal(translate('modelo.json','en'),'modelo.json');
+ assert.equal(setLanguage('fr',{persist:false}),false);
+ setLanguage('en',{persist:false});assert.equal(languageLocale(),'en-GB');assert.equal(translate('Nudos'),'Nodes');
+ toggleLanguage();assert.equal(getLanguage(),'es');assert.equal(translate('Nudos'),'Nudos');
+});
