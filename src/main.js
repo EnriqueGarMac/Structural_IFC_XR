@@ -141,6 +141,12 @@ function populateModes(kind){
 const VIEW_INPUTS={case:['case-select'],component:['force-component'],mode:['mode-select','modal-amplitude'],
   pattern:['pattern-select'],amplification:['amp'],loads:['show-loads'],displaced:['show-displaced']};
 function applyViewControls(view){
+  const thickness=$('bar-thickness');
+  if(thickness){
+    const enabled=app.showSAPOnly&&app.showFrames&&Boolean(app.results?.frames?.length)&&!['forces','modes','buckling'].includes(view);
+    thickness.disabled=!enabled;
+    thickness.closest('.range-control')?.classList.toggle('is-frozen',!enabled);
+  }
   const forceLines=view==='forces'&&Boolean(app.results?.frames?.length);
   for(const id of ['show-original','show-frames','show-supports','show-sap-only','show-resistance-only','show-axes','hide-ground']){
     const input=$(id);if(!input)continue;
@@ -433,6 +439,7 @@ for(const [id,key]of Object.entries(showControls)){
       return;
     }
     app.updateVisualization();
+    if(id==='show-frames')applyViewControls($('analysis-view').value);
   });
 }
 $('show-sap-only').addEventListener('change',e=>{
@@ -455,7 +462,11 @@ $('amp').addEventListener('input',e=>{
   showAmplitude();
   app.updateVisualization(app.showSAPOnly);
 });
-$('model-size').addEventListener('input',e=>{app.targetMeters=Number(e.target.value);$('size-value').textContent=`${app.targetMeters.toFixed(2)} m`;app.updateScale();if(!app.isXR)app.recenterCamera();});
+$('bar-thickness').addEventListener('input',e=>{
+  app.setBarThickness(e.target.value);
+  e.target.value=String(app.barThickness);
+  $('bar-thickness-value').textContent='×'+app.barThickness.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+});
 $('ifc-rotation').addEventListener('change',()=>{
   if(originalIFC?.length&&app.results?.frames?.length){const current=app.caseName;
     const displaced=app.showDeformed;
@@ -717,8 +728,7 @@ $('mobile-ar-bridge-scan').addEventListener('click',()=>{
 });
 function adjustMobileSize(delta){
   app.targetMeters=Math.max(.12,Math.min(5,Math.round((app.targetMeters+delta)*100)/100));
-  $('model-size').value=String(app.targetMeters);
-  $('model-size').dispatchEvent(new Event('input'));
+  app.updateScale();if(!app.isXR)app.recenterCamera();
 }
 $('mobile-ar-smaller').addEventListener('click',()=>adjustMobileSize(-.2));
 $('mobile-ar-larger').addEventListener('click',()=>adjustMobileSize(.2));

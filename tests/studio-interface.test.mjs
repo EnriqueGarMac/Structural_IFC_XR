@@ -28,7 +28,7 @@ test('existing viewer, IFC, structural and XR controls keep stable unique IDs',(
   for(const id of [
     'ifc-input','sap-input','demo-btn','roof-demo-btn','download-demo-ifc',
     'download-demo-json','analysis-view','case-select','force-component',
-    'mode-select','amp','model-size','show-frames','show-original',
+    'mode-select','amp','bar-thickness','show-frames','show-original',
     'show-displaced','show-sap-only','ifc-rotation','fit-ifc','apply-offset',
     'ifc-transparency','ifc-opacity-scope','hide-ground','show-supports',
     'legend','legend-palette-toggle','result-palette','canvas-wrap',

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {analyticalGlyphScale} from './analytical-glyph-scale.mjs';
+import {analyticalGlyphScale,clampBarThickness} from './analytical-glyph-scale.mjs';
 import {xrSceneInventory} from './xr-scene-inventory.mjs';
 import {XRDrawSampler} from './xr-draw-sampler.mjs';
 import {XRStaticBIMBatch} from './xr-static-bim-batch.js';
@@ -96,7 +96,7 @@ export class StructuralScene {
     this.axes=new THREE.AxesHelper(1.5);this.contentRoot.add(this.axes);
     this.parts=[];this.results=null;this.caseName='';this.pattern='all';this.offset=[0,0,0];this.maxU=0;this.bounds=null;
     this.amp=25;this.targetMeters=2.5;this.showLoads=true;this.showDeformed=false;this.showOriginal=true;
-    this.showResultInspection=false;
+    this.showResultInspection=false;this.barThickness=1;
     this.showFrames=true;this.showSupports=true;this.showStructureOnly=false;this.ifcOpacity=1;this.ifcOpacityScope='envelope';this.showAxes=true;this.hideGround=true;this.showSAPOnly=false;this.isXR=false;this.xrSession=null;this.xrMode=null;
     this.mobileAR=false;this.mobileARState=null;this.webcamActive=false;this.arAnchorPoint=null;
     this.mobileOriginalShadowMap=false;this.mobileCastShadowState=new Map();
@@ -327,6 +327,13 @@ export class StructuralScene {
     this.updateVisualization();
     return true;
   }
+  setBarThickness(value){
+    this.barThickness=clampBarThickness(value);
+    // Update the wide-line uniform directly: no geometry allocations or FEM work.
+    const width=analyticalGlyphScale(this.results,this.barThickness).width;
+    this.framesGroup.traverse(obj=>{if(obj.isLineSegments2&&obj.name==='Barras analíticas')obj.material.linewidth=width;});
+    if(this.xrControls)this.xrControls.dirty=true;
+  }
   get forceLinesOnly(){return this.sapVisuals?.view==='forces'&&Boolean(this.results?.frames?.length);}
   updateVisualization(rebuildOverlays=true){
     const hasCases=Boolean(this.results?.cases?.some(c=>c.name===this.caseName));
@@ -449,7 +456,7 @@ export class StructuralScene {
     const frameMap=new Map(this.results.frames.map(f=>[f.id,f]));
     if(this.showFrames||this.forceLinesOnly){
       const points=[],colors=[];
-      const glyphScale=analyticalGlyphScale(this.results);
+      const glyphScale=analyticalGlyphScale(this.results,this.barThickness);
       const scaledColors=showAnalyticalDeformation&&this.maxU>0;
       const heat=new Map(displayedNodes.map(n=>[
         n.id,scaledColors?colorMap(n.magnitude/this.maxU,this.sapVisuals?.palette):new THREE.Color(0x53f0e1)
@@ -837,10 +844,7 @@ export class StructuralScene {
           const fitted=tableFitSize(this,st.previewPlane);
           if(fitted){
             this.targetMeters=fitted;this.updateScale();
-            const slider=$('model-size');
-            if(slider)slider.value=String(fitted);
-            const output=$('size-value');
-            if(output)output.textContent=fitted.toFixed(2)+' m';
+
           }
         }
         this.arAnchorPoint=st.preview.clone();

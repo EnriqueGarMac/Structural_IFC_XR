@@ -16,3 +16,12 @@ test('result inspection is opt-in and both interfaces use the same setting',()=>
   assert.match(src('src/xr-controls.js'),/id==='result-inspection'/);
   assert.match(src('index.html'),/id="toggle-result-inspection"[^>]+aria-pressed="false"/);
 });
+
+test('bar thickness is adjustable without changing nodal radius or structural span',()=>{
+  const results={nodes:[{x:0,y:0,z:0},{x:20,y:0,z:8}]};
+  const base=analyticalGlyphScale(results);
+  assert.equal(analyticalGlyphScale(results,.25).width,base.width*.25);
+  assert.equal(analyticalGlyphScale(results,3).width,base.width*3);
+  assert.equal(analyticalGlyphScale(results,100).width,base.width*3);
+  assert.equal(analyticalGlyphScale(results,2).jointRadius,base.jointRadius);
+});

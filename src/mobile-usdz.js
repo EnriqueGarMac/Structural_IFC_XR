@@ -43,7 +43,7 @@ export function buildStructuralARScene(app,maximumTriangles=150000){
         caseNodes(app.results,app.caseName,app.offset),
         app.amp,!app.forceLinesOnly&&app.showDeformed&&Boolean(app.results.cases?.some(c=>c.name===app.caseName)));
       const points=new Map(nodes.map(n=>[n.id,new THREE.Vector3(n.x,n.y,n.z)]));
-      const glyphScale=analyticalGlyphScale(app.results);
+      const glyphScale=analyticalGlyphScale(app.results,app.barThickness);
       const r=glyphScale.width/2;
       const material=new THREE.MeshStandardMaterial({color:0x6bdec9,roughness:.7});
       const barGeometry=new THREE.CylinderGeometry(r,r,1,7);

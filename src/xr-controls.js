@@ -273,10 +273,7 @@ export class StructuralXRControls {
           const fitted=tableFitSize(this.app,table);
           if(fitted){
             this.app.targetMeters=fitted;this.app.updateScale();
-            const slider=document.getElementById('model-size');
-            if(slider)slider.value=String(fitted);
-            const label=document.getElementById('size-value');
-            if(label)label.textContent=fitted.toFixed(2)+' m';
+
           }
         }
         this.app.arAnchorPoint=plane.point.clone();
@@ -757,7 +754,9 @@ export class StructuralXRControls {
       btn('loads',structuralLoads?
         'CARGAS: '+(app.showLoads?'VISIBLES':'OCULTAS'):
         'CARGAS: SOLO ESTRUCTURA',38,565,692,66,false,structuralLoads);
-      btn('frames','Barras: '+(app.forceLinesOnly||app.showFrames?'visibles':'ocultas'),38,637,692,66,false,!app.forceLinesOnly);
+      btn('frames','Barras: '+(app.forceLinesOnly||app.showFrames?'visibles':'ocultas'),38,637,334,66,false,!app.forceLinesOnly);
+      const canThicken=app.showSAPOnly&&app.showFrames&&Boolean(app.results?.frames?.length)&&!['forces','modes','buckling'].includes(app.sapVisuals?.view);
+      btn('bar-thickness','GROSOR: ×'+(app.barThickness??1).toFixed(2),394,637,336,66,false,canThicken);
       btn('supports','Apoyos 3D: '+(!app.forceLinesOnly&&app.showSupports?'visibles':'ocultos'),38,709,692,66,false,!app.forceLinesOnly);
       btn('axes','Ejes: '+(!app.forceLinesOnly&&app.showAxes?'visibles':'ocultos'),38,781,692,66,false,!app.forceLinesOnly);
       btn('ifc-opacity-scope','Transparencia: '+
@@ -1033,11 +1032,19 @@ export class StructuralXRControls {
       this.syncControl('hide-ground',!app.hideGround);
       this.notice=app.hideGround?'Terreno oculto; forjados visibles.':'Terreno visible.';
     }
+    else if(id==='bar-thickness'){
+      const input=$('bar-thickness');
+      if(input&&!input.disabled){
+        const current=Number(input.value)||1;
+        input.value=String(current>=3?.25:current+.25);
+        input.dispatchEvent(new Event('input'));
+        this.notice='Grosor gráfico de barras: ×'+(app.barThickness??1).toFixed(2);
+      }
+    }
     else if(id==='size:+'||id==='size:-'){
       app.targetMeters=snapModelSize(app.targetMeters,id==='size:+'?.2:-.2);
       app.updateScale();
-      const input=$('model-size');if(input)input.value=String(app.targetMeters);
-      const label=$('size-value');if(label)label.textContent=app.targetMeters.toFixed(2)+' m';
+
     }
     else if(id==='case:+'||id==='case:-'){
       const cases=[{name:''},...(app.results?.cases||[])];
@@ -1540,8 +1547,7 @@ export class StructuralXRControls {
         const newSize=clamp(this.app.targetMeters-y*dt*1.3,0.12,5);
         if(Math.abs(newSize-this.app.targetMeters)>1e-6){
           this.app.targetMeters=newSize;this.app.updateScale();this.dirty=true;
-          $('model-size').value=String(newSize);
-          $('size-value').textContent=newSize.toFixed(1)+' m';
+
         }
       }
     }
