@@ -1,9 +1,9 @@
-# Structura XR
+# StrucVerse
 
 **XR-EDU - Integración curricular de la realidad extendida en ingeniería civil, edificación, arquitectura y patrimonio construido.**  
 Proyecto de Innovación Docente 2026 · Universidad de Granada
 
-### 🌐 [Abrir la aplicación web — Structura XR](https://enriquegarmac.github.io/Structural_IFC_XR/)
+### 🌐 [Abrir la aplicación web — StrucVerse](https://enriquegarmac.github.io/Structural_IFC_XR/)
 
 **Visualización interactiva de modelos BIM y análisis estructural en 3D, realidad aumentada, mixta y virtual.** Funciona desde el navegador, con experiencias inmersivas para Meta Quest y opciones móviles según el dispositivo.
 
@@ -42,6 +42,7 @@ Para utilizar las gafas, abre el **[enlace de la aplicación](https://enriquegar
 - Mientras mantienes el gatillo izquierdo, mueve el joystick izquierdo arriba/abajo para aumentar/reducir el menú.
 - Suelta el gatillo para fijar el menú. Pulsa X en el mando izquierdo para recentrarlo y recuperar su escala inicial.
 - Gatillo derecho: botones y selección estructural. Se conservan los controles de la maqueta.
+- En VR, se muestran los modelos 3D de los mandos mediante WebXR Input Profiles, con seguimiento de posición y animación de sus componentes compatibles. Se descargan al conectar los mandos; requieren acceso a la CDN. En realidad mixta se conservan únicamente los rayos virtuales.
 
 Las herramientas de benchmark y diagnóstico están ocultas por defecto. Para habilitarlas, abre la aplicación con `?diagnostics=1`.
 

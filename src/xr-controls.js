@@ -4,6 +4,7 @@ import {xrPickableMeshes} from './xr-pickables.mjs';
 import {XR_MENU_PHYSICAL_WIDTH,XR_MENU_PHYSICAL_HEIGHT,XR_MENU_HEAD_OFFSET,
   nextXRMenuHit,xrMenuHitAtUV} from './xr-menu-layout.mjs';
 import * as THREE from 'three';
+import {XRControllerModelFactory} from 'three/addons/webxr/XRControllerModelFactory.js';
 import {PERFORMANCE_DIAGNOSTICS} from './feature-flags.mjs';
 import {beginPanelGrab,updatePanelGrab,panelScaleAfterStick} from './xr-panel-grab.mjs';
 import {clamp,rotateIndex,snapModelSize,isValidHorizontalHit,
@@ -63,9 +64,15 @@ export class StructuralXRControls {
     this.raycaster=new THREE.Raycaster();
     this.raycaster.far=12;
     this.controllers=[];
+    // Shared cache, with animated WebXR profile assets matched to each input source.
+    this.controllerModelFactory=new XRControllerModelFactory();
     for(let i=0;i<2;i++){
       const controller=app.renderer.xr.getController(i);
       const grip=app.renderer.xr.getControllerGrip(i);
+      const model=this.controllerModelFactory.createControllerModel(grip);
+      model.name='XR controller '+i;
+      model.visible=false;
+      grip.add(model);
       const geometry=new THREE.BufferGeometry().setFromPoints([
         new THREE.Vector3(0,0,0),new THREE.Vector3(0,0,-1)
       ]);
@@ -83,7 +90,7 @@ export class StructuralXRControls {
       controller.addEventListener('squeezestart',()=>this.onSqueezeStart(controller,grip));
       controller.addEventListener('squeezeend',()=>this.onRelease(controller,'squeeze'));
       app.scene.add(controller);app.scene.add(grip);
-      this.controllers.push({controller,grip,rayLine});
+      this.controllers.push({controller,grip,rayLine,model});
     }
     this.reticle=new THREE.Mesh(new THREE.RingGeometry(.07,.095,32),
       new THREE.MeshBasicMaterial({color:0x60ffbd,side:THREE.DoubleSide,depthTest:false,transparent:true,opacity:.85}));
@@ -111,6 +118,7 @@ export class StructuralXRControls {
   start(session){
     this.session=session;
     this.initializedPose=false;this.panel.visible=true;
+    for(const {model} of this.controllers)model.visible=this.app.xrMode==='vr';
     this.panel.scale.setScalar(.72);this.drag=null;this.lastFrameTime=0;
     this.page='main';this.keyboardHover=null;this.dirty=true;this.roomScan.reset();this.bridgeScan=false;this.clearScanOverlay();this.placeMode=false;this.moveMenu=false;
     this.hitAvailable=this.app.xrMode!=='vr' &&
@@ -122,6 +130,7 @@ export class StructuralXRControls {
     this.contact.visible=false;this.hasPlacedSurface=false;
   }
   stop(){
+    for(const {model} of this.controllers)model.visible=false;
     this.session=null;this.keyboardHover=null;this.roomScan.reset();this.bridgeScan=false;this.clearScanOverlay();this.panel.visible=false;this.reticle.visible=false;
     this.app.sapVisuals?.hideXRHover();
     this.app.reactionVisuals?.hideXRHover();
@@ -139,6 +148,7 @@ export class StructuralXRControls {
     this.stop();
     for(const item of this.controllers){
       item.controller.remove(item.rayLine);
+      item.grip.remove(item.model);
       item.rayLine.geometry.dispose();item.rayLine.material.dispose();
       this.app.scene.remove(item.controller,item.grip);
     }
@@ -478,12 +488,8 @@ export class StructuralXRControls {
     rounded(c,0,0,W,H,22,'rgba(7,26,40,.97)','#4b8290');
     rounded(c,15,15,W-30,86,15,'#164450');
     const {btn,txt}=this._buttons();
-    txt('STRUCTURA XR',35,55,30,uiColour.accent);
-    // In-headset A/B isolation: compare the live draw-call counter with
-    // the model, with just BIM and without BIM before changing quality.
-    if(PERFORMANCE_DIAGNOSTICS&&(this.app?.isXR||this.app?.desktopQuestPreview))
-      btn('xr-test','A/B '+(this.app.xrTestMode||'normal'),515,27,225,59);
-    else txt(this.drag?.kind==='menu'?'JOYSTICK ↑↓: ESCALA':'GATILLO IZQ.: MOVER',722,55,17,'#b0d3df','right');
+    txt('StrucVerse',35,55,32,uiColour.accent);
+    txt(this.drag?.kind==='menu'?'JOYSTICK ↑↓: ESCALA':'GATILLO IZQ.: MOVER',722,55,17,'#b0d3df','right');
     if(PERFORMANCE_DIAGNOSTICS&&(this.app?.isXR||this.app?.desktopQuestPreview)&&this.app.xrPerf){
       const p=this.app.xrPerf;
       txt('XR '+p.fps+' FPS · '+p.calls+' draw · '+p.triangles+' tri · '+p.geometries+' geom',38,112,16,
