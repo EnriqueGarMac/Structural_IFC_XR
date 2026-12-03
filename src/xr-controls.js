@@ -4,12 +4,11 @@ import {xrPickableMeshes} from './xr-pickables.mjs';
 import {XR_MENU_PHYSICAL_WIDTH,XR_MENU_PHYSICAL_HEIGHT,XR_MENU_HEAD_OFFSET,
   nextXRMenuHit,xrMenuHitAtUV} from './xr-menu-layout.mjs';
 import * as THREE from 'three';
-import {clamp,rotateIndex,snapModelSize,isValidHorizontalHit,caseLabel,
+import {clamp,rotateIndex,snapModelSize,isValidHorizontalHit,
   amplificationFromSliderX,sliderXFromAmplification} from './xr-logic.mjs';
 import {nextXRIFCOpacity} from './ifc-opacity.mjs';
 import {formatAmplification} from './deformation-scale.mjs';
 import {bucklingSummary} from './results.mjs';
-import {isControlActive} from './view-controls.mjs';
 import {loadChoices,loadSelectionLabel} from './load-selection.mjs';
 import {shouldRenderLoadArrows} from './view-filters.mjs';
 import {FORCE_PALETTES,nextPalette} from './visual-palettes.mjs';
@@ -709,17 +708,17 @@ export class StructuralXRControls {
       }else if(app.benchmark?.report){
         txt('BENCHMARK LISTO · DESCARGAR AL SALIR DE XR',38,260,14,'#a8e7dd');
       }
-      btn('display-mode',app.forceLinesOnly?'Solo ejes de barras':app.showSAPOnly?'MODELO DE CÁLCULO':app.showStructureOnly?'ESTRUCTURA RESISTENTE':'MODELO BIM COMPLETO',
+      btn('display-mode',app.forceLinesOnly?'Solo ejes de barras':app.showSAPOnly?'Solo modelo de cálculo':app.showStructureOnly?'ESTRUCTURA RESISTENTE':'MODELO BIM COMPLETO',
         38,277,692,66,true,!app.forceLinesOnly);
       btn('terrain',app.forceLinesOnly?'Terreno: OCULTO':app.hideGround?'Terreno: OCULTO':'Terreno: VISIBLE',38,349,692,66,false,!app.forceLinesOnly);
       btn('original','IFC: '+(!app.forceLinesOnly&&app.showOriginal?'VISIBLE':'OCULTO'),38,421,692,66,false,!app.forceLinesOnly);
       btn('deformed','Deformada: '+(app.showDeformed?'visible':'oculta'),38,493,692,66);
-      const structuralLoads=!app.forceLinesOnly&&shouldRenderLoadArrows({
+      const structuralLoads=!app.forceLinesOnly&&(app.sapVisuals?.view==='buckling'||app.pattern!=null)&&shouldRenderLoadArrows({
         showLoads:true,showSAPOnly:app.showSAPOnly,showStructureOnly:app.showStructureOnly
       });
       btn('loads',structuralLoads?
         'CARGAS: '+(app.showLoads?'VISIBLES':'OCULTAS'):
-        'CARGAS: SOLO ESTRUCTURA',38,565,692,66,false,structuralLoads);
+        (app.pattern==null&&app.sapVisuals?.view!=='buckling'?'CARGAS: SELECCIONA UNA ACCIÓN':'CARGAS: SOLO ESTRUCTURA'),38,565,692,66,false,structuralLoads);
       btn('frames','Barras: '+(app.forceLinesOnly||app.showFrames?'visibles':'ocultas'),38,637,334,66,false,!app.forceLinesOnly);
       const canThicken=app.showSAPOnly&&app.showFrames&&Boolean(app.results?.frames?.length)&&!['forces','modes','buckling'].includes(app.sapVisuals?.view);
       btn('bar-thickness','GROSOR: ×'+(app.barThickness??1).toFixed(2),394,637,336,66,false,canThicken);

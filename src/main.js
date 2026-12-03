@@ -105,6 +105,7 @@ function setModelLabel(text){$('model-state').textContent=`Modelo: ${text}`;$('s
 function updateStats(count){$('num-elements').textContent=count.toLocaleString('es-ES');}
 function setResults(results,label){
   app.sapVisuals.view='deformation';
+  app.showLoads=true;$('show-loads').checked=true;
   app.setResults(results);
   $('show-displaced').checked=false;
   $('sap-state').textContent=`Resultados: ${label}`;
@@ -131,7 +132,7 @@ function populateLoadChoices(view){
   $('load-selection-label').textContent=loadSelectionLabel(app.results);
   $('load-selection-help').textContent=loadSelectionLabel(app.results)==='Patrón de cargas'?
     'Selecciona la acción para ver su respuesta.':
-    'Los resultados importados y los patrones sin correspondencia verificada se seleccionan por separado en esta lista.';
+    'Los resultados y los patrones importados sin correspondencia verificada aparecen en esta misma lista. No se dibujan cargas asociadas sin conocer esa relación.';
 }
 function syncDisplayMode(){
   $('display-mode').value=app.showSAPOnly?'analytical':app.showStructureOnly?'resistant':'bim';
@@ -157,6 +158,9 @@ function applyViewControls(view){
   syncDisplayMode();
   const forceView=view==='forces'&&Boolean(app.results?.frames?.length);
   $('display-mode').disabled=forceView;
+  if(forceView)$('display-mode').value='forces';
+  const opacity=$('ifc-transparency').closest('.ifc-opacity-controls');
+  if(opacity)opacity.hidden=forceView||app.showSAPOnly;
   $('display-mode-help').textContent=forceView?'En esfuerzos se muestran únicamente los ejes y diagramas.':'Elige el nivel de detalle.';
   const inspection=$('toggle-result-inspection').closest('.teaching-shared-control');
   if(inspection)inspection.hidden=!['forces','deformation'].includes(view);
@@ -177,13 +181,15 @@ function applyViewControls(view){
   const forceLines=view==='forces'&&Boolean(app.results?.frames?.length);
   for(const id of ['show-original','show-frames','show-supports','show-sap-only','show-resistance-only','show-axes','hide-ground']){
     const input=$(id);if(!input)continue;
-    input.disabled=forceLines;
+    input.disabled=forceLines||(app.showSAPOnly&&['show-original','hide-ground'].includes(id));
     const row=input.closest('.checkrow');
+    if(row)row.hidden=input.disabled;
     row?.classList.toggle('is-frozen',forceLines);
     if(row)row.title=forceLines?'La vista de esfuerzos muestra solo los ejes de las barras y los diagramas.':'';
   }
   for(const [control,ids] of Object.entries(VIEW_INPUTS)){
-    const active=isControlActive(view,control);
+    const active=isControlActive(view,control)&&
+      !(view==='deformation'&&['amplification','displaced'].includes(control)&&!app.caseName);
     for(const id of ids){
       const input=$(id);if(!input)continue;
       input.disabled=!active;
@@ -457,6 +463,7 @@ $('display-mode').addEventListener('change',e=>{
   if(mode==='analytical'&&!app.setSAPOnly(true)){syncDisplayMode();info('Carga resultados para mostrar el modelo de cálculo.',true);return;}
   if(mode!=='analytical')app.setSAPOnly(false);
   app.showStructureOnly=mode==='resistant';
+  $('show-frames').checked=app.showFrames;
   app.updateVisualization();
   applyViewControls($('analysis-view').value);
 });
@@ -512,7 +519,7 @@ $('bar-thickness').addEventListener('input',e=>{
   $('bar-thickness-value').textContent='×'+app.barThickness.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
 });
 $('ifc-rotation').addEventListener('change',()=>{
-  if(originalIFC?.length&&app.results?.frames?.length){const current=app.caseName;
+  if(originalIFC?.length&&app.results?.frames?.length){
     const displaced=app.showDeformed,selection=app.loadSelection;
     alignIFC(app.results);if(selection)app.setLoadSelection(selection);
     app.showDeformed=displaced;$('show-displaced').checked=displaced;

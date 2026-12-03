@@ -47,7 +47,7 @@ test('Quest results menu freezes inactive controls and offers the shape amplitud
   const group=()=>new THREE.Group();
   const app={scene:new THREE.Scene(),worldRoot:new THREE.Group(),
     renderer:{xr:{getController:group,getControllerGrip:group}},
-    caseName:'DEAD',pattern:'all',amp:10,ampMax:150,results:{modes:[],bucklingModes:[{number:1,factor:-59.5}]},
+    caseName:'DEAD',pattern:'all',amp:10,ampMax:150,results:{cases:[{name:'DEAD'}],modes:[],bucklingModes:[{number:1,factor:-59.5}]},
     sapVisuals:{view:'buckling',modeIndex:0,modalAmplitude:.3,activeModes:()=>[]}};
   const menu=new StructuralXRControls(app);
   menu.page='results';
@@ -61,7 +61,7 @@ test('Quest results menu freezes inactive controls and offers the shape amplitud
   assert.deepEqual(elements.get('modal-amplitude').events,['input']);
   app.sapVisuals.view='deformation';
   hits=ids();
-  for(const active of ['amp-slider','amp:+'])assert.ok(hits.has(active),active);
+  for(const active of ['case:+','amp-slider','amp:+'])assert.ok(hits.has(active),active);
   assert.ok(!hits.has('shape-amp:+'));
   delete globalThis.document;
 });

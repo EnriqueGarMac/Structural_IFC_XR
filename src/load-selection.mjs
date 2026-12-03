@@ -4,8 +4,8 @@ export function loadChoices(results,view='deformation'){
   const cases=[...new Set((results?.cases??[]).map(c=>c.name))];
   const teaching=/^Cálculo matricial 2D de (pórticos planos|cerchas\/pórticos de acero)$/.test(results?.meta?.source??'');
   const matched=new Set(teaching?cases.filter(c=>patterns.includes(c)):[]);
-  const list=[{value:'',label:'Sin cargas / geometría original',caseName:'',pattern:null}];
-  for(const name of cases)list.push({value:name,label:matched.has(name)?name:teaching?name:name+' · resultados',
+  const list=[{value:'',label:'Sin cargas (sin deformar)',caseName:'',pattern:null}];
+  for(const name of cases)list.push({value:name,label:teaching?({DEAD:'Peso propio y permanentes (DEAD)',WIND_X:'Viento en X (WIND_X)'}[name]??name):name+' · resultados',
     caseName:name,pattern:matched.has(name)?name:null});
   if(view==='deformation')for(const pattern of patterns){
     if(matched.has(pattern))continue;
