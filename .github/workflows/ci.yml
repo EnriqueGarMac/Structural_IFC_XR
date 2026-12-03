@@ -16,3 +16,14 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm test
       - run: npm run build
+
+      - name: Renderizar guiones académicos de prueba (ES / EN)
+        run: |
+          curl --fail --location --retry 2 --max-time 25 'https://etsie.ugr.es/sites/centros/etsie/public/ficheros/documentos/identidad-visual-corporativa/ETSIE-UGR-02-02.jpg' -o public/etsie-logo.jpg || true
+          node scripts/render-practice-samples.mjs
+      - name: Guardar PDF de revisión
+        uses: actions/upload-artifact@v4
+        with:
+          name: academic-report-samples
+          path: report-samples/*.pdf
+          retention-days: 7
