@@ -559,3 +559,60 @@ select:focus-visible,.offset-inputs input:focus-visible{border-color:#267a86}
 .benchmark-summary th,.benchmark-summary td{padding:7px 8px;text-align:left;border-bottom:1px solid #395e6b}
 .benchmark-summary th{color:#c3e9ee}
 .benchmark-summary p{margin:8px 0;font-size:12px;color:#bedce2;line-height:1.5}
+
+/* Actual Quest menu actions shown as readable HTML beside the desktop model. */
+#quest-desktop-panel[hidden]{display:none!important}
+#quest-desktop-open{background:#1b5962;color:#ecfcf9;border:1px solid #65a6ad;
+  border-radius:8px;font-size:12px;font-weight:720;letter-spacing:0;
+  white-space:nowrap;padding:9px 13px;cursor:pointer}
+#quest-desktop-open[aria-pressed=true]{background:#e2f5ee;color:#16535e;border-color:#e2f5ee}
+.stage.quest-desktop-active #canvas-wrap{right:min(364px,42%)}
+.stage.quest-desktop-active .viewer-top,
+.stage.quest-desktop-active .legend{right:min(385px,44%)}
+.quest-desktop-panel{--quest-width:min(350px,40%);position:absolute;z-index:18;
+  right:10px;top:10px;bottom:76px;width:var(--quest-width);
+  display:flex;flex-direction:column;min-width:255px;padding:13px;
+  overflow:hidden;border:1px solid #5b8891;border-radius:12px;
+  background:#102a38f5;color:#e6f4f5;box-shadow:0 12px 35px #06141b9e}
+.quest-desktop-head{display:flex;align-items:flex-start;justify-content:space-between;gap:6px}
+.quest-desktop-head strong{font-size:14px;color:#99fae1;letter-spacing:0}
+.quest-desktop-head p{font-size:11px;color:#a6c5cc;margin:4px 0 7px}
+.quest-desktop-head button{background:#284e5d;color:#e7f6f7;
+  border:1px solid #6b9da7;border-radius:7px;min-width:36px;min-height:36px;font-size:15px}
+.quest-desktop-metrics{font:700 12px/1.5 ui-monospace,Consolas,monospace;
+  color:#d5fff2;background:#163e49;border:1px solid #3b7281;
+  border-radius:8px;padding:9px;overflow-wrap:anywhere}
+.quest-desktop-note{font-size:10px;line-height:1.55;color:#b9cdd5;margin:8px 0}
+.quest-desktop-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.quest-desktop-shortcuts button{font-size:10px;font-weight:750;padding:9px 3px;color:#bcd8db;
+  background:#1b3d4c;border:1px solid #456b76;border-radius:6px;min-width:0}
+.quest-desktop-shortcuts button[aria-pressed=true]{color:#102f3a;background:#9be9d8;border-color:#b4fae9}
+.quest-desktop-page{font-size:14px;color:#e3fbf9;margin:11px 0 7px}
+.quest-desktop-commands{overflow-y:auto;overscroll-behavior:contain;
+  flex:1;min-height:0;display:grid;grid-auto-rows:max-content;gap:7px;padding:2px 3px 4px 0}
+.quest-desktop-action{font-size:12px;font-weight:640;line-height:1.35;
+  padding:12px 10px;text-align:left;overflow-wrap:anywhere;min-height:43px;
+  color:#e7f7f7;background:#1a4352;border:1px solid #507a86;border-radius:8px}
+.quest-desktop-action:hover{background:#2c6672;border-color:#96ebda}
+.quest-desktop-action.primary{background:#206777;border-color:#55a5a9;font-weight:750}
+.quest-desktop-action:disabled{opacity:.42;cursor:not-allowed}
+.quest-desktop-slider{display:grid;gap:7px;font-size:12px;font-weight:650;
+  color:#e7f7f7;background:#193948;padding:10px;border-radius:8px}
+.quest-desktop-slider input{width:100%;accent-color:#6ce4d0}
+.quest-desktop-feedback,.quest-desktop-layers{font-size:10.5px;line-height:1.5;color:#c4e3e3;
+  overflow-wrap:anywhere;margin:8px 0 0}
+.quest-desktop-layers{color:#8fbdc6;max-height:55px;overflow:auto}
+@media(max-width:850px){
+  .quest-desktop-panel{width:56%;min-width:240px;bottom:96px}
+  .stage.quest-desktop-active #canvas-wrap{right:56%}
+  .stage.quest-desktop-active .viewer-top,
+  .stage.quest-desktop-active .legend{right:58%}
+  #quest-desktop-open{padding:7px;font-size:11px}
+  .top-status{display:none}
+}
+@media(max-width:550px){
+  .quest-desktop-panel{width:min(315px,82%);bottom:74px}
+  .stage.quest-desktop-active #canvas-wrap{right:0}
+  .stage.quest-desktop-active .viewer-top,
+  .stage.quest-desktop-active .legend{right:12px}
+}
