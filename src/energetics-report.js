@@ -114,18 +114,19 @@ export function setupEnergeticsReport(app){
  app.requestPracticeGroup=callback=>{app.onPracticeRegistration=callback;error.textContent='';form.reset();dialog.showModal();};
  form.addEventListener('submit',e=>{e.preventDefault();const names=[...form.querySelectorAll('[data-member]')].map(i=>i.value),email=$('energy-group-email').value;if(!validGroup(names,email)){error.textContent='Escribe nombres y apellidos completos y un correo válido.';return;}dialog.close();app.onPracticeRegistration?.(names,email);});
  $('energy-register-cancel').addEventListener('click',()=>dialog.close());
- const report=$('energy-report-dialog'),status=$('energy-report-status');let pdf=null,csv=null,current=null;
+ const report=$('energy-report-dialog'),status=$('energy-report-status');let pdf=null,csv=null,nodes=null,current=null;
  const download=(blob,name)=>{const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000);};
  const render=async()=>{
   current=app.xrControls.practiceRecord;const large=app.xrControls.largePractice;
   if(!current)return;
-  pdf=null;csv=null;status.textContent='Preparando el documento…';
-  for(const id of ['energy-pdf-download','energy-csv-download','energy-share','energy-mail'])$(id).disabled=true;
+  pdf=null;csv=null;nodes=null;status.textContent='Preparando el documento…';
+  for(const id of ['energy-pdf-download','energy-csv-download','energy-nodes-download','energy-share','energy-mail'])$(id).disabled=true;
   try{
    pdf=await buildPracticePDF(current,large,{interim:!large?.done});
    if(large?.real)csv=new Blob([large.csv()],{type:'text/csv;charset=utf-8'});
-   $('energy-pdf-download').disabled=false;$('energy-csv-download').disabled=!csv;$('energy-mail').disabled=false;
-   const files=[new File([pdf],'StrucVerse_guion.pdf',{type:'application/pdf'}),...(csv?[new File([csv],'StrucVerse_axiles.csv',{type:'text/csv'})]:[])];
+   if(large?.done)nodes=new Blob([large.nodalCSV()],{type:'text/csv;charset=utf-8'});
+   $('energy-pdf-download').disabled=false;$('energy-csv-download').disabled=!csv;$('energy-nodes-download').disabled=!nodes;$('energy-mail').disabled=false;
+   const files=[new File([pdf],'StrucVerse_guion.pdf',{type:'application/pdf'}),...(csv?[new File([csv],'StrucVerse_axiles.csv',{type:'text/csv'})]:[]),...(nodes?[new File([nodes],'StrucVerse_nudos.csv',{type:'text/csv'})]:[])];
    $('energy-share').disabled=!navigator.canShare?.({files});
    status.textContent='Documento preparado. Descarga los archivos o compártelos con tu aplicación de correo. El borrador de correo no adjunta archivos automáticamente.';
   }catch(e){status.textContent='No se pudo generar el PDF: '+e.message;}
@@ -135,7 +136,8 @@ export function setupEnergeticsReport(app){
  $('energy-report-open').addEventListener('click',()=>app.openEnergeticsReport());
  $('energy-pdf-download').addEventListener('click',()=>{if(pdf)download(pdf,'StrucVerse_guion.pdf');});
  $('energy-csv-download').addEventListener('click',()=>{if(csv)download(csv,'StrucVerse_axiles.csv');});
+ $('energy-nodes-download').addEventListener('click',()=>{if(nodes)download(nodes,'StrucVerse_nudos.csv');});
  $('energy-mail').addEventListener('click',()=>{if(!current)return;location.href='mailto:'+encodeURIComponent(current.email)+'?subject='+encodeURIComponent('StrucVerse · Guion de métodos energéticos')+'&body='+encodeURIComponent('Adjunto el guion de la práctica y las tablas de cálculo.\n\nRecuerda adjuntar los archivos descargados.');});
- $('energy-share').addEventListener('click',async()=>{if(!pdf)return;try{await navigator.share({title:'StrucVerse · Guion de prácticas',files:[new File([pdf],'StrucVerse_guion.pdf',{type:'application/pdf'}),...(csv?[new File([csv],'StrucVerse_axiles.csv',{type:'text/csv'})]:[])]});}catch(e){if(e.name!=='AbortError')status.textContent='No se pudieron compartir los archivos. Descárgalos y adjúntalos al correo.';}});
+ $('energy-share').addEventListener('click',async()=>{if(!pdf)return;try{await navigator.share({title:'StrucVerse · Guion de prácticas',files:[new File([pdf],'StrucVerse_guion.pdf',{type:'application/pdf'}),...(csv?[new File([csv],'StrucVerse_axiles.csv',{type:'text/csv'})]:[]),...(nodes?[new File([nodes],'StrucVerse_nudos.csv',{type:'text/csv'})]:[])]});}catch(e){if(e.name!=='AbortError')status.textContent='No se pudieron compartir los archivos. Descárgalos y adjúntalos al correo.';}});
  $('energy-report-close').addEventListener('click',()=>report.close());
 }

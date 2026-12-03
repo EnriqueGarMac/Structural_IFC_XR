@@ -51,7 +51,7 @@ test('worksheet opens and switches parts by loading the matching scene automatic
   const truss=readFileSync(new URL('../src/truss-lesson-ui.js',import.meta.url),'utf8');
   assert.match(ui,/function showViewer\(\{guided=false\}=\{\}\)/);
   assert.match(ui,/loads:guided&&part===1\?\[\]:model\.loads/);
-  assert.match(ui,/part===1\?ENERGETICS_SMALL:ENERGETICS_LARGE/);
+  assert.match(ui,/part===1\?ENERGETICS_SMALL:guided\?FOOTBRIDGE:ENERGETICS_LARGE/);
   assert.match(ui,/app\.setModel\(trussGeometry\(model\)\)/);
   assert.match(ui,/lesson\.previewOnly=part===1/);
   assert.match(ui,/app\.recenterCamera\(\)/);

@@ -1272,7 +1272,7 @@ export class StructuralXRControls {
     else if(id==='ptv-statement'){this.ptvIntro=true;if(this.energyGuide)this.energyGuide.calculator=false;}
     else if(this.page==='ptv'&&this.ptvQuiz.part===2&&this.largePractice&&(id.startsWith('large-')||id.startsWith('context-'))){
       const p=this.largePractice;
-      if(id==='large-begin'){this.ptvIntro=false;this.captureEnergy('II · Contexto de cargas');}
+      if(id==='large-begin'){this.contextStep=3;this.contextPhase=1;this.captureEnergy('II · Contexto de cargas');this.ptvIntro=false;}
       else if(id==='context-next'||id==='context-prev'){this.contextStep=clamp((this.contextStep??0)+(id==='context-next'?1:-1),0,3);this.contextStart=null;this.contextManual=true;}
       else if(id==='context-replay'){this.contextStep=0;this.contextStart=null;this.contextManual=false;}
       else if(id==='large-calculate'){const stage=p.stage;if(p.calculate()){this.syncLargeVisual();if(stage==='real'||p.virtual?.correct&&stage==='virtual'||p.param?.correct&&stage==='parameter')this.captureEnergy('II · '+stage);}}
