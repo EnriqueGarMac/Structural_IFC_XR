@@ -1,5 +1,6 @@
 import {BridgeCompetitionExperience,bridgeReferenceGeometry} from './bridge-competition.js';
 import {BRIDGE_SECTIONS,bridgeGrid} from './bridge-competition-solver.mjs';
+import {bridgeResultRows} from './bridge-result-table.mjs';
 
 const $=id=>document.getElementById(id);
 const fmt=(v,d=2)=>v===null||v===undefined?'—':Number(v).toLocaleString('es-ES',{
@@ -78,6 +79,7 @@ export function setupBridgeCompetition(app,{selectWorkspace,clearPrevious,modelL
         'Naranja: tracción · azul: compresión · rojo: fallo · deformada amplificada';
     }
     report.hidden=!result;
+    $('bridge-open-analysis').disabled=result?.status!=='stable';
     const undeformed=$('bridge-undeformed');
     if(undeformed){
       undeformed.disabled=!result;
@@ -141,19 +143,19 @@ export function setupBridgeCompetition(app,{selectWorkspace,clearPrevious,modelL
         '<strong class="bridge-result-value">'+value+'</strong></div>').join('');
       $('bridge-feedback').textContent=result.reason+
         (result.broken.length?' Rotura: '+result.broken.map(x=>x.id).join(', ')+'.':'');
-      const memberRows=result.members.map(m=>[
-        m.id,
+      const memberRows=result.status==='stable'?bridgeResultRows(result).map(m=>[m.id,m.ends,fmt(m.axial,2),fmt(m.stress,2),m.utilization===null?'—':fmt(m.utilization,1)+' %',m.state]):result.members.map(m=>[
+        m.id,m.i+'–'+m.j,
         fmt(m.axial_kN,2),
         fmt(m.stress_MPa,2),
         fmt(m.utilization*100,1)+' %',
         m.pending?'Pendiente de conectar':m.slack?'Holgado':m.kind==='tie'?'Tirante':'Barra'
       ]);
-      const reactionRows=result.reactions.map(r=>[
-        'Apoyo '+r.nodeId,'Rx '+fmt(r.rx_kN,2)+' kN',
-        'Rz '+fmt(r.rz_kN,2)+' kN','—','Reacción']);
-      $('bridge-detail').innerHTML=textTable(
-        ['Elemento','N (kN) / Rx','σ (MPa) / Rz','Uso','Estado'],
-        [...memberRows,...reactionRows]);
+      const reactionRows=result.reactions.map(r=>[r.nodeId,fmt(r.rx_kN,2),fmt(r.rz_kN,2)]);
+      const displacementRows=result.displacements.map(d=>[d.nodeId,fmt(d.ux_m*1000,3),fmt(d.uz_m*1000,3)]);
+      $('bridge-detail').innerHTML='<div class="truss-subheading">Axiles y comprobaciones</div>'+textTable(
+        ['Elemento','Nudos','N (kN)','σ axial (MPa)','Uso','Estado'],memberRows)+
+        '<div class="truss-subheading">Reacciones (kN)</div>'+textTable(['Apoyo','Rx','Rz'],reactionRows)+
+        '<div class="truss-subheading">Desplazamientos (mm)</div>'+textTable(['Nudo','Ux','Uz'],displacementRows);
     }else{
       report.innerHTML='';
       $('bridge-detail').textContent='Pulsa «Aplicar carga y comprobar resistencia».';
@@ -272,7 +274,10 @@ export function setupBridgeCompetition(app,{selectWorkspace,clearPrevious,modelL
     const last=challenge.members.at(-1);
     if(last)challenge.removeMember(last.id);
   });
-  $('bridge-example').addEventListener('click',()=>challenge.sample());
+  $('bridge-example').addEventListener('click',()=>{
+    if(challenge.members.length&&!window.confirm('¿Sustituir el diseño actual por el ejemplo editable?'))return;
+    challenge.sample();
+  });
   $('bridge-clear').addEventListener('click',()=>challenge.reset());
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&challenge.active&&challenge.addMode)challenge.cancelAdd();

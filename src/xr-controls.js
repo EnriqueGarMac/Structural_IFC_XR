@@ -19,6 +19,7 @@ import {placeModelOnSurface,matchingTablePlane,tableFitSize} from './ar-placemen
 import {ENERGY_INITIAL_SIZE,energySize,energyStickSize,paintEnergyDiagram} from './energetics-xr-view.mjs';
 import {ENERGETICS_SMALL,ENERGETICS_LARGE} from './energetics-practice.mjs';
 import {EnergeticsGuided} from './energetics-guided.mjs';
+import {bridgeResultPage} from './bridge-result-table.mjs';
 import {BridgeRoomScan,applyBridgeGapPlacement,bridgeGapFromHitPoints} from './bridge-table-detection.mjs';
 import {BRIDGE_SECTIONS} from './bridge-competition-solver.mjs';
 
@@ -372,7 +373,7 @@ export class StructuralXRControls {
         try{
           if(hit.kind==='node')this.app.bridgeCompetition.chooseNode(hit.id);
           else this.app.bridgeCompetition.chooseMember(hit.id);
-          this.page='bridge';
+          if(!['bridge-report','results'].includes(this.page))this.page='bridge';
           this.selected=(hit.kind==='node'?'Nodo ':'Elemento ')+hit.id;
         }catch(error){
           this.selected=error.message;
@@ -625,9 +626,10 @@ export class StructuralXRControls {
         btn('bridge-edit',bridge.addMode?(bridge.startNode?'ELIGE 2.º NUDO':'ELIGE 1.er NUDO'):'AÑADIR',176,432,416,64,true);
         btn('bridge-section:+','›',606,432,124,64);
         if(hasBars){
-          btn('bridge-remove-mode',bridge.removeMode?'BORRADO ACTIVO':'BORRAR ELEMENTO',38,515,335,64);
-          btn('bridge-clear','VACIAR DISEÑO',395,515,335,64);
-        }else txt('Selecciona dos nudos para crear el primer elemento.',38,548,20);
+          btn('bridge-remove-mode',bridge.removeMode?'BORRADO ACTIVO':'BORRAR ELEMENTO',38,515,220,64);
+          btn('bridge-clear','VACIAR',270,515,220,64);
+          btn('bridge-sample','EJEMPLO',502,515,228,64);
+        }else btn('bridge-sample','CARGAR EJEMPLO EDITABLE',38,515,692,64);
         txt('CARGA CENTRAL',38,610,20);
         btn('bridge-load:-','−',38,636,126,64);
         txt(bridge.load_kN.toFixed(1)+' kN',385,668,26,'#edffff','center');
@@ -641,10 +643,41 @@ export class StructuralXRControls {
           }
         }
         btn('bridge-evaluate','APLICAR CARGA Y COMPROBAR',38,872,692,72,true,hasBars);
-        if(bridge.result)btn('bridge-reference',bridge.undeformedView?'VER DEFORMADA':'VER SIN DEFORMAR',38,956,692,60);
+        if(bridge.result?.status==='stable')btn('bridge-report','VER RESULTADOS Y ANÁLISIS',38,956,692,60,true);
+        else if(bridge.result)btn('bridge-reference',bridge.undeformedView?'VER DEFORMADA':'VER SIN DEFORMAR',38,956,692,60);
         const state=bridge.result;
         txt(state?'Peso '+state.totalMass_kg.toFixed(2)+' kg · Flecha '+(state.maxDeflection_mm?.toFixed(2)??'—')+' mm':
           bridge.members.length+' elementos · sin comprobar',38,1052,20,state?.status==='stable'?'#8fedc9':'#b1dfe0');
+      }
+    }else if(this.page==='bridge-report'){
+      const r=app.bridgeCompetition?.result;
+      btn('bridge-menu','‹ Volver al diseño',38,117,330,66);
+      txt('RESULTADOS DEL CONCURSO',38,220,28,'#e4f8ff');
+      if(r?.status!=='stable'){
+        txt('Calcula un diseño que cumpla las comprobaciones.',38,330,21);
+      }else{
+        const fmt=(n,d=2)=>Number.isFinite(n)?Number(n).toFixed(d).replace('.',','):'—';
+        txt('APTA · Masa '+fmt(r.totalMass_kg)+' kg',38,280,27,'#8fedc9');
+        txt('Flecha '+fmt(r.maxDeflection_mm)+' mm · Uso máx. '+fmt(r.maxUtilization*100,1)+' %',38,320,22);
+        const kind=this.bridgeReportKind??'members';
+        const table=bridgeResultPage(r,kind,this.bridgeReportIndex??0);
+        const tabs=[['members','BARRAS'],['reactions','APOYOS'],['displacements','NUDOS']];
+        tabs.forEach(([key,label],i)=>btn('bridge-table:'+key,label,38+i*234,362,224,55,key===kind));
+        const headings=kind==='members'?['Elemento','N (kN)','σ (MPa)','Uso (%)']:kind==='reactions'?['Apoyo','Rx (kN)','Rz (kN)']:['Nudo','Ux (mm)','Uz (mm)'];
+        const columns=kind==='members'?[38,252,425,600]:[38,290,540];
+        headings.forEach((s,i)=>txt(s,columns[i],450,19,'#9cc5d2'));
+        table.rows.forEach((row,i)=>{
+          const y=492+i*48;
+          rounded(c,32,y-20,704,42,6,i%2?'#103643':'#12303c');
+          const cells=kind==='members'?[row.id+' '+row.ends,fmt(row.axial),fmt(row.stress),fmt(row.utilization,1)]:
+            kind==='reactions'?[row.id,fmt(row.rx),fmt(row.rz)]:[row.id,fmt(row.ux,3),fmt(row.uz,3)];
+          cells.forEach((value,j)=>txt(value,columns[j],y,19,j===3&&row.utilization>=90?'#ffd18e':'#d7e9ef'));
+        });
+        btn('bridge-table-prev','‹',38,844,126,60,false,table.page>0);
+        txt('Página '+(table.page+1)+' / '+table.pages,385,874,22,'#d7e9ef','center');
+        btn('bridge-table-next','›',606,844,124,60,false,table.page+1<table.pages);
+        txt(kind==='members'?'Tracción + · compresión − · uso incluye flexión si procede.':'Valores físicos, sin amplificación gráfica.',38,928,17);
+        btn('bridge-analysis','VISUALIZAR ESFUERZOS / DEFORMADA',38,974,692,72,true);
       }
     }else if(this.page==='truss'){
       const lesson=app.trussExperience;
@@ -688,7 +721,7 @@ export class StructuralXRControls {
       const view=teaching?($('analysis-view')?.value||'forces'):(app.sapVisuals?.view||'deformation');
       const modal=view==='modes'||view==='buckling';
       const viewLabel={deformation:'Desplazamientos',forces:'Esfuerzos internos',reactions:'Reacciones',modes:'Vibración',buckling:'Pandeo',stress:'Tensión normal',strain:'Deformación unitaria',utilization:'Aprovechamiento'};
-      btn('back','‹ Volver',38,117,230,66);
+      btn('back',app.bridgeCompetition?.active?'‹ Tabla de resultados':'‹ Volver',38,117,app.bridgeCompetition?.active?330:230,66);
       txt('RESULTADOS ESTRUCTURALES',38,225,28,'#e6f6fc');
       btn('view:next','VISTA: '+(viewLabel[view]??view),38,275,692,78,true);
       if(!teaching&&!modal){
@@ -741,7 +774,8 @@ export class StructuralXRControls {
       if(view==='forces'||view==='deformation'){
         btn('result-inspection','CONSULTA CON MANDO: '+(app.showResultInspection?'SÍ':'NO'),38,790,692,72,Boolean(app.showResultInspection));
       }
-      btn('layers','VISUALIZACIÓN DEL MODELO',38,940,692,72);
+      if(app.bridgeCompetition?.active)btn('bridge-report','TABLA DE RESULTADOS',38,940,692,72);
+      else btn('layers','VISUALIZACIÓN DEL MODELO',38,940,692,72);
     }else if(this.page==='layers'){
       btn('back','‹ Volver',38,117,230,66);
       if(PERFORMANCE_DIAGNOSTICS)btn('xr-bim-batch','AGRUPACIÓN BIM: '+(app.xrStaticBatchEnabled?'ACTIVA':'DESACTIVADA'),280,117,450,66);
@@ -953,7 +987,10 @@ export class StructuralXRControls {
   }
   command(id){
     const app=this.app;
+    if(id!=='bridge-sample')this.bridgeExampleArmed=false;
     if(id==='back'){
+      if(this.page==='results'&&app.bridgeCompetition?.active){this.page='bridge-report';this.dirty=true;return;}
+      if(this.page==='bridge-report'){this.page='bridge';this.dirty=true;return;}
       if(this.page==='placement'&&app.bridgeCompetition?.active){this.page='teaching';this.bridgeScan=false;this.clearScanOverlay();this.dirty=true;return;}
       if(this.page==='ptv'){this.placeMode=false;if(this.reticle)this.reticle.visible=false;}
       this.page=['bridge','truss','ptv'].includes(this.page)?'teaching':'main';
@@ -1083,13 +1120,26 @@ export class StructuralXRControls {
         const r=bridge.evaluate();
         this.selected=r.status==='stable'?'APTA · Peso '+r.totalMass_kg.toFixed(2)+' kg':
           'NO RESISTE · '+r.reason;
+        if(r.status==='stable'){this.bridgeReportKind='members';this.bridgeReportIndex=0;this.page='bridge-report';}
+      }else if(id==='bridge-report'&&bridge.result?.status==='stable'){
+        this.page='bridge-report';
+      }else if(id==='bridge-analysis'&&bridge.result?.status==='stable'){
+        bridge.removeMode=false;bridge.cancelAdd();
+        app.teachingAnalysis?.selectView('forces');this.page='results';
+      }else if(id.startsWith('bridge-table:')&&bridge.result?.status==='stable'){
+        const kind=id.slice('bridge-table:'.length);if(['members','reactions','displacements'].includes(kind)){this.bridgeReportKind=kind;this.bridgeReportIndex=0;}
+      }else if(['bridge-table-prev','bridge-table-next'].includes(id)&&bridge.result?.status==='stable'){
+        this.bridgeReportIndex=bridgeResultPage(bridge.result,this.bridgeReportKind,(this.bridgeReportIndex??0)+(id==='bridge-table-next'?1:-1)).page;
       }else if(id==='bridge-reference'){
         if(bridge.result){
           bridge.setUndeformedView(!bridge.undeformedView);
           this.selected=bridge.undeformedView?'Geometría sin deformar':
             'Deformada calculada';
         }
-      }else if(id==='bridge-sample')bridge.sample();
+      }else if(id==='bridge-sample'){
+        if(bridge.members.length&&this.bridgeExampleArmed!==true){this.bridgeExampleArmed=true;this.notice='Pulsa EJEMPLO otra vez para sustituir el diseño actual.';}
+        else {bridge.sample();this.bridgeExampleArmed=false;this.notice='Ejemplo editable cargado. Modifica sus barras o calcula.';}
+      }
       else if(id==='bridge-clear')bridge.reset();
     }
     else if(id==='truss-open'){

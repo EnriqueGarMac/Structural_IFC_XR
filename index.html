@@ -220,7 +220,7 @@
             <div class="truss-actions">
               <button id="bridge-remove" type="button" class="secondary-btn">Eliminar seleccionado</button>
               <button id="bridge-undo" type="button" class="secondary-btn">Deshacer última barra</button>
-              <button id="bridge-example" type="button" class="secondary-btn" hidden>Ejemplo resistente</button>
+              <button id="bridge-example" type="button" class="secondary-btn">Cargar ejemplo editable</button>
               <button id="bridge-clear" type="button" class="secondary-btn">Vaciar diseño</button>
             </div>
             <div class="truss-method-note">En Quest puedes señalar dos nodos consecutivos con el gatillo para crear el elemento seleccionado. También puedes seleccionar una barra para eliminarla. Los tirantes son más ligeros al utilizar secciones menores.</div>
@@ -232,7 +232,7 @@
             <div id="bridge-members" class="truss-table-scroll"></div>
             <div class="truss-subheading">Resultados y reacciones</div>
             <div id="bridge-detail" class="truss-table-scroll"></div>
-            <button type="button" id="bridge-open-analysis" class="secondary-btn teaching-primary">Ver resultados en Análisis</button>
+            <button type="button" id="bridge-open-analysis" class="secondary-btn teaching-primary" disabled>Visualizar esfuerzos, tensiones y deformada</button>
             <button type="button" id="bridge-export" class="secondary-btn">Exportar diseño y resultados (JSON)</button>
             <p class="truss-method-note">La animación de fallo es ilustrativa: superar el límite elástico no implica una rotura instantánea real. Se comprueban límite elástico axial, flexión simplificada si hay cargas entre nudos y flecha. No se comprueba el pandeo ni se certifica la seguridad de una pasarela real.</p>
           </div>

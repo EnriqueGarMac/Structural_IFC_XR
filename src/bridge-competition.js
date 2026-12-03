@@ -104,6 +104,7 @@ export class BridgeCompetitionExperience {
     this.heightAdjustment_m=clamp(this.heightAdjustment_m+delta,-.04,.10);
     this.root.position.y=supportPlacementElevation(this.detectedGap,this.root.scale.z*BASE,this.heightAdjustment_m);
     this.root.updateMatrixWorld(true);
+    this.app.teachingAnalysis?.refresh?.();
     this.app.xrControls&&(this.app.xrControls.dirty=true);
   }
   releasePlacement(){
@@ -138,7 +139,12 @@ export class BridgeCompetitionExperience {
   }
   setMode(mode){
     if(!['axial','stress','utilization','displacement'].includes(mode))return;
-    this.mode=mode;this.draw();
+    this.mode=mode;
+    if(this.result?.status==='stable'){
+      this.undeformedView=mode!=='displacement';
+      if(this.loadRamp)this.loadRamp.complete=true;
+    }
+    this.draw();
   }
   setSection(id){
     if(!BRIDGE_SECTIONS[id])return;
@@ -178,7 +184,7 @@ export class BridgeCompetitionExperience {
   sample(){
     this.members=bridgeSampleMembers();
     this.result=null;this.breakAnimation=null;this.startNode=null;
-    this.addMode=false;this.previewPoint=null;
+    this.addMode=false;this.previewPoint=null;this.removeMode=false;this.selectedMemberId=null;this.undeformedView=true;this.showAxialLabels=false;
     this.draw();
   }
   evaluate(){
