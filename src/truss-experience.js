@@ -3,6 +3,7 @@ import {TRUSS_LESSON,defaultTrussLoads,normaliseTrussLoads,solveTruss2D} from '.
 import {resultColourHex,forceSignColour} from './visual-palettes.mjs';
 import {makeAxialLabel} from './teaching-axial-label.js';
 import {drawOriginalEnergyLoads,energyLabel} from './energetics-load-visuals.js';
+import {drawGuidedAxes,drawGuidedLoads,drawGuidedAxials} from './energetics-guided-visuals.js';
 
 const V=(n)=>new THREE.Vector3(n.x,0,n.z);
 
@@ -207,7 +208,7 @@ export class TrussExperience {
     const ev=this.energeticsVisual;
     const maxU=result.maxDisplacement_m;
     // Visual deformation only. Physical displacements remain unscaled.
-    const amp=this.previewOnly?0:
+    const amp=this.previewOnly&&!ev?.guidedDeformed?0:
       (maxU>1e-12?Math.min(1200,.23/maxU):1)*this.ampFactor;
     this.deformationAmplification=amp;
     const moved=node=>{
@@ -238,7 +239,7 @@ export class TrussExperience {
       mesh.userData={trussBarId:bar.id};
       // Reference configuration: a faint ghost behind the calculated deformation.
       // Keep it non-pickable so interaction always targets the deformed member.
-      if(!this.previewOnly&&ev?.bars!==false&&ev?.reference!==false&&this.ampFactor>0 && maxU>1e-12){
+      if((!this.previewOnly||ev?.guidedDeformed)&&ev?.bars!==false&&ev?.reference!==false&&this.ampFactor>0 && maxU>1e-12){
         const reference=cylinderBetween(na,nb,radius*.82,COLORS.base);
         reference.material.transparent=true;
         reference.material.opacity=.14;
@@ -300,7 +301,11 @@ export class TrussExperience {
       }
     }
     const maxLoad=Math.max(1,...this.loads.flatMap(l=>[Math.abs(l.fx_kN),Math.abs(l.fz_kN)]));
-    if(ev?.loads!==false&&ev?.originalLoads&&this.model.originalLoads){
+    if(ev?.guidedAxes)drawGuidedAxes(this.root,this.model);
+    if(ev?.guidedDiagram)drawGuidedAxials(this.root,result,this.nodeMap,this.palette,{labels:ev.labels!==false});
+    if(ev?.loads!==false&&ev?.guided){
+      drawGuidedLoads(this.root,this.loads,this.nodeMap,this.selectedNode);
+    }else if(ev?.loads!==false&&ev?.originalLoads&&this.model.originalLoads){
       drawOriginalEnergyLoads(this.root,this.model,{labels:ev.labels});
     }else if(ev?.loads!==false)for(const l of this.loads){
       const n=moved(this.nodeMap.get(l.nodeId));

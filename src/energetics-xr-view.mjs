@@ -41,6 +41,11 @@ export function paintEnergyDiagram(c,model,{x=38,y=220,w=692,h=310}={}){
     text('3 kN/m',A[0]-42,(A[1]+C[1])/2,'#efa074',16,'right');
     text('10 kN',C[0]+12,C[1]-25,'#efa074',16,'left');
     text('10√2 kN',D[0]+34,D[1]-33,'#efa074',16,'left');
+    line([D[0],D[1]],[D[0]+48,D[1]],'#e1c78d',1);
+    c.beginPath();c.strokeStyle='#e1c78d';c.lineWidth=1.2;c.arc(D[0],D[1],23,-Math.PI/4,0);c.stroke();
+    text('45°',D[0]+39,D[1]-11,'#e1c78d',15,'left');
+    arrow([x+40,y+h-30],[x+78,y+h-30]);arrow([x+40,y+h-30],[x+40,y+h-68]);
+    text('+X',x+89,y+h-30,'#e7f7fa',14,'left');text('+Z',x+40,y+h-78,'#e7f7fa',14);
     dim([A[0],A[1]+26],[E[0],E[1]+26],'5 m');
     const dx=D[0]+88;
     dim([dx,C[1]],[dx,B[1]],'4 m',true);dim([dx,B[1]],[dx,A[1]],'4 m',true);

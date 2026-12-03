@@ -18,6 +18,7 @@ import {FORCE_PALETTES,nextPalette} from './visual-palettes.mjs';
 import {placeModelOnSurface,matchingTablePlane,tableFitSize} from './ar-placement.mjs';
 import {ENERGY_INITIAL_SIZE,energySize,energyStickSize,paintEnergyDiagram} from './energetics-xr-view.mjs';
 import {ENERGETICS_SMALL,ENERGETICS_LARGE} from './energetics-practice.mjs';
+import {EnergeticsGuided} from './energetics-guided.mjs';
 import {BridgeRoomScan,applyBridgeGapPlacement,bridgeGapFromHitPoints} from './bridge-table-detection.mjs';
 import {BRIDGE_SECTIONS} from './bridge-competition-solver.mjs';
 
@@ -35,7 +36,7 @@ const textFit=(value,max=52)=>String(value??'').length>max?String(value).slice(0
 
 export class StructuralXRControls {
   constructor(app){
-    this.app=app;this.ptvQuiz=new PTVXRQuiz();this.page='main';this.hits=[];this.hoverId=null;this.selected='—';this.notice='';
+    this.app=app;this.ptvQuiz=new PTVXRQuiz();this.energyGuide=new EnergeticsGuided();this.page='main';this.hits=[];this.hoverId=null;this.selected='—';this.notice='';
     this.dirty=true;this.roomScan=new BridgeRoomScan();this.bridgeScan=false;this.bridgeScanStable=0;this.bridgeLastGap=null;this.bridgeOptionIndex=0;this.bridgeOptionIndex=0;this.bridgeOptionKey='';this.manualBridge=true;this.manualBridgePoints=[];this.manualBridgeGap=null;this.drag=null;this.placeMode=false;this.moveMenu=false;this.shadow=false;this.hasPlacedSurface=false;this.hitAvailable=false;this.latestHit=null;this.hitObservation=null;
     this.hitSources=new Map();this.hitByInput=new Map();this.currentSource=null;
     this.session=null;this.initializedPose=false;this.buttonLatches=new Map();
@@ -386,6 +387,10 @@ export class StructuralXRControls {
     // rather than grabbing the entire model. Loads are entered in the XR menu.
     if(this.app.trussExperience?.active){
       const hit=this.app.trussExperience.pick(this._ray(controller));
+      if(this.page==='ptv'&&this.ptvQuiz.part===1&&this.energyGuide?.loading&&!this.ptvIntro){
+        if(hit?.kind==='node'){this.energyGuide.selectNode(hit.id);this.app.trussExperience.selectNode(hit.id);this.dirty=true;}
+        return;
+      }
       if(hit){
         if(hit.kind==='node')this.app.trussExperience.selectNode(hit.id);
         else this.app.trussExperience.selectBar(hit.id);
@@ -579,6 +584,8 @@ export class StructuralXRControls {
         txt('ENUNCIADO',38,570,24,'#ffffff');
         lines.forEach((line,i)=>txt(line,38,609+i*36,22,'#d7e9ef'));
         btn('ptv-begin','COMENZAR / CONTINUAR PREGUNTAS',38,937,692,94,true);
+      }else if(quiz.part===1){
+        this.paintGuidedStage(btn,txt);
       }else if(quiz.done){
         txt('¡RETO COMPLETADO!',38,600,32,'#86f7d9');
         txt('Intentos totales: '+quiz.getSummary().totalAttempts,38,660,23,'#f5d899');
@@ -598,7 +605,7 @@ export class StructuralXRControls {
         }
         btn('ptv-submit','VALIDAR RESPUESTA',38,985,692,65,true);
       }
-      txt(textFit(quiz.feedback,56),38,1078,17,'#f4cda1');
+      txt(textFit(quiz.part===1?this.energyGuide?.feedback??'':quiz.feedback,65),38,1078,17,'#f4cda1');
     }else if(this.page==='bridge'){
       const bridge=app.bridgeCompetition;
       btn('back','‹ Volver',38,117,230,66);
@@ -823,12 +830,79 @@ export class StructuralXRControls {
     }
     this.texture.needsUpdate=true;this.dirty=false;
   }
+  paintGuidedStage(btn,txt){
+    const g=this.energyGuide;if(!g)return;
+    const headings={loads:'1 · CARGAS NODALES REALES',realAxials:'2 · AXILES REALES',realReview:'2 · ESTADO REAL VALIDADO',virtualLoad:'3 · CARGA VIRTUAL',virtualAxials:'4 · AXILES VIRTUALES',displacement:'5 · DESPLAZAMIENTO',objectiveReview:'5 · DESPLAZAMIENTO VALIDADO',complete:'PARTE I COMPLETADA'};
+    txt(headings[g.stage],38,563,23,'#8ce9da');
+    if(g.loading){
+      const virtual=g.stage==='virtualLoad';
+      txt(virtual?'Objetivo: u'+g.objective.axis+'(C) · '+g.objective.method:'Sustituye las cargas por fuerzas nodales equivalentes.',38,600,19);
+      txt('Señala un nudo con el mando derecho.',38,628,19);
+      txt('NUDO',80,665,18);txt('Fx (kN)',270,665,18);txt('Fz (kN)',530,665,18);
+      const map=g.loadMap;
+      ENERGETICS_SMALL.nodes.forEach((n,i)=>{
+        const y=701+i*49,l=map[n.id];
+        txt(n.id,95,y,22,g.node===n.id?'#ffd18e':'#d7e9ef','center');
+        txt(l?String(l.fx??0):'—',310,y,22,'#d7e9ef','center');
+        txt(l?String(l.fz??0):'—',570,y,22,'#d7e9ef','center');
+      });
+      btn('guide-verify','VERIFICAR CARGAS',38,983,692,66,true);
+    }else if(['realAxials','virtualAxials'].includes(g.stage)){
+      const real=g.stage==='realAxials',values=real?g.realAxials:g.virtualAxials;
+      txt('Introduce los seis axiles calculados a mano (kN).',38,602,19);
+      txt('Tracción + · compresión − · indica también los ceros.',38,633,19);
+      ENERGETICS_SMALL.bars.forEach((b,i)=>{
+        const y=655+i*51;
+        txt(b.id+' · '+b.i+'–'+b.j,55,y+22,21,'#e7f7fa');
+        btn('guide-field:'+b.id,values[b.id]===undefined?'Introducir':String(values[b.id]),365,y,365,45,g.field===b.id);
+      });
+      btn('guide-verify','ACEPTAR TABLA',38,983,692,66,true);
+    }else if(g.stage==='displacement'){
+      txt('Objetivo: u'+g.objective.axis+'(C) · '+g.objective.method,38,626,23);
+      txt('Σ Nᵢ nᵢ Lᵢ / (Eᵢ Aᵢ) · signo según los ejes',38,671,21);
+      txt('Resultado en mm',38,720,22);
+      btn('guide-field:delta',String(g.displacements[g.objective.axis]??'Introducir desplazamiento'),38,752,692,75,true);
+      btn('guide-verify','VERIFICAR DESPLAZAMIENTO',38,983,692,66,true);
+    }else if(g.review){
+      txt(g.stage==='realReview'?'Axiles reales correctos. Diagrama desbloqueado.':
+        g.stage==='complete'?'Los dos desplazamientos están validados.':'Desplazamiento correcto. Resultados desbloqueados.',38,635,21,'#d7e9ef');
+      txt('Explora los resultados desde el panel derecho.',38,695,20);
+      btn('guide-next',g.stage==='realReview'?'INICIAR ESTADO VIRTUAL':g.stage==='complete'?'CONTINUAR A LA PARTE II':g.objectiveIndex===0?'SIGUIENTE · CASTIGLIANO':'FINALIZAR PARTE I',38,925,692,90,true);
+    }
+  }
+  syncGuidedVisual(){
+    const g=this.energyGuide,lesson=this.app.trussExperience;
+    if(!g||!lesson?.active||!lesson.energeticsVisual)return;
+    Object.assign(lesson.energeticsVisual,g.visualState());
+    lesson.previewOnly=true;lesson.ampFactor=g.deformed?Math.max(.25,lesson.ampFactor||1):0;
+    lesson.loads=g.visualLoads();lesson.calculate();
+    this.dirty=true;
+  }
+  paintGuidedCalculator(btn,txt,g){
+    txt('CALCULADORA · GRADOS (DEG)',35,55,26,uiColour.accent);
+    btn('guide-calc-close','‹ Visualización',38,116,335,56);
+    if(g.loading){
+      txt('Nudo '+g.node+' · selecciona componente',38,216,23,'#d7e9ef');
+      btn('guide-field:fx','Fx (kN)',38,245,335,65,g.field==='fx');
+      btn('guide-field:fz','Fz (kN)',395,245,335,65,g.field==='fz');
+    }else txt(g.stage==='displacement'?'Desplazamiento (mm)':'Axil barra '+g.field+' (kN)',38,243,24);
+    txt(textFit(g.expression||'0',34),385,373,32,'#ffdc9c','center');
+    const keys=['7','8','9','/','4','5','6','*','1','2','3','-','0','.','(',')','sin(','cos(','sqrt(','+'];
+    keys.forEach((key,i)=>btn('guide-key:'+key,({'*':'×','/':'÷','sqrt(':'√(', 'sin(':'sin(', 'cos(':'cos('})[key]??key,38+(i%4)*176,414+Math.floor(i/4)*75,164,64));
+    btn('guide-key:clear','BORRAR',38,806,216,64);
+    btn('guide-key:back','⌫',274,806,216,64);
+    btn('guide-key:equals','=',510,806,220,64,true);
+    btn('guide-save','GUARDAR VALOR',38,898,692,80,true);
+    txt(textFit(g.calcError||'Operaciones, paréntesis, seno, coseno y raíz.',58),38,1027,18,'#ffce9d');
+  }
   repaintPracticeControls(){
     const c=this.practiceCtx;c.clearRect(0,0,W,H);this.practiceHits=[];
     rounded(c,0,0,W,H,22,'rgba(7,26,40,.97)','#4b8290');
     rounded(c,15,15,W-30,86,15,'#164450');
     const {btn,txt}=this._buttons(c,this.practiceHits);
     const lesson=this.app.trussExperience,ev=lesson?.energeticsVisual;
+    const guided=this.ptvQuiz.part===1&&!this.ptvIntro?this.energyGuide:null;
+    if(guided?.calculator){this.paintGuidedCalculator(btn,txt,guided);this.practiceTexture.needsUpdate=true;return;}
     txt('VISUALIZACIÓN',35,55,30,uiColour.accent);
     txt('Controles del modelo · independientes de las preguntas',38,145,20);
     const toggle=(key,label,y)=>btn('ptv-vis:'+key,label+': '+(ev?.[key]!==false?'SÍ':'NO'),38,y,692,64,false,Boolean(ev));
@@ -852,10 +926,13 @@ export class StructuralXRControls {
       btn('ptv-amp:-','−',38,968,126,58);
       txt('Amp. ×'+Number(lesson?.ampFactor??1).toFixed(1),385,997,24,'#edffff','center');
       btn('ptv-amp:+','+',606,968,124,58);
+    }else if(guided?.review){
+      if(guided.canVirtualDiagram)btn('guide-view',guided.view==='real'?'ESTADO REAL · VER VIRTUAL':'ESTADO VIRTUAL · VER REAL',38,832,692,58,true);
+      btn('guide-diagram','DIAGRAMA DE AXILES: '+(guided.diagram?'SÍ':'NO'),38,900,692,58);
+      if(guided.canDeform&&guided.view==='real')btn('guide-deform','DEFORMADA REAL: '+(guided.deformed?'SÍ':'NO'),38,968,692,58);
     }else{
-      txt('Resolución manual: resultados numéricos ocultos.',38,849,21,'#8ce9da');
-      txt('Gatillo izquierdo: mover ambos paneles.',38,940,20);
-      txt('Gatillo + joystick izquierdo: escalar paneles.',38,982,20);
+      if(guided?.field)btn('guide-calc-open','ABRIR CALCULADORA',38,832,692,62,true);
+      txt('Resultados ocultos hasta validar la etapa.',38,928,20,'#8ce9da');
     }
     this.practiceTexture.needsUpdate=true;
   }
@@ -878,15 +955,33 @@ export class StructuralXRControls {
     }
     else if(id==='exit'){this.session?.end();return;}
     else if(id==='ptv-open'||id==='ptv-reset'){
-      this.ptvQuiz.reset();this.ptvIntro=true;this.placeMode=false;this.hasPlacedSurface=false;
-      if(app.openEnergeticsPart?.(1)===true){
+      this.ptvQuiz.reset();this.energyGuide=new EnergeticsGuided();this.ptvIntro=true;this.placeMode=false;this.hasPlacedSurface=false;
+      if(app.openEnergeticsPart?.(1,{guided:true})===true){
+        this.syncGuidedVisual();
         this.page='ptv';this.selected='Métodos energéticos · Parte I';
         if(this.session&&this.panel)this.resetPanel();
       }
       else this.notice='No se pudo cargar la celosía de la práctica.';
     }
     else if(id==='ptv-begin'){this.ptvIntro=false;}
-    else if(id==='ptv-statement'){this.ptvIntro=true;}
+    else if(id==='ptv-statement'){this.ptvIntro=true;if(this.energyGuide)this.energyGuide.calculator=false;}
+    else if(id.startsWith('guide-')&&this.ptvQuiz.part===1&&!this.ptvIntro){
+      const g=this.energyGuide;if(!g)return;
+      if(id.startsWith('guide-field:'))g.edit(id.slice(12));
+      else if(id.startsWith('guide-key:'))g.key(id.slice(10));
+      else if(id==='guide-calc-close')g.calculator=false;
+      else if(id==='guide-calc-open'&&g.field)g.calculator=true;
+      else if(id==='guide-save'){if(g.save())this.syncGuidedVisual();}
+      else if(id==='guide-verify'){if(g.verify())this.syncGuidedVisual();}
+      else if(id==='guide-next'){
+        if(g.stage==='complete'){
+          if(app.openEnergeticsPart?.(2)===true){this.ptvQuiz.startPart2();this.ptvIntro=true;this.selected='Métodos energéticos · Parte II';}
+          else g.feedback='No se pudo cargar la Parte II.';
+        }else if(g.next())this.syncGuidedVisual();
+      }else if(id==='guide-view'&&g.canVirtualDiagram){g.view=g.view==='real'?'virtual':'real';g.deformed=false;this.syncGuidedVisual();}
+      else if(id==='guide-diagram'&&g.review){g.diagram=!g.diagram;this.syncGuidedVisual();}
+      else if(id==='guide-deform'&&g.canDeform&&g.view==='real'){g.deformed=!g.deformed;this.syncGuidedVisual();}
+    }
     else if(id.startsWith('ptv-vis:')){
       const lesson=app.trussExperience,ev=lesson?.energeticsVisual,key=id.slice(8);
       if(ev&&['loads','supports','nodes','labels','bars','reference'].includes(key)){ev[key]=!ev[key];lesson.draw();}
@@ -907,7 +1002,7 @@ export class StructuralXRControls {
     else if(id.startsWith('ptv-key:')){this.ptvQuiz.input(id.slice(8));this.ptvQuiz.feedback='';}
     else if(id==='ptv-clear'){this.ptvQuiz.input('clear');}
     else if(id==='ptv-backspace'){this.ptvQuiz.input('backspace');}
-    else if(id==='ptv-submit'){
+    else if(id==='ptv-submit'&&this.ptvQuiz.part===2){
       const before=this.ptvQuiz.part;
       const accepted=this.ptvQuiz.submit();
       if(accepted&&before!==this.ptvQuiz.part){

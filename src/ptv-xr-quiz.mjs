@@ -81,6 +81,7 @@ export class PTVXRQuiz{
     }
     return true;
   }
+  startPart2(){this.index=7;this.value='';this.feedback='';this.done=false;}
   reset(){
     this.index=0;this.value='';this.answers={};this.done=false;
     this.feedback='';this.attempts={};this.startedAt=new Date().toISOString();

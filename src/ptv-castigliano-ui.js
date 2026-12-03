@@ -247,7 +247,7 @@ export function setupPTVCastigliano(app=null,{modelLabel=()=>{}}={}){
       'IMIS_energeticos_parte_II_solucion.csv','text/csv;charset=utf-8'));
     target.appendChild(downloadButton);
   }
-  function showViewer(){
+  function showViewer({guided=false}={}){
     if(!app?.trussExperience){
       status('El visor tridimensional no está disponible en esta sesión. Usa el diagrama y el CSV.');
       return false;
@@ -280,7 +280,7 @@ export function setupPTVCastigliano(app=null,{modelLabel=()=>{}}={}){
       // Previous building results are not valid for this new truss.
       app.setResults(null);
       app.setModel(trussGeometry(model));
-      lesson.setModel(model,{loads:model.loads,energeticsVisual:{originalLoads:part===1,loads:true,
+      lesson.setModel(model,{loads:guided&&part===1?[]:model.loads,energeticsVisual:{originalLoads:part===1&&!guided,guided:guided&&part===1,loads:true,
         bars:true,nodes:true,supports:true,labels:true,reference:true,thickness:1}});
       lesson.root.visible=true;
       app.arAnchorPoint=anchor??null;
@@ -417,10 +417,10 @@ export function setupPTVCastigliano(app=null,{modelLabel=()=>{}}={}){
     revealResults();
   };
   // Same real model loader used by both the worksheet and the XR quiz.
-  if(app)app.openEnergeticsPart=number=>{
+  if(app)app.openEnergeticsPart=(number,options={})=>{
     part=number===2?2:1;reveal=false;persist();
     $('teaching-picker').hidden=true;render();
-    return showViewer();
+    return showViewer(options);
   };
   start.addEventListener('click',()=>{
     $('teaching-picker').hidden=true;render();

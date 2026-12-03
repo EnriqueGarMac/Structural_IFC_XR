@@ -1,0 +1,129 @@
+import {ENERGETICS_SMALL as model,solveEnergetics,numericClose} from './energetics-practice.mjs';
+const solutions=model.objectives.map(o=>solveEnergetics(model,o));
+const cloneLoads=ls=>ls.map(l=>({...l}));
+const close=(v,n,abs=.045,rel=.02)=>numericClose(v,n,{abs,rel});
+// Restricted expression parser. No dynamic JS evaluation. Trig angles are degrees.
+export function energyCalculate(expression){
+  const s=String(expression).replaceAll(',','.').replaceAll('×','*').replaceAll('÷','/').replaceAll('−','-').replace(/\s+/g,'');
+  if(!s||s.length>120)throw Error('Expresión vacía o demasiado larga.');
+  let i=0;
+  function primary(){
+    if(s[i]==='+'||s[i]==='-'){const sign=s[i++]==='-'?-1:1;return sign*primary();}
+    if(s[i]==='('){i++;const v=sum();if(s[i++]!==')')throw Error('Falta cerrar paréntesis.');return v;}
+    const name=/^(sin|cos|tan|sqrt)\(/.exec(s.slice(i));
+    if(name){i+=name[0].length;const v=sum();if(s[i++]!==')')throw Error('Falta cerrar paréntesis.');
+      return name[1]==='sqrt'?Math.sqrt(v):Math[name[1]](v*Math.PI/180);}
+    const num=/^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/i.exec(s.slice(i));
+    if(!num)throw Error('Introduce un número u operación válida.');
+    i+=num[0].length;return Number(num[0]);
+  }
+  function product(){let v=primary();while(s[i]==='*'||s[i]==='/'){const op=s[i++],rhs=primary();v=op==='*'?v*rhs:v/rhs;}return v;}
+  function sum(){let v=product();while(s[i]==='+'||s[i]==='-'){const op=s[i++],rhs=product();v=op==='+'?v+rhs:v-rhs;}return v;}
+  const value=sum();if(i!==s.length||!Number.isFinite(value)||Math.abs(value)>1e12)throw Error('Resultado no válido.');
+  return Math.abs(value)<1e-12?0:Number(value.toPrecision(10));
+}
+export class EnergeticsGuided{
+  constructor(){this.reset();}
+  reset(){
+    this.stage='loads';this.objectiveIndex=0;this.realLoads={};this.realAxials={};
+    this.virtualLoads={};this.virtualAxials={};this.displacements={};
+    this.node=null;this.field=null;this.expression='';this.calcError='';this.feedback='';
+    this.calculator=false;this.view='real';this.diagram=false;this.deformed=false;this.attempts=0;
+  }
+  get objective(){return model.objectives[this.objectiveIndex];}
+  get solution(){return solutions[this.objectiveIndex];}
+  get loading(){return ['loads','virtualLoad'].includes(this.stage);}
+  get review(){return ['realReview','objectiveReview','complete'].includes(this.stage);}
+  get canDeform(){return ['objectiveReview','complete'].includes(this.stage);}
+  get canVirtualDiagram(){return this.canDeform;}
+  get loadMap(){return this.stage==='virtualLoad'?this.virtualLoads:this.realLoads;}
+  selectNode(id){
+    if(!this.loading||!model.nodes.some(n=>n.id===id))return false;
+    this.node=id;this.edit('fx');return true;
+  }
+  edit(field){
+    if(this.loading&&!this.node)return false;
+    let value;
+    if(this.loading&&['fx','fz'].includes(field))value=this.loadMap[this.node]?.[field];
+    else if(this.stage==='realAxials'&&model.bars.some(b=>b.id===field))value=this.realAxials[field];
+    else if(this.stage==='virtualAxials'&&model.bars.some(b=>b.id===field))value=this.virtualAxials[field];
+    else if(this.stage==='displacement'&&field==='delta')value=this.displacements[this.objective.axis];
+    else return false;
+    this.field=field;this.expression=value===undefined?'':String(value);this.calculator=true;this.calcError='';return true;
+  }
+  key(key){
+    if(!this.calculator||!this.field)return;
+    this.calcError='';
+    if(key==='clear'){this.expression='';return;}
+    if(key==='back'){this.expression=this.expression.slice(0,-1);return;}
+    if(key==='equals'){try{this.expression=String(energyCalculate(this.expression));}catch(e){this.calcError=e.message;}return;}
+    if(this.expression.length<110&&/^(?:[0-9.+\-*/()]|sin\(|cos\(|tan\(|sqrt\()$/.test(key))this.expression+=key;
+  }
+  save(){
+    if(!this.calculator||!this.field)return false;
+    let n;try{n=energyCalculate(this.expression);}catch(e){this.calcError=e.message;return false;}
+    if(this.loading){
+      const map=this.loadMap;
+      map[this.node]={fx:map[this.node]?.fx??0,fz:map[this.node]?.fz??0,[this.field]:n};
+    }else if(this.stage==='realAxials')this.realAxials[this.field]=n;
+    else if(this.stage==='virtualAxials')this.virtualAxials[this.field]=n;
+    else if(this.stage==='displacement')this.displacements[this.objective.axis]=n;
+    this.field=null;this.calculator=false;this.calcError='';this.feedback='';return true;
+  }
+  get enteredLoads(){
+    const map=this.stage==='virtualLoad'?this.virtualLoads:this.realLoads;
+    return Object.entries(map).map(([nodeId,l])=>({nodeId,fx_kN:l.fx??0,fz_kN:l.fz??0}));
+  }
+  matchesLoads(map,expected){
+    return model.nodes.every(n=>{
+      const target=expected.find(l=>l.nodeId===n.id)??{fx_kN:0,fz_kN:0};
+      const l=map[n.id]??{fx:0,fz:0};
+      return close(l.fx??0,target.fx_kN,.03,.01)&&close(l.fz??0,target.fz_kN,.03,.01);
+    });
+  }
+  verify(){
+    this.attempts++;
+    let ok=false;
+    const sol=this.solution,o=this.objective;
+    if(this.stage==='loads'){
+      ok=this.matchesLoads(this.realLoads,model.loads);
+      if(ok)this.stage='realAxials';
+    }else if(this.stage==='realAxials'){
+      ok=sol.bars.every(b=>close(this.realAxials[b.id],b.N_kN));
+      if(ok){this.stage='realReview';this.view='real';this.diagram=true;}
+    }else if(this.stage==='virtualLoad'){
+      ok=this.matchesLoads(this.virtualLoads,[{nodeId:o.node,fx_kN:o.axis==='x'?1:0,fz_kN:o.axis==='z'?1:0}]);
+      if(ok)this.stage='virtualAxials';
+    }else if(this.stage==='virtualAxials'){
+      ok=sol.bars.every(b=>close(this.virtualAxials[b.id],b.n,.025,.025));
+      if(ok)this.stage='displacement';
+    }else if(this.stage==='displacement'){
+      ok=close(this.displacements[o.axis],sol.ptv_mm,.015,.025);
+      if(ok){this.stage='objectiveReview';this.view='real';this.diagram=true;this.deformed=false;}
+    }else return false;
+    this.feedback=ok?'Validado.':'Revisad valores, signos, nudos y unidades.';
+    if(ok){this.calculator=false;this.field=null;this.node=null;}
+    return ok;
+  }
+  next(){
+    if(this.stage==='realReview'){
+      this.stage='virtualLoad';
+    }else if(this.stage==='objectiveReview'){
+      if(this.objectiveIndex===model.objectives.length-1){this.stage='complete';return true;}
+      this.objectiveIndex++;this.stage='virtualLoad';
+    }else return false;
+    this.virtualLoads={};this.virtualAxials={};this.node=null;this.field=null;this.calculator=false;
+    this.view='virtual';this.diagram=false;this.deformed=false;this.feedback='';return true;
+  }
+  visualLoads(){
+    if(this.stage==='loads')return cloneLoads(this.enteredLoads);
+    if(this.stage==='virtualLoad')return cloneLoads(this.enteredLoads);
+    if(['virtualAxials','displacement'].includes(this.stage)||this.review&&this.view==='virtual'){
+      return [{nodeId:this.objective.node,fx_kN:this.objective.axis==='x'?1:0,fz_kN:this.objective.axis==='z'?1:0}];
+    }
+    return cloneLoads(model.loads);
+  }
+  visualState(){return {originalLoads:false,guided:true,guidedAxes:this.loading,
+    guidedDiagram:this.review&&this.diagram,guidedDeformed:this.canDeform&&this.view==='real'&&this.deformed,
+    guidedLoadLabels:true};}
+}
