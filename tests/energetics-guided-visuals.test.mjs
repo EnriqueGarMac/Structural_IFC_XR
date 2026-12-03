@@ -5,6 +5,7 @@ import {ENERGETICS_SMALL as model} from '../src/energetics-practice.mjs';
 import {EnergeticsGuided} from '../src/energetics-guided.mjs';
 import {drawGuidedAxes,drawGuidedLoads} from '../src/energetics-guided-visuals.js';
 import {TrussExperience} from '../src/truss-experience.js';
+import {FOOTBRIDGE} from '../src/footbridge-energetics.mjs';
 test('solid global axes use structural X and Z and stay above the tabletop',()=>{
  const group=new THREE.Group(),axes=drawGuidedAxes(group,model);
  assert.deepEqual(axes.getObjectByName('Eje +X').userData.direction,[1,0,0]);
@@ -47,4 +48,24 @@ test('Castigliano substitutes only one arrow with symbolic P and keeps every oth
  const next=drawGuidedLoads(group,g.visualLoads(),nodeMap,'B',g.parameter);
  assert.equal(next.getObjectByName('Carga Fz · B').userData.parameter,'P');
  assert.equal(next.getObjectByName('Carga Fz · C').userData.value_kN,-10);
+});
+
+test('footbridge load arrows and labels follow the amplified nodes without changing the force vector',()=>{
+ const app={contentRoot:new THREE.Group(),xrControls:{}},lesson=new TrussExperience(app);
+ lesson.previewOnly=false;
+ lesson.setModel(FOOTBRIDGE,{loads:FOOTBRIDGE.loads,energeticsVisual:{guided:true,loads:true,nodes:true}});
+ lesson.activate();
+ for(const amp of [0,1,3]){
+  lesson.ampFactor=amp;lesson.draw();
+  const marker=lesson.pickNodes.find(o=>o.userData.trussNodeId==='L05'&&o.material.isMeshStandardMaterial);
+  for(const [axis,dir,value] of [['z',[0,0,-1],-22.5],['x',[1,0,0],2.25]]){
+   const arrow=lesson.root.getObjectByName('Carga F'+axis+' · L05');
+   assert.deepEqual(arrow.userData.direction,dir);
+   assert.equal(arrow.userData.value_kN,value);
+   const tip=arrow.position.clone().addScaledVector(new THREE.Vector3(...dir),arrow.userData.length);
+   const expected=marker.position.clone().add(new THREE.Vector3(0,-.06,0)).addScaledVector(new THREE.Vector3(...dir),-.21);
+   assert.ok(tip.distanceTo(expected)<1e-10);
+  }
+ }
+ lesson.deactivate();
 });
