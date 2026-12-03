@@ -32,7 +32,7 @@ export function parameterLoads(loads,p,value){
   const out=cloneLoads(loads);
   let row=out.find(l=>l.nodeId===p.nodeId);
   if(!row){row={nodeId:p.nodeId,fx_kN:0,fz_kN:0};out.push(row);}
-  row[p.axis==='x'?'fx_kN':'fz_kN']=p.sign*value;
+  row[p.axis==='x'?'fx_kN':'fz_kN']=value===0?0:p.sign*value;
   return out;
 }
 export class EnergeticsGuided{
