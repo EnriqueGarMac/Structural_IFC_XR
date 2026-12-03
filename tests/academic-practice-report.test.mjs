@@ -33,6 +33,9 @@ test('academic report flows on A4, contains both statements and only requested d
    assert.match(text,/U10/);assert.match(text,/B41/);
    assert.equal(HOMEWORK.length,4);assert.equal(HOMEWORK_EN.length,4);
    assert.match(text,lang==='es'?/Proyecto de Innovación Docente/:/Teaching Innovation Project/);
+   assert.match(text,/PID 26-152/);
+   assert.match(text,/XR-EDU/);
+   assert.match(text,lang==='es'?/patrimonio construido/:/built heritage/);
    assert.match(text,lang==='es'?/Enunciado/:/Problem statement/);
    assert.match(text,lang==='es'?/Se pide/:/Required/);
    assert.match(text,/u_z\(L05\) =/);

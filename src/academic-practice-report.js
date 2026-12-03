@@ -33,7 +33,13 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.91,s
   c.fillStyle='#fff';c.fillRect(0,0,W,H);c.textBaseline='alphabetic';c.textAlign='left';
   if(logo){const s=Math.min(465/logo.width,94/logo.height);c.drawImage(logo,M,26,logo.width*s,logo.height*s);}
   else{font(27,true);c.fillStyle=GRAY;c.fillText('ETSIE · UNIVERSIDAD DE GRANADA',M,65);}
-  c.textAlign='right';c.fillStyle=GRAY;font(24,true);c.fillText(bi('Proyecto de Innovación Docente','Teaching Innovation Project'),W-M,61);c.textAlign='left';
+  c.textAlign='right';c.fillStyle=GRAY;font(23,true);
+  c.fillText(bi('Proyecto de Innovación Docente · PID 26-152','Teaching Innovation Project · PID 26-152'),W-M,43,570);
+  font(19);
+  c.fillText(bi('XR-EDU – Integración curricular de la realidad extendida','XR-EDU – Curricular integration of extended reality'),W-M,70,570);
+  c.fillText(bi('en ingeniería civil, edificación, arquitectura','in civil engineering, building engineering, architecture'),W-M,94,570);
+  c.fillText(bi('y patrimonio construido','and built heritage'),W-M,118,570);
+  c.textAlign='left';
   c.fillStyle=RED;c.fillRect(M,138,CW,3);
   c.fillStyle=RULE;c.fillRect(M,H-88,CW,2);
   font(22);c.fillStyle=GRAY;c.fillText(bi('Estructuras I · Curso 2026–2027','Structures I · Academic year 2026–2027'),M,H-49);
