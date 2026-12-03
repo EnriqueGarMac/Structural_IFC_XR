@@ -567,7 +567,7 @@ export class StructuralXRControls {
       btn('bridge-open','02 · CONCURSO DE PASARELAS',38,624,692,123,true);
       txt('Diseña una estructura ligera que salve el hueco entre mesas.',
         38,781,20,'#a8d4d9');
-      btn('ptv-open','03 · MÉTODOS ENERGÉTICOS · DOS PARTES',38,825,692,95,true);
+      btn('ptv-open','03 · MÉTODOS ENERGÉTICOS',38,825,692,95,true);
       txt('Un alumno en Quest; tres calculan y debaten en móvil.',38,957,18,'#b0d5d8');
       btn('teacher-toggle',app.teacherMode?.enabled?'DESACTIVAR MODO PROFESOR':'MODO PROFESOR',38,995,692,63,Boolean(app.teacherMode?.enabled));
     }else if(this.page==='energy-group'){
