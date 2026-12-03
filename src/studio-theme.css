@@ -690,3 +690,16 @@ select:focus-visible,.offset-inputs input:focus-visible{border-color:#267a86}
 #toggle-result-inspection[aria-pressed="true"]{background:#dcefeb;border-color:#659e96;color:#245a54}
 
 #benchmark-open[hidden],#quest-desktop-metrics[hidden],#quest-desktop-layers[hidden]{display:none!important}
+
+/* Only the new teacher access control; the viewer layout remains unchanged. */
+.teacher-mode-button{font:inherit;font-size:11px;color:#d9e8e9;background:transparent;border:1px solid #687c85;border-radius:6px;padding:7px 10px;cursor:pointer;white-space:nowrap}
+.teacher-mode-button[aria-pressed=true]{background:#146c72;color:#fff;border-color:#76d3c7}
+.teacher-mode-dialog{width:min(380px,calc(100vw - 32px));border:1px solid #c5d3d5;border-radius:12px;padding:24px;color:#202b33;background:#fff;box-shadow:0 12px 60px #0005}
+.teacher-mode-dialog::backdrop{background:#091b2b99}
+.teacher-mode-dialog h2{margin:0 0 12px;font-size:18px}
+.teacher-mode-dialog p{font-size:13px;line-height:1.5}
+.teacher-mode-dialog label{display:block;font-size:13px;margin:12px 0 6px}
+.teacher-mode-dialog input{width:100%;padding:10px;border:1px solid #9baeb3;border-radius:5px;font:inherit;box-sizing:border-box}
+#teacher-mode-error{color:#a5362d;min-height:20px}
+.teacher-mode-actions{display:flex;gap:8px;justify-content:flex-end}
+@media(max-width:700px){.teacher-mode-button{font-size:10px;padding:6px}.topbar:has(.teacher-mode-button) .top-status{display:none}}

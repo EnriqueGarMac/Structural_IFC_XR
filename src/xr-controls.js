@@ -5,7 +5,7 @@ import {XR_MENU_PHYSICAL_WIDTH,XR_MENU_PHYSICAL_HEIGHT,XR_MENU_HEAD_OFFSET,
   nextXRMenuHit,xrMenuHitAtUV} from './xr-menu-layout.mjs';
 import * as THREE from 'three';
 import {XRControllerModelFactory} from 'three/addons/webxr/XRControllerModelFactory.js';
-import {PERFORMANCE_DIAGNOSTICS,TEACHER_DEBUG} from './feature-flags.mjs';
+import {PERFORMANCE_DIAGNOSTICS} from './feature-flags.mjs';
 import {beginPanelGrab,updatePanelGrab,panelScaleAfterStick} from './xr-panel-grab.mjs';
 import {clamp,rotateIndex,snapModelSize,isValidHorizontalHit,
   amplificationFromSliderX,sliderXFromAmplification} from './xr-logic.mjs';
@@ -152,6 +152,7 @@ export class StructuralXRControls {
   }
   stop(){
     for(const {model,rayTip} of this.controllers){model.visible=false;rayTip.visible=false;}
+    this.teacherPassword='';this.teacherError='';
     this.session=null;this.keyboardHover=null;this.roomScan.reset();this.bridgeScan=false;this.clearScanOverlay();this.panel.visible=false;this.reticle.visible=false;
     this.app.sapVisuals?.hideXRHover();
     this.app.reactionVisuals?.hideXRHover();
@@ -568,12 +569,25 @@ export class StructuralXRControls {
         38,781,20,'#a8d4d9');
       btn('ptv-open','03 · MÉTODOS ENERGÉTICOS · DOS PARTES',38,825,692,95,true);
       txt('Un alumno en Quest; tres calculan y debaten en móvil.',38,957,18,'#b0d5d8');
+      btn('teacher-toggle',app.teacherMode?.enabled?'DESACTIVAR MODO PROFESOR':'MODO PROFESOR',38,995,692,63,Boolean(app.teacherMode?.enabled));
+    }else if(this.page==='teacher-login'){
+      btn('teacher-cancel','‹ Volver',38,117,230,66);
+      txt('MODO PROFESOR',38,230,30,'#8ce9da');
+      txt('Introduce la clave de acceso.',38,288,23);
+      txt('•'.repeat((this.teacherPassword??'').length)||'—',385,350,34,'#f5d899','center');
+      [...'abcdefghijklmnopqrstuvwxyz0123456789'].forEach((key,i)=>btn('teacher-key:'+key,key,38+(i%6)*116,405+Math.floor(i/6)*68,106,58));
+      btn('teacher-clear','BORRAR',38,830,335,58);
+      btn('teacher-backspace','⌫',395,830,335,58);
+      txt(this.teacherError??'',38,925,22,'#ffb79b');
+      btn('teacher-unlock','ACTIVAR MODO PROFESOR',38,980,692,72,true);
     }else if(this.page==='ptv'){
       const quiz=this.ptvQuiz,q=quiz.current,model=quiz.part===2?ENERGETICS_LARGE:ENERGETICS_SMALL;
       btn('back','‹ Recursos docentes',38,117,310,64);
       if(!this.ptvIntro&&!quiz.done)btn('ptv-statement','VER ENUNCIADO',422,117,308,64);
       txt('PARTE '+(quiz.part===2?'II · COMPUTACIONAL':'I · RESOLUCIÓN MANUAL'),38,213,24,'#8ce9da');
-      if(TEACHER_DEBUG&&!this.ptvIntro&&!quiz.done)btn('ptv-teacher-skip','PROF. · PASAR',502,190,228,42,true);
+      if(!this.ptvIntro&&!quiz.done){
+        btn(app.teacherMode?.enabled?'ptv-teacher-skip':'teacher-toggle',app.teacherMode?.enabled?'PROF. · PASAR':'MODO PROFESOR',502,190,228,42,Boolean(app.teacherMode?.enabled));
+      }
       paintEnergyDiagram(c,model,{x:38,y:238,w:692,h:300});
       if(this.ptvIntro){
         const lines=quiz.part===2?[
@@ -1035,6 +1049,7 @@ export class StructuralXRControls {
     const app=this.app;
     if(id!=='bridge-sample')this.bridgeExampleArmed=false;
     if(id==='back'){
+      if(this.page==='teacher-login'){this.command('teacher-cancel');return;}
       if(this.page==='results'&&app.bridgeCompetition?.active){this.page='bridge-report';this.dirty=true;return;}
       if(this.page==='bridge-report'){this.page='bridge';this.dirty=true;return;}
       if(this.page==='placement'&&app.bridgeCompetition?.active){this.page='teaching';this.bridgeScan=false;this.clearScanOverlay();this.dirty=true;return;}
@@ -1057,8 +1072,28 @@ export class StructuralXRControls {
       }
       else this.notice='No se pudo cargar la celosía de la práctica.';
     }
+    else if(id==='teacher-toggle'){
+      if(app.teacherMode?.enabled)app.teacherMode.lock();
+      else if(app.teacherMode){
+        this.teacherReturnPage=this.page;this.teacherPassword='';this.teacherError='';
+        this.page='teacher-login';
+      }
+    }
+    else if(this.page==='teacher-login'&&id.startsWith('teacher-')){
+      if(id==='teacher-cancel'){
+        this.teacherPassword='';this.teacherError='';this.page=this.teacherReturnPage??'teaching';
+      }else if(id==='teacher-unlock'){
+        if(app.teacherMode?.unlock(this.teacherPassword)){
+          this.teacherPassword='';this.teacherError='';this.page=this.teacherReturnPage??'teaching';
+        }else{this.teacherPassword='';this.teacherError='Clave incorrecta.';}
+      }else if(id==='teacher-clear'){this.teacherPassword='';this.teacherError='';}
+      else if(id==='teacher-backspace')this.teacherPassword=(this.teacherPassword??'').slice(0,-1);
+      else if(/^teacher-key:[a-z0-9]$/.test(id)&&(this.teacherPassword??'').length<40){
+        this.teacherPassword=(this.teacherPassword??'')+id.slice(12);this.teacherError='';
+      }
+    }
     else if(id==='ptv-teacher-skip'){
-      if(!TEACHER_DEBUG||this.page!=='ptv'||this.ptvIntro||this.ptvQuiz.done)return;
+      if(!app.teacherMode?.enabled||this.page!=='ptv'||this.ptvIntro||this.ptvQuiz.done)return;
       if(this.ptvQuiz.part===1){
         if(this.energyGuide.review)this.command('guide-next');
         else if(this.energyGuide.completeCurrentStage())this.syncGuidedVisual();

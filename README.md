@@ -75,4 +75,4 @@ Desarrollado con **Three.js, WebXR, web-ifc y Vite**.
 
 ### Depuración docente de métodos energéticos
 
-Abre la aplicación con `?profesor=1` antes de entrar en Quest. El botón **PROF. · PASAR** completa y valida la etapa actual con los resultados de referencia, o avanza desde una pantalla de revisión. No aparece en la URL normal. Es un modo de depuración del cliente, no un sistema de autenticación ni una garantía de integridad para exámenes.
+Abre la URL habitual de StrucVerse y pulsa **Modo profesor** en la barra superior o en el menú de recursos docentes de Quest. Introduce la clave docente para habilitar **PROF. · PASAR**, que completa y valida la etapa actual con los resultados de referencia, o avanza desde una pantalla de revisión. Puedes desactivar el modo desde el mismo control. Se mantiene durante la sesión de la página, no tras recargar. Es un modo de depuración del cliente, no un sistema de autenticación ni una garantía de integridad para exámenes.

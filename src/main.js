@@ -9,6 +9,7 @@ import {setupTeachingAnalysis} from './teaching-analysis-ui.js';
 import { StructuralScene } from './scene.js';
 import {setupPerformanceBenchmark} from './performance-benchmark-ui.js';
 import {setupQuestDesktopPreview} from './quest-desktop-preview-ui.js';
+import {setupTeacherMode} from './teacher-mode-ui.js';
 import { readIFC } from './ifc-loader.js';
 import { demoGeometry, demoResults, buildingTeaching } from './demo.js';
 import {roofDemoGeometry,roofDemoResults,ROOF_DEMO,industrialTeaching} from './roof-demo.js';
@@ -27,6 +28,7 @@ import {deformationScale,clampAmplification,formatAmplification} from './deforma
 const $=(id)=>document.getElementById(id);
 const workspace=setupWorkspaceTabs();
 const app=new StructuralScene($('canvas-wrap'));
+setupTeacherMode(app);
 setupPTVCastigliano(app,{modelLabel:setModelLabel});
 setupPerformanceBenchmark(app);
 setupQuestDesktopPreview(app);

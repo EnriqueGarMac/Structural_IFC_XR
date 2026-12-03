@@ -249,7 +249,7 @@
       </div>
     </aside>
     <section class="viewer-pane">
-      <header class="topbar"><div class="topbar-title"><strong>Visor estructural</strong><span>Espacio de análisis</span></div><button type="button" id="quest-desktop-open" aria-pressed="false" aria-controls="quest-desktop-panel" title="Usar el menú Quest con ratón, sin visor ni extensión">Simular Quest en PC</button><span class="top-status" id="xr-status">Realidad virtual y mixta</span></header>
+      <header class="topbar"><div class="topbar-title"><strong>Visor estructural</strong><span>Espacio de análisis</span></div><button type="button" id="quest-desktop-open" aria-pressed="false" aria-controls="quest-desktop-panel" title="Usar el menú Quest con ratón, sin visor ni extensión">Simular Quest en PC</button><button type="button" id="teacher-mode-toggle" class="teacher-mode-button" aria-pressed="false">Modo profesor</button><span class="top-status" id="xr-status">Realidad virtual y mixta</span></header>
       <div class="stage" id="stage">
         <video id="webcam" playsinline muted autoplay></video>
         <div class="canvas-wrap" id="canvas-wrap"></div>
@@ -388,6 +388,16 @@
     <p id="mobile-ios-status" role="status"></p>
     <button type="button" id="mobile-ios-close">Cerrar</button>
   </div>
+  <dialog id="teacher-mode-dialog" class="teacher-mode-dialog" aria-labelledby="teacher-mode-title">
+    <form id="teacher-mode-form">
+      <h2 id="teacher-mode-title">Modo profesor</h2>
+      <p>Introduce la clave para habilitar los controles de depuración.</p>
+      <label for="teacher-mode-password">Clave</label>
+      <input id="teacher-mode-password" type="password" autocomplete="off" required />
+      <p id="teacher-mode-error" role="alert"></p>
+      <div class="teacher-mode-actions"><button type="button" id="teacher-mode-cancel" class="secondary-btn">Cancelar</button><button type="submit" class="secondary-btn teaching-primary">Activar</button></div>
+    </form>
+  </dialog>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
