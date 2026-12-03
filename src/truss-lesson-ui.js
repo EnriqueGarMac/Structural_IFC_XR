@@ -176,6 +176,9 @@ export function setupTrussLesson(app,{
   $('truss-member-area').addEventListener('keydown',e=>{
     if(e.key==='Enter')$('truss-member-apply').click();
   });
+  // Reuse the same activation path from multi-part teaching exercises.
+  // Never synthesize a DOM click just to activate the renderable model.
+  app.startTrussLesson=start;
   $('truss-start').addEventListener('click',start);
   select.addEventListener('change',e=>lesson.selectNode(e.target.value));
   $('truss-apply').addEventListener('click',()=>{
