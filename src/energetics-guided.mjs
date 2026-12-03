@@ -55,7 +55,7 @@ export class EnergeticsGuided{
   selectNode(id){
     if(!this.loading||!model.nodes.some(n=>n.id===id))return false;
     this.node=id;
-    if(this.stage==='castLoad'){this.calculator=false;this.field=null;return true;}
+    if(this.stage==='castLoad'){if(this.parameter?.nodeId!==id)this.parameter=null;this.calculator=false;this.field=null;return true;}
     this.edit('fx');return true;
   }
   chooseParameter(axis,sign){

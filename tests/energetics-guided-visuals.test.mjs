@@ -32,3 +32,19 @@ test('selected node has an emissive material and halo, not an arbitrary initial 
  assert.ok(node.material.emissiveIntensity>0);
  assert.ok(lesson.root.getObjectByName('Eje +Z'));
 });
+
+test('Castigliano substitutes only one arrow with symbolic P and keeps every other component',()=>{
+ const g=new EnergeticsGuided(),group=new THREE.Group(),nodeMap=new Map(model.nodes.map(n=>[n.id,n]));
+ g.objectiveIndex=1;g.stage='castLoad';g.selectNode('C');g.chooseParameter('z',-1);
+ const arrows=drawGuidedLoads(group,g.visualLoads(),nodeMap,'C',g.parameter);
+ const p=arrows.getObjectByName('Carga Fz · C');
+ assert.equal(p.userData.parameter,'P');assert.equal(p.userData.value_kN,null);
+ assert.deepEqual(p.userData.direction,[0,0,-1]);
+ assert.equal(arrows.getObjectByName('Carga Fx · C').userData.value_kN,6);
+ assert.equal(arrows.getObjectByName('Carga Fz · D').userData.value_kN,-10);
+ g.selectNode('B');assert.equal(g.parameter,null);
+ g.chooseParameter('z',1);
+ const next=drawGuidedLoads(group,g.visualLoads(),nodeMap,'B',g.parameter);
+ assert.equal(next.getObjectByName('Carga Fz · B').userData.parameter,'P');
+ assert.equal(next.getObjectByName('Carga Fz · C').userData.value_kN,-10);
+});

@@ -881,7 +881,7 @@ export class StructuralXRControls {
     txt(headings[g.stage],38,563,23,'#8ce9da');
     if(g.stage==='castLoad'){
       txt('Selecciona el nudo y la dirección de la carga P.',38,603,21);
-      txt('Se conservan las demás cargas reales.',38,637,20);
+      txt('Conserva las otras cargas y el sentido de la existente.',38,637,20);
       txt(g.node?'Nudo seleccionado: '+g.node:'Apunta a un nudo con el mando derecho.',38,688,24,'#f5d899');
       const directions=[['x:1','+X →'],['x:-1','−X ←'],['z:1','+Z ↑'],['z:-1','−Z ↓']];
       directions.forEach(([key,label],i)=>btn('guide-P:'+key,label,38+(i%2)*357,731+Math.floor(i/2)*67,335,58,
@@ -927,6 +927,7 @@ export class StructuralXRControls {
       txt('Objetivo: u'+g.objective.axis+'(C) · '+g.objective.method,38,626,23);
       txt(g.isCastigliano?'Evalúa ∂U/∂P = Σ Nᵢ(P) bᵢ Lᵢ / (Eᵢ Aᵢ)':'Σ Nᵢ nᵢ Lᵢ / (Eᵢ Aᵢ) · signo según los ejes',38,671,20);
       txt(g.isCastigliano?'P = '+g.parameter.P0+' kN · expresa u según +'+g.objective.axis.toUpperCase()+' (mm)':'Resultado en mm',38,720,22);
+      if(g.isCastigliano&&g.parameter.sign===-1)txt('P apunta en sentido negativo: cambia el signo de ∂U/∂P.',38,864,19,'#f5d899');
       btn('guide-field:delta',String(g.displacements[g.objective.axis]??'Introducir desplazamiento'),38,752,692,75,true);
       btn('guide-verify','VERIFICAR DESPLAZAMIENTO',38,983,692,66,true);
     }else if(g.review){
