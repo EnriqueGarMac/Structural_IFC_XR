@@ -1,5 +1,8 @@
 # IMIS Structural XR
 
+**XR-EDU - Integración curricular de la realidad extendida en ingeniería civil, edificación, arquitectura y patrimonio construido.**  
+Proyecto de Innovación Docente 2026 · Universidad de Granada
+
 ### 🌐 [Abrir la aplicación web — Structural IFC XR](https://enriquegarmac.github.io/Structural_IFC_XR/)
 
 **Visualización interactiva de modelos BIM y análisis estructural en 3D, realidad aumentada, mixta y virtual.** Funciona desde el navegador, con experiencias inmersivas para Meta Quest y opciones móviles según el dispositivo.
