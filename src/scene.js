@@ -152,7 +152,7 @@ export class StructuralScene {
       const benchmarking=Boolean(this.benchmark?.active);
       const capture=benchmarking?
         (this.benchmark.wantsDrawSample()?this.xrDrawSampler.sample():null):
-        (this.isXR&&time-(this._xrLastDrawCapture||0)>=5000
+        ((this.isXR||this.desktopQuestPreview)&&time-(this._xrLastDrawCapture||0)>=5000
           ?this.xrDrawSampler.sample():null);
       withXRTestMode(this,()=>this.renderer.render(this.scene,this.camera));
       if(capture){
@@ -161,7 +161,7 @@ export class StructuralScene {
         else this._xrLastDrawCapture=time;
       }
       this.benchmark?.afterFrame(time);
-      if(this.isXR){
+      if(this.isXR||this.desktopQuestPreview){
         if(!this._xrPerfStart)this._xrPerfStart=time;
         this._xrPerfFrames++;
         if(time-this._xrPerfStart>=1000){
@@ -176,6 +176,7 @@ export class StructuralScene {
           if(this.xrControls)this.xrControls.dirty=true;
         }
       }else{this._xrPerfStart=0;this._xrPerfFrames=0;}
+      this.questDesktopPreviewUI?.onFrame(time);
     });
     this.resize();
   }
@@ -837,6 +838,8 @@ export class StructuralScene {
     this.xrControls.reticle.visible=false;this.xrControls.contact.visible=false;
   }
   async enterXR({mobile=false,mode='ar'}={}){
+    // Avoid two independent GUI modes controlling the same scene.
+    this.questDesktopPreviewUI?.close();
     if(!navigator.xr)throw new Error(
       'Este navegador no dispone de WebXR. Para la realidad virtual abre HTTPS con Quest Browser.');
     if(this.xrSession){await this.xrSession.end();return;}
