@@ -915,14 +915,16 @@ export class StructuralXRControls {
   }
   paintPracticeGroup(btn,txt){
     btn('group-cancel','‹ Recursos docentes',38,117,310,64);
-    txt('IDENTIFICACIÓN DEL GRUPO',38,230,30,'#8ce9da');
-    txt('Nombres completos y una cuenta @gmail.com.',38,278,20);
+    txt('IDENTIFICACIÓN DEL GRUPO',38,204,30,'#8ce9da');
+    txt('Nombres completos y una cuenta @gmail.com.',38,242,20);
     const fields=this.groupFields??['','','','',''];
     for(let i=0;i<5;i++){
       const label=i===4?'Correo Gmail (@gmail.com)':'Estudiante '+(i+1);
       const value=fields[i]||label+(i>0&&i<4?' (opcional)':'');
-      btn('group-field:'+i,textFit(value,49),38,302+i*55,692,48,this.groupField===i);
+      btn('group-field:'+i,textFit(value,49),38,262+i*51,692,46,this.groupField===i);
     }
+    txt('Grupo:',38,551,21);
+    ['A','B','C'].forEach((group,i)=>btn('group-course:'+group,group,180+i*185,530,170,45,this.courseGroup===group));
     const keys=[...'abcdefghijklmnopqrstuvwxyz0123456789','á','é','í','ó','ú','ü','ñ','@','.','-','_','+',' '];
     keys.forEach((key,i)=>btn('group-key:'+key,key===' '?'ESP':this.groupShift?key.toUpperCase():key,38+(i%9)*77,592+Math.floor(i/9)*48,70,42));
     btn('group-shift',this.groupShift?'ABC ✓':'ABC',38,890,164,45,this.groupShift);
@@ -933,8 +935,8 @@ export class StructuralXRControls {
     btn('group-skip','OMITIR',38,980,210,72);
     btn('group-start','COMENZAR PRÁCTICA',260,980,470,72,true);
   }
-  beginPractice(names,email){
-    this.practiceRecord=newPracticeRecord(names,email,Boolean(this.app.teacherMode?.enabled));this.mailCode='';this.mailCodeInput='';this.mailBusy=false;this.studentViewQueue=[];
+  beginPractice(names,email,group=''){
+    this.practiceRecord=newPracticeRecord(names,email,Boolean(this.app.teacherMode?.enabled),group);this.mailCode='';this.mailCodeInput='';this.mailBusy=false;this.studentViewQueue=[];
     this.largePractice=null;this.energyNodeProbe?.clear();this.ptvQuiz.reset();this.energyGuide=new EnergeticsGuided();this.ptvIntro=true;this.placeMode=false;this.hasPlacedSurface=false;
     if(this.app.openEnergeticsPart?.(1,{guided:true})===true){
       this.page='ptv';this.syncGuidedVisual();this.selected='Métodos energéticos · Parte I';
@@ -1273,8 +1275,8 @@ export class StructuralXRControls {
           if(part===2)this.syncLargeVisual();else this.syncGuidedVisual();
         }
         this.page='ptv';if(this.session&&this.panel)this.resetPanel();
-      }else if(!this.session&&app.requestPracticeGroup){app.requestPracticeGroup((names,email)=>this.beginPractice(names,email));}
-      else {this.groupFields=['','','','',''];this.groupField=0;this.groupError='';this.groupShift=false;this.page='energy-group';}
+      }else if(!this.session&&app.requestPracticeGroup){app.requestPracticeGroup((names,email,group)=>this.beginPractice(names,email,group));}
+      else {this.groupFields=['','','','',''];this.courseGroup='';this.groupField=0;this.groupError='';this.groupShift=false;this.page='energy-group';}
     }
     else if(this.page==='energy-group'&&id.startsWith('group-')){
       if(id==='group-cancel'){this.page='teaching';this.groupFields=null;}
@@ -1282,9 +1284,10 @@ export class StructuralXRControls {
       else if(id==='group-test'&&app.teacherMode?.enabled)this.beginPractice(['Grupo de prueba'],'prueba@example.invalid');
       else if(id==='group-start'){
         const fields=this.groupFields??[];
-        if(validGroup(fields.slice(0,4),fields[4]??''))this.beginPractice(fields.slice(0,4),fields[4]);
-        else this.groupError='Introduce nombres completos y un correo @gmail.com.';
-      }else if(id.startsWith('group-field:'))this.groupField=Number(id.slice(12));
+        if(validGroup(fields.slice(0,4),fields[4]??'',this.courseGroup))this.beginPractice(fields.slice(0,4),fields[4],this.courseGroup);
+        else this.groupError='Selecciona A, B o C y completa nombres y correo Gmail.';
+      }else if(/^group-course:[ABC]$/.test(id)){this.courseGroup=id.slice(-1);this.groupError='';}
+      else if(id.startsWith('group-field:'))this.groupField=Number(id.slice(12));
       else if(id==='group-shift')this.groupShift=!this.groupShift;
       else if(id==='group-clear')this.groupFields[this.groupField]='';
       else if(id==='group-backspace')this.groupFields[this.groupField]=this.groupFields[this.groupField].slice(0,-1);

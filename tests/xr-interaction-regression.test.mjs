@@ -26,7 +26,7 @@ test('opening XR energetics invokes the actual first-part model loader',()=>{
   menu.ptvQuiz={reset(){}};
   menu.command('ptv-open');
   assert.deepEqual(loaded,[]);assert.equal(menu.page,'energy-group');
-  menu.groupFields=['Ana Pérez','','','','ana@gmail.com'];menu.command('group-start');
+  menu.groupFields=['Ana Pérez','','','','ana@gmail.com'];menu.command('group-course:B');menu.command('group-start');
   assert.deepEqual(loaded,[1]);
   assert.equal(menu.page,'ptv');
 });
@@ -35,7 +35,7 @@ test('energetics opens at the statement before enabling the questions',()=>{
   const menu=Object.create(StructuralXRControls.prototype);
   menu.app={openEnergeticsPart:()=>true};menu.ptvQuiz={reset(){}};
   menu.command('ptv-open');assert.equal(menu.page,'energy-group');
-  menu.groupFields=['Ana Pérez','','','','ana@gmail.com'];menu.command('group-start');assert.equal(menu.ptvIntro,true);
+  menu.groupFields=['Ana Pérez','','','','ana@gmail.com'];menu.command('group-course:B');menu.command('group-start');assert.equal(menu.ptvIntro,true);
   menu.command('ptv-begin');assert.equal(menu.ptvIntro,false);
   menu.command('ptv-statement');assert.equal(menu.ptvIntro,true);
 });

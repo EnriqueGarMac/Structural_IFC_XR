@@ -22,7 +22,8 @@ export const HOMEWORK=[
  'Parte II: verifica el teorema de Clapeyron para carga estática aplicada gradualmente: U = 1/2 Σ(Fx ux + Fz uz). Usa N, L, E, A y desplazamientos reales. Expresa ambas energías en J y el error relativo.',
  'Discute las hipótesis de reparto simétrico, nudos articulados y comportamiento elástico lineal. ¿Qué acciones y comprobaciones faltan en una pasarela real?'
 ];
-export function validGroup(names,email){const ns=names.map(n=>n.trim()).filter(Boolean);return ns.length>0&&ns.every(n=>n.split(/\s+/).length>=2)&&/^[a-z0-9._%+-]+@gmail\.com$/i.test(email.trim());}
+export const PRACTICE_GROUPS=['A','B','C'];
+export function validGroup(names,email,group){const ns=names.map(n=>n.trim()).filter(Boolean);return PRACTICE_GROUPS.includes(group)&&ns.length>0&&ns.every(n=>n.split(/\s+/).length>=2)&&/^[a-z0-9._%+-]+@gmail\.com$/i.test(email.trim());}
 export class FootbridgePractice{
  constructor(){this.stage='real';this.node=null;this.direction=null;this.real=null;this.virtual=null;this.param=null;this.coefficients=null;this.answers={};this.feedback='';this.value='';this.page=0;this.view='deformation';this.amp=1;this.inspect=true;this.history=[];}
  get choosing(){return ['virtual','parameter'].includes(this.stage);}

@@ -9,7 +9,7 @@ const $=id=>document.getElementById(id);
 const fmt=(n,d=3)=>Number.isFinite(n)?Number(n.toFixed(d)).toLocaleString('es-ES',{maximumFractionDigits:d,useGrouping:false}):'—';
 const imageFrom=url=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=url;});
 const bytes=url=>Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0));
-export function newPracticeRecord(names,email,teacher=false){return {names:names.map(n=>n.trim()).filter(Boolean),email:email.trim(),started:new Date().toISOString(),teacher,part1:{},evidence:[],manualCaptures:[]};}
+export function newPracticeRecord(names,email,teacher=false,group=''){return {group,names:names.map(n=>n.trim()).filter(Boolean),email:email.trim(),started:new Date().toISOString(),teacher,part1:{},evidence:[],manualCaptures:[]};}
 export function recordPart1(record,g){
  if(!record||!g)return;
  record.part1={stage:g.stage,realLoads:structuredClone(g.realLoads),realAxials:{...g.realAxials},virtualAxials:record.part1.virtualAxials??{},castAxials:{...g.castAxials},displacements:{...g.displacements},parameter:g.parameter?{...g.parameter}:null};
@@ -109,6 +109,8 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.91,s
  }
  async function picture(url,x,yy,w,h){if(!url)return;try{const img=await imageFrom(url);const scale=Math.min(w/img.width,h/img.height);c.drawImage(img,x+(w-img.width*scale)/2,yy,img.width*scale,img.height*scale);}catch{}}
  page('Práctica · Métodos energéticos');
+ para('Estructuras I · Graduado en Edificación · Curso 2026-2027',{bold:true});
+ para('Grupo: '+(record.group||'Sin indicar'),{bold:true});
  para('Integrantes: '+(record.names.join(' · ')||'Sin identificación'),{bold:true});para('Correo de contacto: '+(record.email||'No facilitado'));para('Fecha: '+new Date(record.started).toLocaleString('es-ES'));
  para('Departamento de Mecánica de Estructuras e Ingeniería Hidráulica. Escuela Técnica Superior de Ingeniería de Edificación. Universidad de Granada.',{size:25});
  para('Objetivos: obtener desplazamientos por PTV y Castigliano, contrastar resultados matriciales y comprobar el balance energético.');
@@ -193,7 +195,7 @@ export async function sendEnergeticsMail(record,large,{code,kind='report'}={}){
 export function setupEnergeticsReport(app){
  const form=$('energy-registration'),dialog=$('energy-registration-dialog'),error=$('energy-register-error');
  app.requestPracticeGroup=callback=>{app.onPracticeRegistration=callback;error.textContent='';form.reset();dialog.showModal();};
- form.addEventListener('submit',e=>{e.preventDefault();const names=[...form.querySelectorAll('[data-member]')].map(i=>i.value),email=$('energy-group-email').value;if(!validGroup(names,email)){error.textContent='Escribe nombres y apellidos completos y un correo @gmail.com.';return;}dialog.close();app.onPracticeRegistration?.(names,email);});
+ form.addEventListener('submit',e=>{e.preventDefault();const names=[...form.querySelectorAll('[data-member]')].map(i=>i.value),email=$('energy-group-email').value,group=$('energy-course-group').value;if(!validGroup(names,email,group)){error.textContent='Selecciona el grupo A, B o C, escribe nombres y apellidos completos y un correo @gmail.com.';return;}dialog.close();app.onPracticeRegistration?.(names,email,group);});
  $('energy-register-cancel').addEventListener('click',()=>dialog.close());
  $('energy-register-skip').addEventListener('click',()=>{dialog.close();app.onPracticeRegistration?.([], '');});
  const report=$('energy-report-dialog'),status=$('energy-report-status');let pdf=null,csv=null,nodes=null,current=null;
