@@ -47,13 +47,17 @@ test('emulator keyboard activates menu commands without controller rays',()=>{
   assert.equal(menu.keyboardHover,'results');
   assert.equal(menu.onKeyboardMenu(evt(']')),true);
   assert.equal(menu.keyboardHover,'layers');
+  assert.equal(menu.onKeyboardMenu(evt('p')),true);
+  assert.equal(menu.keyboardHover,'results');
+  assert.equal(menu.onKeyboardMenu(evt('n')),true);
+  assert.equal(menu.keyboardHover,'layers');
   assert.equal(menu.onKeyboardMenu(evt('Enter')),true);
   assert.deepEqual(commands,['layers']);
   assert.equal(menu.onKeyboardMenu(evt('Backspace')),true);
   assert.deepEqual(commands,['layers','back']);
   assert.equal(menu.onKeyboardMenu(evt('r')),true);
   assert.deepEqual(commands,['layers','back','reset-panel']);
-  assert.equal(prevented.length,5);
+  assert.equal(prevented.length,7);
   menu.session=null;
   assert.equal(menu.onKeyboardMenu(evt(']')),false);
 });
