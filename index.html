@@ -243,10 +243,29 @@
       <div class="panel-footer"><span class="connection-dot" aria-hidden="true"></span><span>IMIS-Lab · Universidad de Granada</span></div>
     </aside>
     <section class="viewer-pane">
-      <header class="topbar"><div class="topbar-title"><strong>Visor estructural</strong><span>Espacio de análisis</span></div><span class="top-status" id="xr-status">Realidad virtual y mixta</span></header>
+      <header class="topbar"><div class="topbar-title"><strong>Visor estructural</strong><span>Espacio de análisis</span></div><button type="button" id="quest-desktop-open" aria-pressed="false" aria-controls="quest-desktop-panel" title="Usar el menú Quest con ratón, sin visor ni extensión">Simular Quest en PC</button><span class="top-status" id="xr-status">Realidad virtual y mixta</span></header>
       <div class="stage" id="stage">
         <video id="webcam" playsinline muted autoplay></video>
         <div class="canvas-wrap" id="canvas-wrap"></div>
+        <aside id="quest-desktop-panel" class="quest-desktop-panel" aria-label="Simulación Quest en PC" hidden>
+          <div class="quest-desktop-head">
+            <div><strong>Quest · Simulación en PC</strong>
+              <p>Menú XR real, botones HTML con ratón</p></div>
+            <button type="button" id="quest-desktop-close" aria-label="Cerrar simulación Quest">✕</button>
+          </div>
+          <div id="quest-desktop-metrics" class="quest-desktop-metrics" role="status" aria-live="off">Métricas de Chrome</div>
+          <p class="quest-desktop-note">Esta vista usa la GPU de tu ordenador, no la de las gafas. Puedes orbitar y acercar la maqueta con el ratón.</p>
+          <div id="quest-desktop-shortcuts" class="quest-desktop-shortcuts" role="group" aria-label="Navegar por el menú Quest">
+            <button type="button" data-quest-page="main">Inicio</button>
+            <button type="button" data-quest-page="results">Resultados</button>
+            <button type="button" data-quest-page="layers">Capas</button>
+            <button type="button" data-quest-page="teaching">Docencia</button>
+          </div>
+          <h3 id="quest-desktop-page" class="quest-desktop-page">Menú principal</h3>
+          <div id="quest-desktop-commands" class="quest-desktop-commands" aria-label="Controles Quest"></div>
+          <p id="quest-desktop-feedback" class="quest-desktop-feedback" aria-live="polite"></p>
+          <p id="quest-desktop-layers" class="quest-desktop-layers">Desglose BIM y llamadas de dibujo</p>
+        </aside>
         <div class="viewer-top"><div class="scene-pill"><span id="scene-label">MODELO DE EJEMPLO</span></div></div>
         <div class="legend" id="legend">
           <button type="button" class="legend-palette-toggle" id="legend-palette-toggle"
