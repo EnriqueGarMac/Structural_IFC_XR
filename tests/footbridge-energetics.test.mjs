@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {FOOTBRIDGE,FootbridgePractice,validGroup} from '../src/footbridge-energetics.mjs';
+test('pedestrian load is conserved on a 30 m side truss',()=>{
+ assert.equal(FOOTBRIDGE.nodes.length,22);assert.equal(FOOTBRIDGE.bars.length,41);
+ assert.equal(FOOTBRIDGE.loads.reduce((s,l)=>s+l.fz_kN,0),-225);
+ assert.equal(FOOTBRIDGE.loads.reduce((s,l)=>s+l.fx_kN,0),22.5);
+ assert.equal(FOOTBRIDGE.loads[0].fz_kN,-11.25);
+});
+test('wrong auxiliary load can be calculated but does not advance; teacher completes the actual solver flow',()=>{
+ const p=new FootbridgePractice();p.teacherPass();p.next();
+ p.selectNode('L03');p.choose('z',1);p.calculate();assert.equal(p.virtual.correct,false);p.next();assert.equal(p.stage,'virtual');
+ for(let i=0;i<7&&!p.done;i++)assert.ok(p.teacherPass());
+ assert.ok(p.done);assert.equal(p.rows().length,41);
+ assert.ok(Math.abs(p.expected('z'))>0);assert.ok(Math.abs(p.expected('x'))>0);
+ const d=p.real.displacements;const W=FOOTBRIDGE.loads.reduce((s,l)=>{const u=d.find(n=>n.nodeId===l.nodeId);return s+(l.fx_kN*u.ux_m+l.fz_kN*u.uz_m)/2;},0);
+ const U=p.rows().reduce((s,r)=>s+r.N*r.N*r.L/(2*r.E*r.A),0);
+ assert.ok(Math.abs(W-U)<1e-8);
+});
+test('group requires names and valid email',()=>{assert.equal(validGroup(['Ana Pérez'],'ana@example.org'),true);assert.equal(validGroup(['Ana'],'a@b'),false);});
