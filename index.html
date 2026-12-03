@@ -279,10 +279,28 @@
         <div class="viewer-controls-row">
           <div class="mode-tabs"><button type="button" class="tab active" id="btn-3d">Vista 3D</button><button type="button" class="tab" id="btn-cam">Cámara</button><button type="button" class="tab accent" id="btn-xr" title="Realidad mixta: ver el modelo sobre tu entorno real">Quest RM</button><button type="button" class="tab accent" id="btn-vr" title="Realidad virtual: entrar en un estudio 3D inmersivo sin passthrough">Quest VR</button><button type="button" class="tab accent" id="btn-mobile-ar">AR móvil</button></div>
           <div class="help-text" id="help-text">Arrastrar: orbitar · Rueda: zoom · Botón derecho: desplazar</div>
-          <div class="nav-tools"><button type="button" id="reset-view" title="Centrar cámara">⌖</button></div>
+          <div class="nav-tools"><button type="button" id="benchmark-open" aria-expanded="false" aria-controls="benchmark-panel" title="Medir FPS, draw calls y geometría en una ruta reproducible">Benchmark FPS</button><button type="button" id="reset-view" title="Centrar cámara">⌖</button></div>
         </div>
         <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
       </div>
+      <section id="benchmark-panel" class="benchmark-panel" aria-label="Benchmark de rendimiento" hidden>
+        <div class="benchmark-heading">
+          <div><strong>Benchmark · Renderizado IFC / Quest</strong>
+            <p>Compara una misma maqueta desde tres vistas, con y sin agrupación BIM,
+              y mide los costes de IFC, resultados y escena vacía.</p></div>
+          <div class="benchmark-actions">
+            <button type="button" id="benchmark-start">Iniciar medición</button>
+            <button type="button" id="benchmark-cancel" disabled>Cancelar</button>
+            <button type="button" id="benchmark-json" disabled>Descargar JSON</button>
+            <button type="button" id="benchmark-csv" disabled>Descargar CSV</button>
+          </div>
+        </div>
+        <p id="benchmark-status" role="status" aria-live="polite">Listo para medir.</p>
+        <div id="benchmark-summary" class="benchmark-summary"></div>
+        <p class="benchmark-footnote">En ordenador, FPS y tiempos son del navegador local o emulador.
+          Solo una medición en Quest Browser refleja el rendimiento del visor físico.
+          Mientras se mide, no muevas la cámara ni los mandos.</p>
+      </section>
       <footer class="footer-metrics"><div class="metric"><small>ELEMENTOS BIM</small><strong id="num-elements">—</strong></div><div class="metric"><small>NODOS</small><strong id="num-nodes">—</strong></div><div class="metric"><small>BARRAS</small><strong id="num-frames">—</strong></div><div class="metric"><small>DESPLAZ. MÁX.</small><strong id="max-u">—</strong></div><div class="metric highlight"><small>ESTADO</small><strong id="status-summary">Inicializando…</strong></div></footer>
     </section>
   </div>
