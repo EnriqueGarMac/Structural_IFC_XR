@@ -69,19 +69,30 @@ export function captureStudentView(app){
   renderer.setClearColor(oldColor,oldAlpha);renderer.autoClear=oldAuto;renderer.xr.enabled=oldXR;target.dispose();
  }
 }
-// Capture the actual deformed model after validation; do not retain
-// development screens or duplicate intermediate screenshots in the handout.
+// Retain the actual validated stages and a separate deformation snapshot.
 export function capturePracticeEvidence(menu,label){
  const record=menu.practiceRecord;if(!record)return;
- const part=label.startsWith('I · ')&&label.endsWith('displacement')&&menu.energyGuide?.canDeform?'I':
-  label==='II · answerX'&&menu.largePractice?.done?'II':null;
- if(!part)return;
+ const part=label.startsWith('I · ')?'I':label.startsWith('II · ')?'II':null;
+ const stage=label.split(' · ').at(-1);
+ const allowed=part==='I'?['loads','realAxials','virtualLoad','virtualAxials','castLoad','castAxials','displacement']:['real','virtual','parameter','answerZ','answerX'];
+ if(!part||!allowed.includes(stage))return;
+ // Use the same keys for normal validation and teacher validation.
+ const method=part==='I'?menu.energyGuide?.objective?.method:null;
+ const key=part+' · '+(method?method+' · ':'')+stage;
+ const deformed=part==='I'?stage==='displacement'&&menu.energyGuide?.canDeform:stage==='answerX'&&menu.largePractice?.done;
  try{
   menu.repaint();
-  const entry={label,model:modelCapture(menu.app),amplification:menu.app.trussExperience?.deformationAmplification};
-  const captures=record.deformedViews??={};
-  if(entry.model||!captures[part])captures[part]=entry;
-  if(!entry.model&&captures[part]===entry)menu.queueStudentView?.({record,entry});
+  const entry={label:key,part,stage,method,model:modelCapture(menu.app),amplification:menu.app.trussExperience?.deformationAmplification};
+  // This immediate panel image is a fallback if the XR compositor cannot
+  // be re-rendered. It is never described as a camera/passthrough image.
+  try{entry.panel=menu.canvas?.toDataURL('image/jpeg',.84)??null;}catch{}
+  const evidence=record.evidence??=[];
+  const old=evidence.findIndex(v=>v.label===key);
+  if(old>=0)evidence[old]=entry;else if(evidence.length<20)evidence.push(entry);
+  if(deformed)(record.deformedViews??={})[part]=entry;
+  // Always queue a first-person view after the normal renderer updates
+  // its XR cameras. The static model snapshot remains a synchronous fallback.
+  if(evidence.includes(entry)||deformed)menu.queueStudentView?.({record,entry});
  }catch{record.captureError=true;}
 }
 const csvBlob=s=>s?new Blob([s],{type:'text/csv;charset=utf-8'}):null;

@@ -57,3 +57,49 @@ export function paintEnergyDiagram(c,model,{x=38,y=220,w=692,h=310,academic=fals
   }
   c.restore();
 }
+
+
+// Technical elevation of the same planar model used by the solver.
+// All node and member labels come from the model, not an independent sketch.
+export function paintFootbridgePlan(c,model,{width=1600,height=460}={}){
+ const x0=105,x1=width-115,scale=(x1-x0)/model.span_m,lower=245;
+ const point=n=>[x0+n.x*scale,lower-n.z*scale];
+ const nodes=new Map(model.nodes.map(n=>[n.id,n]));
+ const font='"Arial Narrow", "Liberation Sans Narrow", Arial, sans-serif';
+ c.save();c.fillStyle='#fff';c.fillRect(0,0,width,height);
+ const line=(a,b,color='#33434a',w=3)=>{c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();};
+ const label=(v,x,y,{size=25,color='#292929',back=false}={})=>{
+  c.font=size+'px '+font;c.textAlign='center';c.textBaseline='middle';
+  if(back){const w=c.measureText(v).width+8;c.fillStyle='#fff';c.fillRect(x-w/2,y-size*.52,w,size*1.04);}
+  c.fillStyle=color;c.fillText(v,x,y);
+ };
+ for(const b of model.bars)line(point(nodes.get(b.i)),point(nodes.get(b.j)));
+ for(const b of model.bars){
+  const [ax,ay]=point(nodes.get(b.i)),[bx,by]=point(nodes.get(b.j));
+  const vertical=ax===bx,horizontal=ay===by;
+  label(b.id,(ax+bx)/2+(vertical?25:0),(ay+by)/2+(horizontal?(ay===lower?-20:20):0),{size:20,color:'#62696c',back:true});
+ }
+ for(const n of model.nodes){
+  const [x,y]=point(n);c.beginPath();c.arc(x,y,4.2,0,Math.PI*2);c.fillStyle='#33434a';c.fill();
+  label(n.id,x,y+(n.z===0?(n.fixZ?62:24):-25),{size:25});
+  if(n.fixZ){
+   const b=y+22;line([x,y+4],[x-15,b]);line([x-15,b],[x+15,b]);line([x+15,b],[x,y+4]);
+   if(!n.fixX)for(const off of [-8,8]){c.beginPath();c.arc(x+off,b+7,4.5,0,Math.PI*2);c.strokeStyle='#33434a';c.lineWidth=2;c.stroke();}
+   const gy=b+(n.fixX?3:15);line([x-24,gy],[x+24,gy],'#777',2);
+  }
+ }
+ const dim=(a,b,txt,vertical=false)=>{
+  line(a,b,'#777',1.8);
+  for(const p of [a,b])line([p[0]-6,p[1]-6],[p[0]+6,p[1]+6],'#777',1.8);
+  label(txt,(a[0]+b[0])/2+(vertical?32:0),(a[1]+b[1])/2+(vertical?0:18),{size:24});
+ };
+ for(let i=0;i<10;i++){const xa=x0+i*3*scale,xb=xa+3*scale;dim([xa,342],[xb,342],'3 m');}
+ dim([x0,392],[x1,392],'30 m');
+ dim([x1+55,lower-model.height_m*scale],[x1+55,lower],'3 m',true);
+ // Coordinate axes.
+ line([30,300],[75,300],'#555',2);line([30,300],[30,255],'#555',2);
+ line([75,300],[66,294],'#555',2);line([75,300],[66,306],'#555',2);
+ line([30,255],[24,264],'#555',2);line([30,255],[36,264],'#555',2);
+ label('+X',74,320,{size:20});label('+Z',31,238,{size:20});
+ c.restore();
+}

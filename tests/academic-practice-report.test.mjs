@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {REPORT_FONT,buildPracticePDF} from '../src/academic-practice-report.js';
-import {FootbridgePractice} from '../src/footbridge-energetics.mjs';
+import {FootbridgePractice,HOMEWORK,HOMEWORK_EN} from '../src/footbridge-energetics.mjs';
 import {EnergeticsGuided} from '../src/energetics-guided.mjs';
-import {recordPart1} from '../src/energetics-report.js';
+import {recordPart1,capturePracticeEvidence,newPracticeRecord} from '../src/energetics-report.js';
 import {setLanguage} from '../src/i18n.mjs';
 
 test('academic report flows on A4, contains both statements and only requested displacements',async()=>{
@@ -18,15 +18,20 @@ test('academic report flows on A4, contains both statements and only requested d
   target.getContext=()=>c;target.toDataURL=(type)=>{if(target.width===1240&&target.height===1754)pages.push(drawn.length);return 'data:image/jpeg;base64,/9j/2Q==';};return target;
  }};
  try{
-  const g=new EnergeticsGuided(),record={group:'B',names:['Ana Pérez'],email:'ana@gmail.com',started:'2026-12-03',part1:{},deformedViews:{I:{model:'data:image/jpeg;base64,/9j/2Q==',amplification:3},II:{model:'data:image/jpeg;base64,/9j/2Q==',amplification:5}}};
+  const g=new EnergeticsGuided(),record={group:'B',names:['Ana Pérez'],email:'ana@gmail.com',started:'2026-12-03',part1:{},evidence:[{label:'I · PTV · realAxials',part:'I',stage:'realAxials',method:'PTV',view:'data:image/jpeg;base64,/9j/2Q=='}],deformedViews:{I:{model:'data:image/jpeg;base64,/9j/2Q==',amplification:3},II:{model:'data:image/jpeg;base64,/9j/2Q==',amplification:5}}};
   for(let j=0;j<20&&g.stage!=='complete';j++){if(g.review)g.next();else g.completeCurrentStage();recordPart1(record,g);}
   const large=new FootbridgePractice();while(!large.done)assert.ok(large.teacherPass());
   for(const lang of ['es','en']){
    drawn.length=0;pages.length=0;setLanguage(lang,{persist:false});
    const pdf=await buildPracticePDF(record,large,{logoURL:'logo.jpg'});
    const text=drawn.map(t=>t.v).join(' ');
-   assert.ok(pdf.size>500);assert.ok(pages.length>=3&&pages.length<=7,'Unexpected page count '+pages.length);
-   assert.doesNotMatch(text,/IMIS-Lab|IMIS.lab/i);
+   assert.ok(pdf.size>500);assert.ok(pages.length>=3&&pages.length<=10,'Unexpected page count '+pages.length);
+   assert.doesNotMatch(text,/IMIS-Lab|IMIS.lab|Clapeyron/i);
+   assert.match(text,/enriquegm@ugr\.es/);
+   assert.match(text,lang==='es'?/conservación de la energía/:/conservation of energy/);
+   assert.match(text,lang==='es'?/Registro gráfico de la práctica/:/Graphical record of the exercise/);
+   assert.match(text,/U10/);assert.match(text,/B41/);
+   assert.equal(HOMEWORK.length,4);assert.equal(HOMEWORK_EN.length,4);
    assert.match(text,lang==='es'?/Proyecto de Innovación Docente/:/Teaching Innovation Project/);
    assert.match(text,lang==='es'?/Enunciado/:/Problem statement/);
    assert.match(text,lang==='es'?/Se pide/:/Required/);
@@ -37,4 +42,18 @@ test('academic report flows on A4, contains both statements and only requested d
    assert.match(REPORT_FONT,/Arial Narrow/);
   }
  }finally{setLanguage('es',{persist:false});globalThis.document=realDocument;globalThis.Image=realImage;}
+});
+
+test('validated stages retain actual application captures and queue first-person views',()=>{
+ const record=newPracticeRecord(['Ana Pérez'],'ana@gmail.com',true,'B');
+ const queue=[],menu={practiceRecord:record,app:{},energyGuide:{objective:{method:'PTV'},canDeform:false},repaint(){},canvas:{toDataURL:()=> 'data:image/jpeg;base64,/9j/2Q=='},queueStudentView:item=>queue.push(item)};
+ capturePracticeEvidence(menu,'I · realAxials');
+ capturePracticeEvidence(menu,'I · PTV · realAxials');
+ assert.equal(record.evidence.length,1);
+ assert.equal(record.evidence[0].stage,'realAxials');
+ assert.ok(record.evidence[0].panel);
+ assert.equal(queue.length,2);
+ menu.energyGuide.canDeform=true;capturePracticeEvidence(menu,'I · displacement');
+ assert.equal(record.evidence.length,2);
+ assert.equal(record.deformedViews.I,record.evidence[1]);
 });

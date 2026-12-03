@@ -1068,6 +1068,9 @@ export class StructuralXRControls {
   captureQueuedStudentView(){
     const queue=this.studentViewQueue;if(!queue?.length)return;
     const item=queue.shift();if(this.practiceRecord!==item.record)return;
+    // Avoid labelling a later state as the earlier validated step if several
+    // commands were issued before a frame could be rendered.
+    if(queue.some(next=>next.record===item.record))return;
     let url=null;try{url=captureStudentView(this.app);}catch{}
     if(item.entry&&url)item.entry.view=url;
   }

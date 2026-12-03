@@ -1,7 +1,7 @@
-import {getLanguage,languageLocale,keepCanvasTextLiteral,translate} from './i18n.mjs';
-import {FOOTBRIDGE,HOMEWORK} from './footbridge-energetics.mjs';
+import {getLanguage,languageLocale,keepCanvasTextLiteral} from './i18n.mjs';
+import {FOOTBRIDGE,HOMEWORK,HOMEWORK_EN} from './footbridge-energetics.mjs';
 import {ENERGETICS_SMALL} from './energetics-practice.mjs';
-import {paintEnergyDiagram} from './energetics-xr-view.mjs';
+import {paintEnergyDiagram,paintFootbridgePlan} from './energetics-xr-view.mjs';
 import {paintFootbridgeContext} from './footbridge-context.js';
 import {jpegPagesToPDF} from './practice-pdf.mjs';
 
@@ -105,7 +105,7 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.91,s
   const amp=selected.amplification;
   const caption=bi('Figura '+number+'. Configuración deformada del estado real. ','Figure '+number+'. Deformed configuration under actual loads. ')+
    (finite(amp)?bi('Factor gráfico de amplificación: ','Graphical amplification factor: ')+fmt(amp,1)+'.':bi('Desplazamientos amplificados para facilitar su visualización.','Displacements magnified for clarity.'));
-  await figure(selected.model??selected.view,caption,330);
+  await figure(selected.model??selected.view??selected.panel,caption,330);
  }
  const p=record.part1??{};
  page();
@@ -175,6 +175,9 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.91,s
  }
  y=start+gridH;
  paragraph(bi('Figura 3. Secuencia de transformación de la sobrecarga superficial en fuerzas nodales. La componente longitudinal se distribuye con el mismo criterio tributario.','Figure 3. Sequence transforming the area imposed load into nodal forces. The longitudinal component is distributed using the same tributary-width criterion.'),{size:22,color:GRAY,gap:12});
+ const plan=document.createElement('canvas');plan.width=1600;plan.height=460;
+ paintFootbridgePlan(plan.getContext('2d'),FOOTBRIDGE);
+ await figure(plan.toDataURL('image/png'),bi('Figura 4. Alzado de la celosía lateral. Geometría, apoyos y numeración de los 22 nudos y las 41 barras.','Figure 4. Side truss elevation. Geometry, supports and identification of all 22 nodes and 41 members.'),305);
  sub(bi('Se pide','Required'));
  task('a','Determinar la carga lineal sobre cada celosía y obtener las componentes nodales equivalentes en los nudos extremos e interiores. Establecer los apoyos y calcular los axiles reales mediante el modelo matricial.','Determine the line load on each truss and equivalent nodal force components at end and interior nodes. Establish the supports and calculate actual axial forces using the matrix model.');
  task('b','Definir una fuerza virtual unitaria que permita determinar el desplazamiento vertical u_z(L05). Obtener los axiles virtuales correspondientes.','Define a unit virtual force for determining vertical displacement u_z(L05). Obtain the corresponding virtual axial forces.');
@@ -190,15 +193,49 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.91,s
   table([bi('Barra','Member'),bi('Nudos','Nodes'),'L (m)','A (cm²)','N (kN)','n','a (kN)','b'],large.rows().map(r=>[r.id,r.i+'–'+r.j,fmt(r.L),fmt(r.A*1e4),fmt(r.N),fmt(r.n,5),fmt(r.a),fmt(r.b,5)]),[100,176,112,118,145,128,150,131],{rowHeight:30,keepTogether:true});
   if(large.done){
    formula('u_z(L05) = '+fmt(large.answers.z,5)+' mm     ·     uₓ(U03) = '+fmt(large.answers.x,5)+' mm');
-   if(!interim)await deformation('II','4');
+   if(!interim)await deformation('II','5');
   }
  }
  if(!interim){
-  heading(bi('4. Ejercicios complementarios y entrega','4. Additional exercises and submission'),{major:true});
-  paragraph(bi('Para afianzar los conceptos, resolver individualmente o en grupo, según las indicaciones del profesorado, los siguientes apartados. La verificación energética se basa en el teorema de Clapeyron para cargas estáticas aplicadas gradualmente:','To consolidate the concepts, complete the following questions individually or in groups, as instructed by the teaching staff. Energy verification is based on Clapeyron’s theorem for gradually applied static loads:'));
-  formula('U = ½ Σ (Fₓ uₓ + F_z u_z)');
-  for(let k=0;k<HOMEWORK.length;k++)paragraph((k+1)+'. '+(en?translate(HOMEWORK[k],'en'):HOMEWORK[k]),{indent:20,gap:9});
-  paragraph(bi('Entrega: desarrollo de las expresiones, estados auxiliares, tablas de Excel, unidades, convenio de signos y discusión razonada de los resultados. Para la comprobación energética de la pasarela se utilizará el archivo CSV de cargas y desplazamientos nodales adjunto al guion.','Submission: derivations, auxiliary load cases, Excel tables, units, sign convention and reasoned discussion. Use the separate CSV of footbridge nodal loads and displacements for the energy verification.'),{bold:true,size:24});
+  const captions={
+   loads:['Cargas nodales equivalentes','Equivalent nodal loads'],
+   realAxials:['Axiles del estado real','Actual axial forces'],
+   virtualLoad:['Definición de la carga virtual','Definition of the virtual load'],
+   virtualAxials:['Axiles del estado virtual','Virtual axial forces'],
+   castLoad:['Definición de la carga P','Definition of load P'],
+   castAxials:['Coeficientes de Castigliano','Castigliano coefficients'],
+   displacement:['Desplazamiento validado','Validated displacement'],
+   real:['Estado real','Actual load case'],
+   virtual:['Estado virtual','Virtual load case'],
+   parameter:['Estado paramétrico','Parametric load case'],
+   answerZ:['Desplazamiento vertical por PTV','Vertical displacement using PVW'],
+   answerX:['Desplazamiento horizontal por Castigliano','Horizontal displacement using Castigliano']
+  };
+  const evidence=(record.evidence??[]).filter(entry=>captions[entry.stage??entry.label?.split(' · ').at(-1)]&&(entry.view||entry.model||entry.panel));
+  if(evidence.length){
+   heading(bi('4. Registro gráfico de la práctica','4. Graphical record of the exercise'),{major:true,keep:440});
+   paragraph(bi('Capturas automáticas de los estados validados en StrucVerse. Se muestra la perspectiva virtual cuando está disponible y, en su defecto, la vista del modelo o del panel de la aplicación.','Automatic captures of the validated stages in StrucVerse. The virtual viewpoint is shown when available; otherwise, the model or application panel is shown.'),{size:24});
+   const cellW=(CW-22)/2,cellH=395;
+   for(let j=0;j<evidence.length;j+=2){
+    ensure(cellH);const rowY=y;
+    for(const [k,entry] of evidence.slice(j,j+2).entries()){
+     const stage=entry.stage??entry.label.split(' · ').at(-1),part=entry.part??entry.label.split(' · ')[0],method=entry.method;
+     const xx=M+k*(cellW+22),image=entry.view||entry.model||entry.panel;
+     if(!await picture(image,xx,rowY,cellW,330))continue;
+     const title=bi('Parte ','Part ')+part+' · '+bi(...captions[stage])+(stage==='displacement'&&method?' ('+(method==='PTV'?bi('PTV','PVW'):method)+')':'');
+     font(22,true);c.fillStyle=INK;c.fillText(title,xx,rowY+354,cellW);
+     font(20);c.fillStyle=GRAY;c.fillText(entry.view?bi('Vista virtual del estudiante','Student virtual viewpoint'):entry.model?bi('Vista del modelo','Model view'):bi('Panel de la aplicación','Application panel'),xx,rowY+378,cellW);
+    }
+    y=rowY+cellH;
+   }
+  }
+  heading(bi('5. Ejercicios complementarios y entrega','5. Additional exercises and submission'),{major:true});
+  paragraph(bi('Resolver las siguientes cuestiones a partir de las tablas de resultados incluidas en el guion y los archivos CSV adjuntos. No es necesario volver a utilizar la aplicación. Para cargas estáticas aplicadas gradualmente, el principio de conservación de la energía exige que el trabajo de las fuerzas exteriores sea igual a la energía de deformación almacenada.','Answer the following questions using the result tables in the handout and the attached CSV files. There is no need to reopen the app. For gradually applied static loads, the principle of conservation of energy requires the work of external forces to equal the stored strain energy.'));
+  formula('U = Σ Nᵢ² Lᵢ / (2 Eᵢ Aᵢ) = ½ Σ (Fₓ uₓ + F_z u_z)');
+  formula('ΔLᵢ = Nᵢ Lᵢ / (Eᵢ Aᵢ)');
+  const questions=en?HOMEWORK_EN:HOMEWORK;
+  for(let k=0;k<questions.length;k++)paragraph((k+1)+'. '+questions[k],{indent:20,gap:9});
+  paragraph(bi('Entrega: enviar por correo electrónico el guion de la práctica con las respuestas desarrolladas a enriquegm@ugr.es. Incluir la identificación del grupo y sus integrantes, las expresiones utilizadas, los cálculos, las unidades y una breve interpretación de los resultados.','Submission: email the practice handout with your worked answers to enriquegm@ugr.es. Include the class group and its members, the expressions used, calculations, units and a brief interpretation of the results.'),{bold:true,size:24});
  }
  pages.push(encode());return jpegPagesToPDF(pages,Math.round(W*scale),Math.round(H*scale));
 }

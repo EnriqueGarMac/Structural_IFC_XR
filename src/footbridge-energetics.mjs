@@ -15,12 +15,16 @@ export function makeFootbridge(){
 export const FOOTBRIDGE=makeFootbridge();
 const clone=ls=>ls.map(l=>({...l}));
 export const HOMEWORK=[
- 'Parte I: calcula el desplazamiento horizontal de D mediante PTV. Dibuja el estado virtual y justifica el signo.',
- 'Parte I: determina la energía axial de las barras 2 y 5 y la energía total. Expresa los resultados en J.',
- 'Parte II: calcula u_z(L03) y u_x(U07), eligiendo un método energético. Incluye el estado auxiliar y la tabla de contribuciones.',
- 'Parte II: calcula la energía de deformación de B09 y B10, identifica la barra con mayor energía y su porcentaje de U total.',
- 'Parte II: verifica el teorema de Clapeyron para carga estática aplicada gradualmente: U = 1/2 Σ(Fx ux + Fz uz). Usa N, L, E, A y desplazamientos reales. Expresa ambas energías en J y el error relativo.',
- 'Discute las hipótesis de reparto simétrico, nudos articulados y comportamiento elástico lineal. ¿Qué acciones y comprobaciones faltan en una pasarela real?'
+ 'Parte I. Calcula la energía de deformación axial de las barras 2 y 5 y la energía total de las seis barras. Expresa los resultados en J.',
+ 'Parte II. Calcula la variación de longitud de las barras B09 y B10 en el estado real. Expresa el resultado en mm e indica si cada barra se alarga o se acorta.',
+ 'Parte II. Calcula la energía de deformación de cada barra y la energía total. Identifica la barra que almacena más energía y su porcentaje respecto del total.',
+ 'Parte II. Verifica el principio de conservación de la energía comparando la energía de deformación total con el trabajo de las fuerzas exteriores aplicadas gradualmente. Utiliza las tablas de axiles y de cargas y desplazamientos nodales adjuntas. Expresa ambas magnitudes en J y calcula su diferencia relativa.'
+];
+export const HOMEWORK_EN=[
+ 'Part I. Calculate the axial strain energy of members 2 and 5 and the total strain energy of the six members. Express the results in J.',
+ 'Part II. Calculate the change in length of members B09 and B10 under actual loads. Express the results in mm and state whether each member elongates or shortens.',
+ 'Part II. Calculate the strain energy of each member and the total strain energy. Identify the member storing the most energy and its percentage of the total.',
+ 'Part II. Verify the principle of conservation of energy by comparing total strain energy with the work of the gradually applied external forces. Use the attached axial force and nodal load and displacement tables. Express both quantities in J and calculate their relative difference.'
 ];
 export const PRACTICE_GROUPS=['A','B','C'];
 export function validGroup(names,email,group){const ns=names.map(n=>n.trim()).filter(Boolean);return PRACTICE_GROUPS.includes(group)&&ns.length>0&&ns.every(n=>n.split(/\s+/).length>=2)&&/^[a-z0-9._%+-]+@gmail\.com$/i.test(email.trim());}
