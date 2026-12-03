@@ -19,6 +19,9 @@ import {placeModelOnSurface,matchingTablePlane,tableFitSize} from './ar-placemen
 import {ENERGY_INITIAL_SIZE,energySize,energyStickSize,paintEnergyDiagram} from './energetics-xr-view.mjs';
 import {ENERGETICS_SMALL,ENERGETICS_LARGE} from './energetics-practice.mjs';
 import {EnergeticsGuided} from './energetics-guided.mjs';
+import {FOOTBRIDGE,FootbridgePractice,validGroup} from './footbridge-energetics.mjs';
+import {paintFootbridgeContext,CONTEXT_TEXT} from './footbridge-context.js';
+import {newPracticeRecord,recordPart1,capturePracticeEvidence} from './energetics-report.js';
 import {EnergeticsNodeProbe} from './energetics-node-probe.js';
 import {bridgeResultPage} from './bridge-result-table.mjs';
 import {BridgeRoomScan,applyBridgeGapPlacement,bridgeGapFromHitPoints} from './bridge-table-detection.mjs';
@@ -397,11 +400,8 @@ export class StructuralXRControls {
     // rather than grabbing the entire model. Loads are entered in the XR menu.
     if(this.app.trussExperience?.active){
       const hit=this.app.trussExperience.pick(this._ray(controller));
-      if(this.page==='ptv'&&this.ptvQuiz.part===1&&this.energyGuide?.loading&&!this.ptvIntro){
-        if(hit?.kind==='node'&&this.energyGuide.selectNode(hit.id)){
-          this.app.trussExperience.energeticsVisual.loads=true;
-          this.syncGuidedVisual();
-        }
+      if(this.page==='ptv'&&((this.ptvQuiz.part===1&&this.energyGuide?.loading&&!this.ptvIntro)||(this.ptvQuiz.part===2&&this.largePractice?.choosing&&!this.ptvIntro))){
+        if(hit?.kind==='node')this.selectPracticeNode(hit.id);
         return;
       }
       if(hit){
@@ -570,6 +570,8 @@ export class StructuralXRControls {
       btn('ptv-open','03 · MÉTODOS ENERGÉTICOS · DOS PARTES',38,825,692,95,true);
       txt('Un alumno en Quest; tres calculan y debaten en móvil.',38,957,18,'#b0d5d8');
       btn('teacher-toggle',app.teacherMode?.enabled?'DESACTIVAR MODO PROFESOR':'MODO PROFESOR',38,995,692,63,Boolean(app.teacherMode?.enabled));
+    }else if(this.page==='energy-group'){
+      this.paintPracticeGroup(btn,txt);
     }else if(this.page==='teacher-login'){
       btn('teacher-cancel','‹ Volver',38,117,230,66);
       txt('MODO PROFESOR',38,230,30,'#8ce9da');
@@ -581,15 +583,17 @@ export class StructuralXRControls {
       txt(this.teacherError??'',38,925,22,'#ffb79b');
       btn('teacher-unlock','ACTIVAR MODO PROFESOR',38,980,692,72,true);
     }else if(this.page==='ptv'){
-      const quiz=this.ptvQuiz,q=quiz.current,model=quiz.part===2?ENERGETICS_LARGE:ENERGETICS_SMALL;
+      const quiz=this.ptvQuiz,q=quiz.current,model=quiz.part===2?FOOTBRIDGE:ENERGETICS_SMALL;
       btn('back','‹ Recursos docentes',38,117,310,64);
       if(!this.ptvIntro&&!quiz.done)btn('ptv-statement','VER ENUNCIADO',422,117,308,64);
       txt('PARTE '+(quiz.part===2?'II · COMPUTACIONAL':'I · RESOLUCIÓN MANUAL'),38,213,24,'#8ce9da');
-      if(!this.ptvIntro&&!quiz.done){
+      if(!this.ptvIntro&&!quiz.done&&!this.largePractice?.done){
         btn(app.teacherMode?.enabled?'ptv-teacher-skip':'teacher-toggle',app.teacherMode?.enabled?'PROF. · PASAR':'MODO PROFESOR',502,190,228,42,Boolean(app.teacherMode?.enabled));
       }
       paintEnergyDiagram(c,model,{x:38,y:238,w:692,h:300});
-      if(this.ptvIntro){
+      if(quiz.part===2&&this.largePractice){
+        this.paintLargeStage(btn,txt);
+      }else if(this.ptvIntro){
         const lines=quiz.part===2?[
           'Celosía Pratt · 26 nudos, 49 barras. E = 210 GPa.',
           'Áreas (cm²): cordón inferior 40, superior 30,',
@@ -632,7 +636,7 @@ export class StructuralXRControls {
         }
         btn('ptv-submit','VALIDAR RESPUESTA',38,985,692,65,true);
       }
-      txt(textFit(quiz.part===1?this.energyGuide?.feedback??'':quiz.feedback,65),38,1078,17,'#f4cda1');
+      txt(textFit(quiz.part===1?this.energyGuide?.feedback??'':this.largePractice?.feedback??quiz.feedback,79),38,1078,17,'#f4cda1');
     }else if(this.page==='bridge'){
       const bridge=app.bridgeCompetition;
       btn('back','‹ Volver',38,117,230,66);
@@ -890,6 +894,148 @@ export class StructuralXRControls {
     }
     this.texture.needsUpdate=true;this.dirty=false;
   }
+  paintPracticeGroup(btn,txt){
+    btn('group-cancel','‹ Recursos docentes',38,117,310,64);
+    txt('IDENTIFICACIÓN DEL GRUPO',38,230,30,'#8ce9da');
+    txt('Nombres completos y un correo para recibir el guion.',38,278,20);
+    const fields=this.groupFields??['','','','',''];
+    for(let i=0;i<5;i++){
+      const label=i===4?'Correo electrónico':'Estudiante '+(i+1);
+      const value=fields[i]||label+(i>0&&i<4?' (opcional)':'');
+      btn('group-field:'+i,textFit(value,49),38,302+i*55,692,48,this.groupField===i);
+    }
+    const keys=[...'abcdefghijklmnopqrstuvwxyz0123456789','á','é','í','ó','ú','ü','ñ','@','.','-','_','+',' '];
+    keys.forEach((key,i)=>btn('group-key:'+key,key===' '?'ESP':this.groupShift?key.toUpperCase():key,38+(i%9)*77,592+Math.floor(i/9)*48,70,42));
+    btn('group-shift',this.groupShift?'ABC ✓':'ABC',38,890,164,45,this.groupShift);
+    btn('group-clear','BORRAR',214,890,164,45);
+    btn('group-backspace','⌫',390,890,164,45);
+    if(this.app.teacherMode?.enabled)btn('group-test','PRUEBA',566,890,164,45);
+    txt(textFit(this.groupError??'Los datos solo se usan para generar el documento local.',74),38,952,17,'#f4cda1');
+    btn('group-start','COMENZAR PRÁCTICA',38,980,692,72,true);
+  }
+  beginPractice(names,email){
+    this.practiceRecord=newPracticeRecord(names,email,Boolean(this.app.teacherMode?.enabled));
+    this.largePractice=null;this.energyNodeProbe?.clear();this.ptvQuiz.reset();this.energyGuide=new EnergeticsGuided();this.ptvIntro=true;this.placeMode=false;this.hasPlacedSurface=false;
+    if(this.app.openEnergeticsPart?.(1,{guided:true})===true){
+      this.page='ptv';this.syncGuidedVisual();this.selected='Métodos energéticos · Parte I';
+      this.app.updatePracticeReportButton?.();
+      if(this.session&&this.panel)this.resetPanel();
+    }else this.notice='No se pudo cargar la celosía de la práctica.';
+    this.dirty=true;
+  }
+  selectPracticeNode(id){
+    if(this.page!=='ptv'||this.ptvIntro)return false;
+    if(this.ptvQuiz.part===1&&this.energyGuide.loading&&this.energyGuide.selectNode(id)){this.syncGuidedVisual();return true;}
+    if(this.ptvQuiz.part===2&&this.largePractice?.selectNode(id)){this.syncLargeVisual();return true;}
+    return false;
+  }
+  startFootbridge(){
+    if(this.app.openEnergeticsPart?.(2,{guided:true})!==true){this.notice='No se pudo cargar la pasarela.';return false;}
+    this.ptvQuiz.startPart2();this.largePractice=new FootbridgePractice();this.ptvIntro=true;
+    this.contextStep=0;this.contextPhase=1;this.contextStart=null;this.selected='Métodos energéticos · Parte II';
+    this.syncLargeVisual();return true;
+  }
+  paintLargeStage(btn,txt){
+    const p=this.largePractice,fmt=(n,d=3)=>Number.isFinite(n)?Number(n.toFixed(d)).toLocaleString('es-ES',{useGrouping:false}):'—';
+    if(this.ptvIntro){
+      txt('PASARELA PEATONAL · CONTEXTO',38,567,24,'#8ce9da');
+      txt('30 m de luz · 3 m de ancho · 3 m de canto',38,615,22);
+      txt('Dos cerchas Pratt iguales · 10 paneles de 3 m',38,650,21);
+      txt('E = 210 GPa · A = 40 / 30 / 20 / 25 cm²',38,685,20);
+      txt('IAP-11 §4.1.8 · 5 kN/m² + 10 % longitudinal',38,720,20);
+      txt('PTV: u_z(L05) · Castigliano: u_x(U03)',38,766,23,'#f5d899');
+      txt('Modelo elástico articulado. Solo sobrecarga de uso.',38,814,19);
+      txt('Observa a la derecha la transformación de las cargas.',38,860,19);
+      btn('large-begin','COMENZAR ANÁLISIS',38,960,692,78,true);
+      return;
+    }
+    const headings={real:'1 · ESTADO REAL',realReview:'1 · AXILES REALES',virtual:'2 · PTV: CARGA VIRTUAL',virtualReview:'2 · AXILES VIRTUALES',parameter:'3 · CASTIGLIANO: CARGA P',parameterReview:'3 · AXILES N(P)',answerZ:'4 · DESPLAZAMIENTO PTV',answerX:'5 · DESPLAZAMIENTO CASTIGLIANO',complete:'PRÁCTICA COMPLETADA'};
+    txt(headings[p.stage],38,563,24,'#8ce9da');
+    if(p.stage==='real'){
+      txt('Cargas nodales reales aplicadas automáticamente.',38,630,21);
+      txt('Extremos: Fz −11,25 kN · Fx +1,125 kN',38,685,20);
+      txt('Interiores: Fz −22,5 kN · Fx +2,25 kN',38,720,20);
+      btn('large-calculate','CALCULAR AXILES REALES',38,930,692,88,true);
+    }else if(p.choosing){
+      const virtual=p.stage==='virtual';
+      txt(virtual?'Objetivo: u_z(L05) mediante PTV':'Objetivo: u_x(U03) mediante Castigliano',38,608,22);
+      txt('Selecciona cualquier nudo con el mando derecho.',38,645,20);
+      txt('Nudo: '+(p.node??'—'),38,700,25,'#f5d899');
+      const ds=[['x:1','+X →'],['x:-1','−X ←'],['z:1','+Z ↑'],['z:-1','−Z ↓']];
+      ds.forEach(([key,label],i)=>btn('large-direction:'+key,label,38+(i%2)*357,737+Math.floor(i/2)*68,335,58,p.direction&&key===p.direction.axis+':'+p.direction.sign,Boolean(p.node)));
+      txt(virtual?'Se retiran las cargas reales. Fuerza auxiliar de 1 kN.':'P sustituye una componente existente o se añade.',38,900,18);
+      btn('large-calculate',virtual?'CALCULAR AXILES VIRTUALES':'CALCULAR N(P)',38,973,692,72,true,Boolean(p.node&&p.direction));
+    }else if(p.stage.endsWith('Review')){
+      const real=p.stage==='realReview',virtual=p.stage==='virtualReview',rows=p.real.bars;
+      const pages=Math.ceil(rows.length/7),at=Math.max(0,Math.min(pages-1,p.page));
+      txt('Barra · nudos',50,610,18);txt(real?'N (kN)':virtual?'n (kN)':'a (kN)',470,610,18,'#8ce9da','center');
+      if(!real&&!virtual)txt('b (—)',645,610,18,'#8ce9da','center');
+      rows.slice(at*7,(at+1)*7).forEach((b,i)=>{
+        const idx=at*7+i,y=652+i*40,src=FOOTBRIDGE.bars[idx];
+        txt(b.id+' · '+src.i+'–'+src.j,50,y,19);
+        txt(fmt(real?b.axial_kN:virtual?p.virtual.result.bars[idx].axial_kN:p.coefficients[idx].a,4),470,y,20,'#e7f7fa','center');
+        if(!real&&!virtual)txt(fmt(p.coefficients[idx].b,5),645,y,20,'#e7f7fa','center');
+      });
+      btn('large-prev','‹',38,935,126,48,false,at>0);txt('Página '+(at+1)+' / '+pages,385,959,20,'#d7e9ef','center');btn('large-next-page','›',606,935,124,48,false,at+1<pages);
+      const correct=real||(virtual?p.virtual.correct:p.param.correct);
+      btn('large-continue',!correct?'REPETIR ELECCIÓN':real?'PREPARAR PTV':virtual?'PREPARAR CASTIGLIANO':'CALCULAR EN EXCEL',38,990,692,60,true);
+    }else if(p.stage==='answerZ'||p.stage==='answerX'){
+      const z=p.stage==='answerZ';
+      txt(z?'Introduce u_z(L05) por PTV':'Introduce u_x(U03) por Castigliano',38,608,22);
+      txt('Resultado en mm; signo global según +'+(z?'Z':'X'),38,644,20);
+      txt('RESPUESTA: '+(p.value||'—'),385,690,27,'#f5d899','center');
+      const keys=['1','2','3','4','5','6','7','8','9','-','0','.'];keys.forEach((k,i)=>btn('large-key:'+k,k,38+(i%4)*176,716+Math.floor(i/4)*63,164,56));
+      btn('large-clear','BORRAR',38,908,335,48);btn('large-backspace','⌫',395,908,335,48);
+      btn('large-submit','VALIDAR DESPLAZAMIENTO',38,975,692,72,true);
+    }else if(p.done){
+      txt('¡DESPLAZAMIENTOS VALIDADOS!',38,630,29,'#8ce9da');
+      txt('u_z(L05) = '+fmt(p.answers.z,6)+' mm',38,690,24);
+      txt('u_x(U03) = '+fmt(p.answers.x,6)+' mm',38,735,24);
+      txt('Explora la deformada real, axiles y reacciones.',38,803,21);
+      txt('El guion contiene ejercicios para completar en casa.',38,845,20);
+      btn('large-export','GUION PDF Y TABLAS · CORREO',38,947,692,90,true);
+    }
+  }
+  paintLargeControls(c,btn,txt){
+    const p=this.largePractice;
+    if(this.ptvIntro){
+      const step=this.contextStep??0;
+      txt('DE LA PASARELA AL MODELO',35,55,26,uiColour.accent);
+      paintFootbridgeContext(c,step,this.contextPhase??1);
+      const info=CONTEXT_TEXT[step];txt((step+1)+' / 4 · '+info[0],38,510,25,'#f5d899');
+      txt(info[1],38,575,21);txt(info[2],38,617,21);
+      txt('Reparto idealizado entre las dos cerchas.',38,700,20);
+      txt('No es una verificación completa de proyecto.',38,744,20);
+      btn('context-prev','‹ ANTERIOR',38,835,335,65,false,step>0);
+      btn('context-next','SIGUIENTE ›',395,835,335,65,true,step<3);
+      btn('context-replay','REPETIR ANIMACIÓN',38,920,692,65);
+      return;
+    }
+    if(!p.done&&p.real){
+      btn('large-export','TABLAS PARA EXCEL / CORREO',38,832,692,58,true);
+      txt('El PDF intermedio no incluye desplazamientos resueltos.',38,925,18);
+      txt('Tras descargar, vuelve a la práctica y valida tus cálculos.',38,966,18);
+    }else if(p.done){
+      const current=$('analysis-view')?.value||'deformation';
+      const names={forces:'Axiles',deformation:'Deformada',reactions:'Reacciones',stress:'Tensiones',strain:'Deformación unitaria'};
+      btn('ptv-view','VISTA: '+(names[current]??current),38,832,692,58,true);
+      btn('ptv-vis:reference','GEOMETRÍA ORIGINAL: '+(this.app.trussExperience?.energeticsVisual?.reference!==false?'SÍ':'NO'),38,900,692,58);
+      btn('ptv-amp:-','−',38,968,126,58);
+      txt('Amp. ×'+Number(this.app.trussExperience?.ampFactor??1).toFixed(1),385,997,24,'#edffff','center');
+      btn('ptv-amp:+','+',606,968,124,58);
+      if(current==='deformation')btn('large-inspect','CONSULTA NODAL: '+(p.inspect?'SÍ':'NO'),38,1034,692,48,p.inspect);
+    }
+  }
+  syncLargeVisual(){
+    const p=this.largePractice,lesson=this.app.trussExperience;if(!p||!lesson?.active||!lesson.energeticsVisual)return;
+    const ev=lesson.energeticsVisual,diagram=['realReview','virtualReview'].includes(p.stage);
+    Object.assign(ev,{guided:true,originalLoads:false,guidedAxes:true,guidedSelectedNode:p.choosing?p.node:null,guidedParameter:p.visualParameter(),guidedDiagram:diagram,guidedDeformed:false,loads:true,nodes:true});
+    lesson.previewOnly=!p.done;lesson.selectedNode=p.node;lesson.selectedBarId=null;
+    lesson.loads=p.visualLoads();lesson.ampFactor=p.done?1:0;lesson.mode=p.done?'displacement':'axial';lesson.calculate();
+    if(p.done){this.app.teachingAnalysis?.selectView('deformation');}
+    this.dirty=true;
+  }
+  captureEnergy(label){capturePracticeEvidence(this,label);}
   paintGuidedStage(btn,txt){
     const g=this.energyGuide;if(!g)return;
     const headings={loads:'1 · CARGAS NODALES REALES',realAxials:'2 · AXILES REALES',realReview:'2 · ESTADO REAL VALIDADO',virtualLoad:'3 · CARGA VIRTUAL',virtualAxials:'4 · AXILES VIRTUALES',castLoad:'CASTIGLIANO · CARGA P',castAxials:'CASTIGLIANO · AXILES N(P)',displacement:'5 · DESPLAZAMIENTO',objectiveReview:'5 · DESPLAZAMIENTO VALIDADO',complete:'PARTE I COMPLETADA'};
@@ -958,7 +1104,7 @@ export class StructuralXRControls {
     }
   }
   guidedNodeInspectionActive(){
-    return this.page==='ptv'&&this.ptvQuiz.part===1&&!this.ptvIntro&&Boolean(this.energyGuide?.canInspectNodes)&&Boolean(this.app.trussExperience?.active);
+    return this.page==='ptv'&&!this.ptvIntro&&Boolean(this.app.trussExperience?.active)&&(this.ptvQuiz.part===1?Boolean(this.energyGuide?.canInspectNodes):Boolean(this.largePractice?.done&&this.largePractice.inspect&&$('analysis-view')?.value==='deformation'));
   }
   getEnergyNodeProbe(){
     return this.energyNodeProbe??=new EnergeticsNodeProbe(this.app,()=>this.guidedNodeInspectionActive());
@@ -972,6 +1118,7 @@ export class StructuralXRControls {
     lesson.previewOnly=true;lesson.ampFactor=g.deformed?g.amplification:0;
     lesson.loads=g.visualLoads();lesson.calculate();
     if(!g.canInspectNodes)this.energyNodeProbe?.clear();
+    recordPart1(this.practiceRecord,g);
     this.dirty=true;
   }
   paintGuidedCalculator(btn,txt,g){
@@ -998,6 +1145,7 @@ export class StructuralXRControls {
     const {btn,txt}=this._buttons(c,this.practiceHits);
     const lesson=this.app.trussExperience,ev=lesson?.energeticsVisual;
     const guided=this.ptvQuiz.part===1&&!this.ptvIntro?this.energyGuide:null;
+    if(this.ptvQuiz.part===2&&this.largePractice&&this.ptvIntro){this.paintLargeControls(c,btn,txt);this.practiceTexture.needsUpdate=true;return;}
     if(guided?.calculator){this.paintGuidedCalculator(btn,txt,guided);this.practiceTexture.needsUpdate=true;return;}
     txt('VISUALIZACIÓN',35,55,30,uiColour.accent);
     txt('Controles del modelo · independientes de las preguntas',38,145,20);
@@ -1017,7 +1165,8 @@ export class StructuralXRControls {
       btn('place',this.placeMode?'CANCELAR DETECCIÓN':'COLOCAR SOBRE MESA',38,722,692,64,true,this.hitAvailable);
       txt(this.placeMode?'Apunta a la mesa y pulsa el gatillo derecho.':this.hasPlacedSurface?'Maqueta apoyada sobre la superficie.':'Elige una superficie horizontal.',38,804,19,'#8ce9da');
     }else btn('reset-model','RECENTRAR MODELO',38,722,692,64);
-    if(this.ptvQuiz.part===2){
+    if(this.ptvQuiz.part===2&&this.largePractice){this.paintLargeControls(c,btn,txt);
+    }else if(this.ptvQuiz.part===2){
       const views={forces:'Axiles',deformation:'Desplazamientos',reactions:'Reacciones',stress:'Tensiones',strain:'Deformación unitaria'};
       const current=$('analysis-view')?.value;
       btn('ptv-view','RESULTADO: '+(views[current]??'Axiles'),38,832,692,58,true,Boolean(this.app.teachingAnalysis?.active));
@@ -1050,6 +1199,7 @@ export class StructuralXRControls {
     if(id!=='bridge-sample')this.bridgeExampleArmed=false;
     if(id==='back'){
       if(this.page==='teacher-login'){this.command('teacher-cancel');return;}
+      if(this.page==='energy-group'){this.command('group-cancel');return;}
       if(this.page==='results'&&app.bridgeCompetition?.active){this.page='bridge-report';this.dirty=true;return;}
       if(this.page==='bridge-report'){this.page='bridge';this.dirty=true;return;}
       if(this.page==='placement'&&app.bridgeCompetition?.active){this.page='teaching';this.bridgeScan=false;this.clearScanOverlay();this.dirty=true;return;}
@@ -1064,13 +1214,31 @@ export class StructuralXRControls {
     }
     else if(id==='exit'){this.session?.end();return;}
     else if(id==='ptv-open'||id==='ptv-reset'){
-      this.energyNodeProbe?.clear();this.ptvQuiz.reset();this.energyGuide=new EnergeticsGuided();this.ptvIntro=true;this.placeMode=false;this.hasPlacedSurface=false;
-      if(app.openEnergeticsPart?.(1,{guided:true})===true){
-        this.syncGuidedVisual();
-        this.page='ptv';this.selected='Métodos energéticos · Parte I';
-        if(this.session&&this.panel)this.resetPanel();
+      if(id==='ptv-open'&&this.practiceRecord){
+        const part=this.ptvQuiz.part;
+        const expected=part===2?FOOTBRIDGE.id:ENERGETICS_SMALL.id;
+        if(!app.trussExperience?.active||app.trussExperience.model?.id!==expected){
+          if(app.openEnergeticsPart?.(part,{guided:true})!==true)return;
+          if(part===2)this.syncLargeVisual();else this.syncGuidedVisual();
+        }
+        this.page='ptv';if(this.session&&this.panel)this.resetPanel();
+      }else if(!this.session&&app.requestPracticeGroup){app.requestPracticeGroup((names,email)=>this.beginPractice(names,email));}
+      else {this.groupFields=['','','','',''];this.groupField=0;this.groupError='';this.groupShift=false;this.page='energy-group';}
+    }
+    else if(this.page==='energy-group'&&id.startsWith('group-')){
+      if(id==='group-cancel'){this.page='teaching';this.groupFields=null;}
+      else if(id==='group-test'&&app.teacherMode?.enabled)this.beginPractice(['Grupo de prueba'],'prueba@example.invalid');
+      else if(id==='group-start'){
+        const fields=this.groupFields??[];
+        if(validGroup(fields.slice(0,4),fields[4]??''))this.beginPractice(fields.slice(0,4),fields[4]);
+        else this.groupError='Introduce nombres y apellidos completos y un correo válido.';
+      }else if(id.startsWith('group-field:'))this.groupField=Number(id.slice(12));
+      else if(id==='group-shift')this.groupShift=!this.groupShift;
+      else if(id==='group-clear')this.groupFields[this.groupField]='';
+      else if(id==='group-backspace')this.groupFields[this.groupField]=this.groupFields[this.groupField].slice(0,-1);
+      else if(id.startsWith('group-key:')){
+        const key=id.slice(10);if(this.groupFields[this.groupField].length<100)this.groupFields[this.groupField]+=this.groupShift?key.toUpperCase():key;this.groupShift=false;this.groupError='';
       }
-      else this.notice='No se pudo cargar la celosía de la práctica.';
     }
     else if(id==='teacher-toggle'){
       if(app.teacherMode?.enabled)app.teacherMode.lock();
@@ -1094,16 +1262,31 @@ export class StructuralXRControls {
     }
     else if(id==='ptv-teacher-skip'){
       if(!app.teacherMode?.enabled||this.page!=='ptv'||this.ptvIntro||this.ptvQuiz.done)return;
+      if(this.practiceRecord)this.practiceRecord.teacher=true;
       if(this.ptvQuiz.part===1){
         if(this.energyGuide.review)this.command('guide-next');
-        else if(this.energyGuide.completeCurrentStage())this.syncGuidedVisual();
-      }else{
-        const q=this.ptvQuiz.current;
-        if(q){this.ptvQuiz.value=String(q.kind==='choice'?q.answer:q.expected);this.command('ptv-submit');}
-      }
+        else {const stage=this.energyGuide.stage;if(this.energyGuide.completeCurrentStage()){this.syncGuidedVisual();this.captureEnergy('I · '+stage);}}
+      }else if(this.largePractice){const p=this.largePractice,stage=p.stage;if(p.teacherPass()){this.syncLargeVisual();if(!stage.endsWith('Review'))this.captureEnergy('II · '+stage);}}
     }
     else if(id==='ptv-begin'){this.ptvIntro=false;}
     else if(id==='ptv-statement'){this.ptvIntro=true;if(this.energyGuide)this.energyGuide.calculator=false;}
+    else if(this.page==='ptv'&&this.ptvQuiz.part===2&&this.largePractice&&(id.startsWith('large-')||id.startsWith('context-'))){
+      const p=this.largePractice;
+      if(id==='large-begin'){this.ptvIntro=false;this.captureEnergy('II · Contexto de cargas');}
+      else if(id==='context-next'||id==='context-prev'){this.contextStep=clamp((this.contextStep??0)+(id==='context-next'?1:-1),0,3);this.contextStart=null;this.contextManual=true;}
+      else if(id==='context-replay'){this.contextStep=0;this.contextStart=null;this.contextManual=false;}
+      else if(id==='large-calculate'){const stage=p.stage;if(p.calculate()){this.syncLargeVisual();if(stage==='real'||p.virtual?.correct&&stage==='virtual'||p.param?.correct&&stage==='parameter')this.captureEnergy('II · '+stage);}}
+      else if(id.startsWith('large-direction:')){const [axis,sign]=id.slice(16).split(':');if(p.choose(axis,Number(sign)))this.syncLargeVisual();}
+      else if(id==='large-continue'){if(p.next())this.syncLargeVisual();}
+      else if(id==='large-prev')p.page=Math.max(0,p.page-1);
+      else if(id==='large-next-page')p.page=Math.min(Math.ceil(FOOTBRIDGE.bars.length/7)-1,p.page+1);
+      else if(id.startsWith('large-key:')&&p.value.length<14)p.value+=id.slice(10);
+      else if(id==='large-clear')p.value='';
+      else if(id==='large-backspace')p.value=p.value.slice(0,-1);
+      else if(id==='large-submit'){const stage=p.stage;if(p.submit()){this.syncLargeVisual();this.captureEnergy('II · '+stage);}}
+      else if(id==='large-inspect'){p.inspect=!p.inspect;if(!p.inspect)this.energyNodeProbe?.clear();}
+      else if(id==='large-export'){if(this.session){const s=this.session;s.end().then(()=>app.openEnergeticsReport?.());}else app.openEnergeticsReport?.();}
+    }
     else if(id.startsWith('guide-')&&this.ptvQuiz.part===1&&!this.ptvIntro){
       const g=this.energyGuide;if(!g)return;
       if(id.startsWith('guide-P:')){const [axis,sign]=id.slice(8).split(':');if(g.chooseParameter(axis,Number(sign)))this.syncGuidedVisual();}
@@ -1112,10 +1295,10 @@ export class StructuralXRControls {
       else if(id==='guide-calc-close')g.calculator=false;
       else if(id==='guide-calc-open'&&g.field)g.calculator=true;
       else if(id==='guide-save'){if(g.save())this.syncGuidedVisual();}
-      else if(id==='guide-verify'){if(g.verify())this.syncGuidedVisual();}
+      else if(id==='guide-verify'){const stage=g.stage,method=g.objective.method;if(g.verify()){this.syncGuidedVisual();this.captureEnergy('I · '+method+' · '+stage);}}
       else if(id==='guide-next'){
         if(g.stage==='complete'){
-          if(app.openEnergeticsPart?.(2)===true){this.ptvQuiz.startPart2();this.ptvIntro=true;this.selected='Métodos energéticos · Parte II';}
+          if(this.startFootbridge()){this.contextManual=false;}
           else g.feedback='No se pudo cargar la Parte II.';
         }else if(g.next())this.syncGuidedVisual();
       }else if(id==='guide-view'&&g.canVirtualDiagram){g.view=g.view==='real'?'virtual':'real';g.deformed=false;this.syncGuidedVisual();}
@@ -1669,6 +1852,12 @@ export class StructuralXRControls {
       }
     }
     this.xrFrameCount++;
+    if(this.page==='ptv'&&this.ptvIntro&&this.ptvQuiz.part===2&&this.largePractice){
+      if(this.contextStart==null)this.contextStart=time;
+      const elapsed=Math.max(0,time-this.contextStart);
+      if(!this.contextManual)this.contextStep=Math.min(3,Math.floor(elapsed/4200));
+      this.contextPhase=.7+.3*Math.sin(elapsed*.005)**2;
+    }
     if(this.xrFrameCount%10===0)this.dirty=true;
     this.locatePanel();
     this.updateHitTesting(frame);

@@ -31,7 +31,7 @@ export function paintEnergyDiagram(c,model,{x=38,y=220,w=692,h=310}={}){
     const [px,py]=point(n);
     c.fillStyle='#e2f5f4';c.beginPath();c.arc(px,py,small?3.5:2,0,Math.PI*2);c.fill();
     if(n.fixX||n.fixZ){line([px,py+4],[px-9,py+16],'#a0c4c6',1.5);line([px-9,py+16],[px+9,py+16],'#a0c4c6',1.5);line([px+9,py+16],[px,py+4],'#a0c4c6',1.5);}
-    if(small||['L00','L06','L12','U06','U09'].includes(n.id))text(n.id,px+9,py+(small?-13:25),'#e7f7fa',small?17:13,'left');
+    if(small||['L00','L05','L06','L10','L12','U03','U06','U07','U09'].includes(n.id))text(n.id,px+9,py+(small?-13:25),'#e7f7fa',small?17:13,'left');
   }
   const dim=(u,v,label,vertical=false)=>{line(u,v,'#e1c78d',1.2);for(const q of [u,v])line(vertical?[q[0]-5,q[1]]:[q[0],q[1]-5],vertical?[q[0]+5,q[1]]:[q[0],q[1]+5],'#e1c78d',1.2);text(label,(u[0]+v[0])/2+(vertical?19:0),(u[1]+v[1])/2+(vertical?0:11),'#e1c78d',16);};
   if(small){
@@ -51,8 +51,8 @@ export function paintEnergyDiagram(c,model,{x=38,y=220,w=692,h=310}={}){
     dim([dx,C[1]],[dx,B[1]],'4 m',true);dim([dx,B[1]],[dx,A[1]],'4 m',true);
   }else{
     for(const l of model.loads){const q=point(nodes.get(l.nodeId)),norm=Math.hypot(l.fx_kN,l.fz_kN);if(norm)arrow([q[0]-22*l.fx_kN/norm,q[1]+22*l.fz_kN/norm],q);}
-    dim([sx,sy+27],[sx+model.span_m*scale,sy+27],'36 m = 12 × 3 m');
-    dim([sx+model.span_m*scale+27,sy-model.height_m*scale],[sx+model.span_m*scale+27,sy],'4 m',true);
+    dim([sx,sy+27],[sx+model.span_m*scale,sy+27],model.span_m+' m = '+(model.span_m/3)+' × 3 m');
+    dim([sx+model.span_m*scale+27,sy-model.height_m*scale],[sx+model.span_m*scale+27,sy],model.height_m+' m',true);
   }
   c.restore();
 }

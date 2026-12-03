@@ -587,6 +587,7 @@ export class StructuralScene {
       return;
     }
     if(this.trussExperience?.active){
+      if(this.desktopQuestPreview&&this.xrControls?.page==='ptv')return;
       const selected=this.trussExperience.pick(this.pickRaycaster);
       if(selected?.kind==='node')this.trussExperience.selectNode(selected.id);
       else if(selected?.kind==='bar')this.trussExperience.selectBar(selected.id);

@@ -276,12 +276,12 @@ export class TrussExperience {
       marker.visible=ev?.nodes!==false||Boolean(ev?.guided&&isSelected);
       this.root.add(marker);if(marker.visible)this.pickNodes.push(marker);
       if(ev?.guided&&isSelected)drawGuidedSelection(this.root,{...p,id:node.id});
-      if(ev?.labels&&(this.model.nodes.length<=5||['L00','L06','L12','U06','U08'].includes(node.id))){
+      if(ev?.labels&&(this.model.nodes.length<=5||['L00','L05','L06','L10','L12','U03','U06','U07','U08'].includes(node.id))){
         const sprite=energyLabel(node.id,marker.position.clone().add(new THREE.Vector3(.22,0,.32)),.30);
         if(sprite)this.root.add(sprite);
       }
       // Transparent, slightly larger hit target improves Quest controller and mobile touch.
-      const hitMesh=new THREE.Mesh(new THREE.SphereGeometry(.31,12,8),
+      const hitMesh=new THREE.Mesh(new THREE.SphereGeometry(this.model.id==='footbridge'?.55:.31,12,8),
         new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,
           opacity:.006,depthTest:false,depthWrite:false}));
       hitMesh.position.copy(marker.position);

@@ -249,7 +249,7 @@
       </div>
     </aside>
     <section class="viewer-pane">
-      <header class="topbar"><div class="topbar-title"><strong>Visor estructural</strong><span>Espacio de análisis</span></div><button type="button" id="quest-desktop-open" aria-pressed="false" aria-controls="quest-desktop-panel" title="Usar el menú Quest con ratón, sin visor ni extensión">Simular Quest en PC</button><button type="button" id="teacher-mode-toggle" class="teacher-mode-button" aria-pressed="false">Modo profesor</button><span class="top-status" id="xr-status">Realidad virtual y mixta</span></header>
+      <header class="topbar"><div class="topbar-title"><strong>Visor estructural</strong><span>Espacio de análisis</span></div><button type="button" id="quest-desktop-open" aria-pressed="false" aria-controls="quest-desktop-panel" title="Usar el menú Quest con ratón, sin visor ni extensión">Simular Quest en PC</button><button type="button" id="teacher-mode-toggle" class="teacher-mode-button" aria-pressed="false">Modo profesor</button><button type="button" id="energy-report-open" class="teacher-mode-button" hidden>Guion PDF</button><span class="top-status" id="xr-status">Realidad virtual y mixta</span></header>
       <div class="stage" id="stage">
         <video id="webcam" playsinline muted autoplay></video>
         <div class="canvas-wrap" id="canvas-wrap"></div>
@@ -397,6 +397,22 @@
       <p id="teacher-mode-error" role="alert"></p>
       <div class="teacher-mode-actions"><button type="button" id="teacher-mode-cancel" class="secondary-btn">Cancelar</button><button type="submit" class="secondary-btn teaching-primary">Activar</button></div>
     </form>
+  </dialog>
+  <dialog id="energy-registration-dialog" class="teacher-mode-dialog" aria-labelledby="energy-register-title">
+    <form id="energy-registration">
+      <h2 id="energy-register-title">Identificación del grupo</h2><p>El guion se genera en este navegador. Los datos no se envían a ningún servidor.</p>
+      <label>Estudiante 1 · nombre y apellidos<input data-member required autocomplete="off"></label>
+      <label>Estudiante 2 · opcional<input data-member autocomplete="off"></label>
+      <label>Estudiante 3 · opcional<input data-member autocomplete="off"></label>
+      <label>Estudiante 4 · opcional<input data-member autocomplete="off"></label>
+      <label>Correo electrónico<input id="energy-group-email" type="email" required></label>
+      <p id="energy-register-error" role="alert"></p>
+      <div class="teacher-mode-actions"><button type="button" id="energy-register-cancel" class="secondary-btn">Cancelar</button><button type="submit" class="secondary-btn teaching-primary">Comenzar</button></div>
+    </form>
+  </dialog>
+  <dialog id="energy-report-dialog" class="teacher-mode-dialog">
+    <h2>Guion de prácticas · PDF y tablas</h2><p id="energy-report-status" role="status"></p>
+    <div class="energy-report-actions"><button type="button" id="energy-pdf-download" class="secondary-btn teaching-primary" disabled>Descargar PDF</button><button type="button" id="energy-csv-download" class="secondary-btn" disabled>Descargar CSV para Excel</button><button type="button" id="energy-share" class="secondary-btn" disabled>Compartir archivos</button><button type="button" id="energy-mail" class="secondary-btn" disabled>Abrir correo</button><button type="button" id="energy-report-close" class="secondary-btn">Cerrar / continuar práctica</button></div>
   </dialog>
   <script type="module" src="/src/main.js"></script>
 </body>

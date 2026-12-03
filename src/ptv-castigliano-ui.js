@@ -3,6 +3,7 @@ import {
   evaluateEnergeticsPart1,evaluateEnergeticsPart2,energeticsCSV
 } from './energetics-practice.mjs';
 import {trussGeometry} from './truss-experience.js';
+import {FOOTBRIDGE} from './footbridge-energetics.mjs';
 import {ENERGY_INITIAL_SIZE,energySize} from './energetics-xr-view.mjs';
 
 const $=id=>document.getElementById(id);
@@ -253,7 +254,7 @@ export function setupPTVCastigliano(app=null,{modelLabel=()=>{}}={}){
       return false;
     }
     try{
-      const model=part===1?ENERGETICS_SMALL:ENERGETICS_LARGE;
+      const model=part===1?ENERGETICS_SMALL:guided?FOOTBRIDGE:ENERGETICS_LARGE;
       // Activate the existing lesson/rendering stack rather than changing
       // only the worksheet or relying on a hidden button in Part II.
       if(!app.trussExperience.active)app.startTrussLesson?.();
@@ -273,14 +274,14 @@ export function setupPTVCastigliano(app=null,{modelLabel=()=>{}}={}){
       app.showFrames=false;app.showSupports=false;
       app.showLoads=false;app.showAxes=false;app.hideGround=true;
       app.showStructureOnly=false;
-      lesson.previewOnly=part===1;
-      lesson.ampFactor=part===1?0:1;
+      lesson.previewOnly=part===1||guided;
+      lesson.ampFactor=part===1||guided?0:1;
       lesson.showAxialLabels=false;
       lesson.mode='axial';
       // Previous building results are not valid for this new truss.
       app.setResults(null);
       app.setModel(trussGeometry(model));
-      lesson.setModel(model,{loads:guided&&part===1?[]:model.loads,energeticsVisual:{originalLoads:part===1&&!guided,guided:guided&&part===1,loads:true,
+      lesson.setModel(model,{loads:guided&&part===1?[]:model.loads,energeticsVisual:{originalLoads:part===1&&!guided,guided,loads:true,
         bars:true,nodes:true,supports:true,labels:true,reference:true,thickness:1}});
       lesson.root.visible=true;
       app.arAnchorPoint=anchor??null;
@@ -305,7 +306,7 @@ export function setupPTVCastigliano(app=null,{modelLabel=()=>{}}={}){
       $('sap-state').textContent=part===1?
         'Ejercicio manual · modelo sin resultados visibles':
         'Celosía computacional · resultados por rigidez';
-      if(part===1){
+      if(part===1||guided){
         // No displacements or force legends should give away the manual
         // answer. The underlying numeric solver is used for validation only.
         app.clearTeachingAnalysis?.();
@@ -419,10 +420,12 @@ export function setupPTVCastigliano(app=null,{modelLabel=()=>{}}={}){
   // Same real model loader used by both the worksheet and the XR quiz.
   if(app)app.openEnergeticsPart=(number,options={})=>{
     part=number===2?2:1;reveal=false;persist();
-    $('teaching-picker').hidden=true;render();
+    $('teaching-picker').hidden=true;
+    if(options.guided){root.hidden=false;root.innerHTML='<div class="teaching-active-head"><strong>Práctica guiada · StrucVerse</strong><span>Usa el menú de Quest o su simulación en PC.</span></div><button type="button" class="secondary-btn" id="guided-report">Guion PDF / tablas y correo</button><button type="button" class="secondary-btn" id="guided-restart">Nuevo grupo</button>';root.querySelector('#guided-report').addEventListener('click',()=>app.openEnergeticsReport?.());root.querySelector('#guided-restart').addEventListener('click',()=>app.xrControls.command('ptv-reset'));}else render();
     return showViewer(options);
   };
   start.addEventListener('click',()=>{
+    if(app?.questDesktopPreviewUI&&!app.isXR){app.questDesktopPreviewUI.open();app.xrControls.command('ptv-open');return;}
     $('teaching-picker').hidden=true;render();
     showViewer();
     root.scrollIntoView({behavior:'smooth',block:'start'});

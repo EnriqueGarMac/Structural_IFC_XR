@@ -703,3 +703,5 @@ select:focus-visible,.offset-inputs input:focus-visible{border-color:#267a86}
 #teacher-mode-error{color:#a5362d;min-height:20px}
 .teacher-mode-actions{display:flex;gap:8px;justify-content:flex-end}
 @media(max-width:700px){.teacher-mode-button{font-size:10px;padding:6px}.topbar:has(.teacher-mode-button) .top-status{display:none}}
+
+#energy-registration-dialog{max-height:calc(100vh - 60px);overflow:auto}#energy-register-error{color:#a5362d;min-height:20px}.energy-report-actions{display:grid;gap:8px}.teacher-mode-button[hidden]{display:none}

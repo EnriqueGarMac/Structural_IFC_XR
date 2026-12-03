@@ -10,6 +10,7 @@ import { StructuralScene } from './scene.js';
 import {setupPerformanceBenchmark} from './performance-benchmark-ui.js';
 import {setupQuestDesktopPreview} from './quest-desktop-preview-ui.js';
 import {setupTeacherMode} from './teacher-mode-ui.js';
+import {setupEnergeticsReport} from './energetics-report.js';
 import { readIFC } from './ifc-loader.js';
 import { demoGeometry, demoResults, buildingTeaching } from './demo.js';
 import {roofDemoGeometry,roofDemoResults,ROOF_DEMO,industrialTeaching} from './roof-demo.js';
@@ -29,6 +30,7 @@ const $=(id)=>document.getElementById(id);
 const workspace=setupWorkspaceTabs();
 const app=new StructuralScene($('canvas-wrap'));
 setupTeacherMode(app);
+setupEnergeticsReport(app);
 setupPTVCastigliano(app,{modelLabel:setModelLabel});
 setupPerformanceBenchmark(app);
 setupQuestDesktopPreview(app);
@@ -612,7 +614,7 @@ app.renderer.domElement.addEventListener('pointermove',event=>{
     forceReadout.hidden=false;return;
   }
   if(app.trussExperience?.active){
-    if(app.isXR||!app.showResultInspection){forceReadout.hidden=true;return;}
+    if(app.isXR||!app.showResultInspection||(app.trussExperience.previewOnly&&!app.xrControls.guidedNodeInspectionActive())){forceReadout.hidden=true;return;}
     const rect=app.renderer.domElement.getBoundingClientRect();
     if(rect.width<=0||rect.height<=0)return;
     app.mouse.set((event.clientX-rect.left)/rect.width*2-1,
@@ -698,6 +700,7 @@ app.renderer.domElement.addEventListener('pointerup',event=>{
   if(app.trussExperience?.active){
     const hit=app.trussExperience.pick(app.pickRaycaster);
     if(hit){
+      if(hit.kind==='node'&&app.xrControls.selectPracticeNode(hit.id))return;
       if(hit.kind==='bar')app.trussExperience.selectBar(hit.id);
       else app.trussExperience.selectNode(hit.id);
     }
