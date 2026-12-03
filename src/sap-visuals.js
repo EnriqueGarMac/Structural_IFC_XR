@@ -214,10 +214,11 @@ export class SAPVisuals{
       }
       for(let i=1;i<outline.length;i++)allOutlines.push(outline[i-1],outline[i]);
       allStems.push(...stems);
+      const questPreview=Boolean(this.app.isXR||this.app.desktopQuestPreview);
       if(shouldDrawForceLabel(frameIndex,r.frames.length,
-        {isXR:this.app.isXR,enabled:this.showCharacteristics})&&
+        {isXR:questPreview,enabled:this.showCharacteristics})&&
         typeof document!=='undefined'){
-        for(const p of characteristicStations(stations,this.app.isXR?1:3)){
+        for(const p of characteristicStations(stations,questPreview?1:3)){
           const value=Math.abs(p.value)<1e-9?0:p.value;
           const sign=value>0?'+':'';
           const line='B'+f.id+' '+p.role+' · '+sign+value.toFixed(2)+' '+unit;
