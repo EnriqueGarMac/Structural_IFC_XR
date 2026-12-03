@@ -7,7 +7,8 @@ import {withXRTestMode} from './xr-ab-diagnostics.mjs';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { caseNodes, makeDisplacementSampler, maxDisplacement, selectedLoads, loadMagnitude, analyticalNodePositions, areaEdges } from './results.mjs';
 import { StructuralXRControls } from './xr-controls.js';
-import {isTerrainElement,displayModeVisibility,shouldRenderDeformedLayer} from './view-filters.mjs';
+import {isTerrainElement,displayModeVisibility,shouldRenderDeformedLayer,
+  shouldRenderLoadArrows} from './view-filters.mjs';
 import {makeStructuralGroundGrid,makeColumnFootMarkers} from './ground-reference.js';
 import {makeBeamFieldSampler} from './beam-field.mjs';
 import {sessionOptions} from './xr-session-config.mjs';
@@ -422,6 +423,9 @@ export class StructuralScene {
   updateOverlays(){
     this.clearGroup(this.loadsGroup);this.clearGroup(this.framesGroup);this.clearGroup(this.supportGroup);
     this.loadBatchStats=null;
+    // Keep architectural IFC views clean. In structural/calculation-only
+    // views, restore the requested load symbols without changing the model.
+    this.loadsGroup.visible=shouldRenderLoadArrows(this);
     if(!this.results)return;
     const nodes=caseNodes(this.results,this.caseName,this.offset);
     const size=Math.max(.08,Math.min(.6,(this.maxSize||8)*.028));
@@ -470,8 +474,9 @@ export class StructuralScene {
       }
     }
     this.framesGroup.visible=this.showFrames&&!['modes','buckling'].includes(this.sapVisuals?.view);
-    // Immersive scenes do not inject virtual shadow casters.
-    if(!this.showLoads)return;
+    // Do not generate any load glyphs when the full IFC is visible.
+    // Avoiding this draw work also saves geometry and material allocations.
+    if(!this.loadsGroup.visible)return;
     const glyphs=this.optimizedLoadsEnabled?new LoadGlyphBatch():null;
     // In the buckling view, show the reference loads of the selected mode.
     const buckling=this.sapVisuals?.view==='buckling'?
