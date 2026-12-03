@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {xrSceneInventory} from './xr-scene-inventory.mjs';
 import {XRDrawSampler} from './xr-draw-sampler.mjs';
 import {XRStaticBIMBatch} from './xr-static-bim-batch.js';
+import {LoadGlyphBatch} from './load-glyph-batch.js';
 import {withXRTestMode} from './xr-ab-diagnostics.mjs';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { caseNodes, makeDisplacementSampler, maxDisplacement, selectedLoads, loadMagnitude, analyticalNodePositions, areaEdges } from './results.mjs';
@@ -105,6 +106,8 @@ export class StructuralScene {
     this.xrStaticBatch=new XRStaticBIMBatch(this);
     // Spatially partitioned IFC batches; disable in Quest menu for A/B tests.
     this.xrStaticBatchEnabled=true;
+    // Keep the legacy ArrowHelper representation available for measured A/B.
+    this.optimizedLoadsEnabled=true;this.loadBatchStats=null;
     this._xrPerfStart=0;this._xrPerfFrames=0;
     this.renderer.setAnimationLoop((time,frame)=>{
       if(this.isXR){
@@ -418,6 +421,7 @@ export class StructuralScene {
   }
   updateOverlays(){
     this.clearGroup(this.loadsGroup);this.clearGroup(this.framesGroup);this.clearGroup(this.supportGroup);
+    this.loadBatchStats=null;
     if(!this.results)return;
     const nodes=caseNodes(this.results,this.caseName,this.offset);
     const size=Math.max(.08,Math.min(.6,(this.maxSize||8)*.028));
@@ -468,6 +472,7 @@ export class StructuralScene {
     this.framesGroup.visible=this.showFrames&&!['modes','buckling'].includes(this.sapVisuals?.view);
     // Immersive scenes do not inject virtual shadow casters.
     if(!this.showLoads)return;
+    const glyphs=this.optimizedLoadsEnabled?new LoadGlyphBatch():null;
     // In the buckling view, show the reference loads of the selected mode.
     const buckling=this.sapVisuals?.view==='buckling'?
       this.sapVisuals.activeModes(this.results)[this.sapVisuals.modeIndex]:null;
@@ -484,7 +489,9 @@ export class StructuralScene {
       const tip=new THREE.Vector3(...p.xyz_m).add(new THREE.Vector3(...this.offset));
       const length=this.maxSize*(.08+.1*magnitude/maxP);
       const c=colorMap(magnitude/maxP,this.sapVisuals?.palette);
-      this.loadsGroup.add(new THREE.ArrowHelper(dir,tip.clone().addScaledVector(dir,-length),length,
+      const origin=tip.clone().addScaledVector(dir,-length);
+      if(glyphs)glyphs.addArrow(dir,origin,length,c,length*.28,length*.12);
+      else this.loadsGroup.add(new THREE.ArrowHelper(dir,origin,length,
         c.getHex(),length*.28,length*.12));
     }
     const loads=(reference?this.results.loads.filter(inPattern):selectedLoads(this.results,this.pattern))
@@ -509,14 +516,25 @@ export class StructuralScene {
             const axis=l.dir===4?new THREE.Vector3(1,0,0):l.dir===5?new THREE.Vector3(0,1,0):new THREE.Vector3(0,0,1);
             axis.multiplyScalar(Math.sign(intensity));
             const length=this.maxSize*(.035+.15*Math.abs(intensity)/maxW);
-            const arrow=new THREE.ArrowHelper(axis,base,length,c.getHex(),length*.28,length*.12);
-            this.loadsGroup.add(arrow);arrowCount++;
+            if(glyphs)glyphs.addArrow(axis,base,length,c,length*.28,length*.12);
+            else this.loadsGroup.add(new THREE.ArrowHelper(axis,base,length,
+              c.getHex(),length*.28,length*.12));
+            arrowCount++;
           }
         }
       }
-      if(pts.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-        this.loadsGroup.add(new THREE.LineSegments(g,new THREE.LineBasicMaterial({vertexColors:true,linewidth:3})));}
+      if(pts.length){
+        if(glyphs)glyphs.addLineSegments(pts,colors);
+        else{
+          const g=new THREE.BufferGeometry();
+          g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+          g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+          this.loadsGroup.add(new THREE.LineSegments(g,
+            new THREE.LineBasicMaterial({vertexColors:true,linewidth:3})));
+        }
+      }
     }
+    if(glyphs)this.loadBatchStats=glyphs.build(this.loadsGroup);
   }
   pickElement(evt){
     if(this.isXR||!this.pickStart||Math.hypot(this.pickStart.x-evt.clientX,this.pickStart.y-evt.clientY)>4)return;
