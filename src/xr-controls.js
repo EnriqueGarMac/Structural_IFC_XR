@@ -21,7 +21,7 @@ import {ENERGETICS_SMALL,ENERGETICS_LARGE} from './energetics-practice.mjs';
 import {EnergeticsGuided} from './energetics-guided.mjs';
 import {FOOTBRIDGE,FootbridgePractice,validGroup} from './footbridge-energetics.mjs';
 import {paintFootbridgeContext,CONTEXT_TEXT} from './footbridge-context.js';
-import {newPracticeRecord,recordPart1,capturePracticeEvidence,sendEnergeticsMail} from './energetics-report.js';
+import {newPracticeRecord,recordPart1,capturePracticeEvidence,captureStudentView,sendEnergeticsMail} from './energetics-report.js';
 import {EnergeticsNodeProbe} from './energetics-node-probe.js';
 import {bridgeResultPage} from './bridge-result-table.mjs';
 import {BridgeRoomScan,applyBridgeGapPlacement,bridgeGapFromHitPoints} from './bridge-table-detection.mjs';
@@ -594,7 +594,8 @@ export class StructuralXRControls {
     }else if(this.page==='ptv'){
       const quiz=this.ptvQuiz,q=quiz.current,model=quiz.part===2?FOOTBRIDGE:ENERGETICS_SMALL;
       btn('back','‹ Recursos docentes',38,117,310,64);
-      if(!this.ptvIntro&&!quiz.done)btn('ptv-statement','VER ENUNCIADO',422,117,308,64);
+      if(!this.ptvIntro&&!quiz.done)btn('ptv-statement','ENUNCIADO',355,117,175,64);
+      btn('ptv-capture','CAPTURA '+(this.practiceRecord?.viewCaptures?.length??0)+'/6',540,117,190,64,true,Boolean(this.practiceRecord)&&(this.practiceRecord.viewCaptures?.length??0)<6&&!this.pendingManualCapture);
       txt('PARTE '+(quiz.part===2?'II · COMPUTACIONAL':'I · RESOLUCIÓN MANUAL'),38,213,24,'#8ce9da');
       if(!this.ptvIntro&&!quiz.done&&!this.largePractice?.done){
         btn(app.teacherMode?.enabled?'ptv-teacher-skip':'teacher-toggle',app.teacherMode?.enabled?'PROF. · PASAR':'MODO PROFESOR',502,190,228,42,Boolean(app.teacherMode?.enabled));
@@ -924,7 +925,7 @@ export class StructuralXRControls {
     btn('group-start','COMENZAR PRÁCTICA',260,980,470,72,true);
   }
   beginPractice(names,email){
-    this.practiceRecord=newPracticeRecord(names,email,Boolean(this.app.teacherMode?.enabled));this.mailCode='';this.mailCodeInput='';this.mailBusy=false;
+    this.practiceRecord=newPracticeRecord(names,email,Boolean(this.app.teacherMode?.enabled));this.mailCode='';this.mailCodeInput='';this.mailBusy=false;this.studentViewQueue=[];this.pendingManualCapture=false;
     this.largePractice=null;this.energyNodeProbe?.clear();this.ptvQuiz.reset();this.energyGuide=new EnergeticsGuided();this.ptvIntro=true;this.placeMode=false;this.hasPlacedSurface=false;
     if(this.app.openEnergeticsPart?.(1,{guided:true})===true){
       this.page='ptv';this.syncGuidedVisual();this.selected='Métodos energéticos · Parte I';
@@ -1047,6 +1048,20 @@ export class StructuralXRControls {
     this.dirty=true;
   }
   captureEnergy(label){capturePracticeEvidence(this,label);}
+  queueStudentView(item){(this.studentViewQueue??=[]).push(item);}
+  captureQueuedStudentView(){
+    const queue=this.studentViewQueue;if(!queue?.length)return;
+    const item=queue.shift();if(this.practiceRecord!==item.record){if(item.manual)this.pendingManualCapture=false;return;}
+    let url=null;try{url=captureStudentView(this.app);}catch{}
+    if(item.entry&&url)item.entry.view=url;
+    if(item.manual){this.pendingManualCapture=false;if(url)(item.record.viewCaptures??=[]).push({url,label:item.label});
+      const p=this.ptvQuiz.part===1?this.energyGuide:this.largePractice;if(p)p.feedback=url?'Captura incorporada al guion.':'No se pudo capturar la vista.';this.dirty=true;}
+  }
+  requestStudentCapture(){
+    const record=this.practiceRecord;if(!record||this.pendingManualCapture||(record.viewCaptures?.length??0)>=6)return;
+    this.pendingManualCapture=true;const part=this.ptvQuiz.part,p=part===1?this.energyGuide:this.largePractice;
+    this.queueStudentView({record,manual:true,label:'Parte '+(part===1?'I':'II')+' · '+(p?.stage??'Enunciado')});this.dirty=true;
+  }
   requestEnergyMail(kind){
     if(this.mailBusy)return;
     if(!this.practiceRecord?.email||this.practiceRecord.email.endsWith('.invalid'))return;
@@ -1305,6 +1320,7 @@ export class StructuralXRControls {
         else {const stage=this.energyGuide.stage;if(this.energyGuide.completeCurrentStage()){this.syncGuidedVisual();this.captureEnergy('I · '+stage);}}
       }else if(this.largePractice){const p=this.largePractice,stage=p.stage;if(p.teacherPass()){this.syncLargeVisual();if(!stage.endsWith('Review'))this.captureEnergy('II · '+stage);}}
     }
+    else if(id==='ptv-capture'&&this.page==='ptv'){this.requestStudentCapture();}
     else if(id==='ptv-begin'){this.ptvIntro=false;}
     else if(id==='ptv-statement'){this.ptvIntro=true;if(this.energyGuide)this.energyGuide.calculator=false;}
     else if(this.page==='ptv'&&this.ptvQuiz.part===2&&this.largePractice&&(id.startsWith('large-')||id.startsWith('context-'))){

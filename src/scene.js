@@ -166,6 +166,8 @@ export class StructuralScene {
         (PERFORMANCE_DIAGNOSTICS&&(this.isXR||this.desktopQuestPreview)&&time-(this._xrLastDrawCapture||0)>=5000
           ?this.xrDrawSampler.sample():null);
       withXRTestMode(this,()=>this.renderer.render(this.scene,this.camera));
+      // Capture only after the XR camera has been updated and the normal frame rendered.
+      this.xrControls.captureQueuedStudentView?.();
       if(capture){
         const draws=capture();
         if(benchmarking)this.benchmark.noteDrawSample(draws);

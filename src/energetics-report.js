@@ -8,7 +8,7 @@ const $=id=>document.getElementById(id);
 const fmt=(n,d=3)=>Number.isFinite(n)?Number(n.toFixed(d)).toLocaleString('es-ES',{maximumFractionDigits:d,useGrouping:false}):'—';
 const imageFrom=url=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=url;});
 const bytes=url=>Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0));
-export function newPracticeRecord(names,email,teacher=false){return {names:names.map(n=>n.trim()).filter(Boolean),email:email.trim(),started:new Date().toISOString(),teacher,part1:{},evidence:[],manualCaptures:[]};}
+export function newPracticeRecord(names,email,teacher=false){return {names:names.map(n=>n.trim()).filter(Boolean),email:email.trim(),started:new Date().toISOString(),teacher,part1:{},evidence:[],manualCaptures:[],viewCaptures:[]};}
 export function recordPart1(record,g){
  if(!record||!g)return;
  record.part1={stage:g.stage,realLoads:structuredClone(g.realLoads),realAxials:{...g.realAxials},virtualAxials:record.part1.virtualAxials??{},castAxials:{...g.castAxials},displacements:{...g.displacements},parameter:g.parameter?{...g.parameter}:null};
@@ -40,6 +40,37 @@ function modelCapture(app){
   ctx.putImageData(im,0,0);return canvas.toDataURL('image/jpeg',.84);
  }catch{return null;}finally{renderer.setRenderTarget(oldTarget);renderer.setViewport(oldViewport);renderer.setScissor(oldScissor);renderer.setScissorTest(oldTest);renderer.setClearColor(oldColor,oldAlpha);renderer.autoClear=oldAuto;renderer.xr.enabled=oldXR;target.dispose();}
 }
+// Render a single eye's virtual view into a separate target. The compositor's
+// real-world passthrough layer is not available in standard WebXR.
+export function captureStudentView(app){
+ const renderer=app.renderer;
+ if(!renderer?.isWebGLRenderer||!app.scene||!app.camera)return null;
+ const source=renderer.xr.isPresenting?renderer.xr.getCamera().cameras?.[0]:app.camera;
+ if(!source)return null;
+ const camera=new THREE.PerspectiveCamera();
+ camera.matrixAutoUpdate=false;camera.matrix.copy(source.matrixWorld);camera.matrixWorld.copy(source.matrixWorld);
+ camera.matrixWorldInverse.copy(source.matrixWorldInverse);camera.projectionMatrix.copy(source.projectionMatrix);
+ camera.projectionMatrixInverse.copy(source.projectionMatrixInverse);camera.layers.mask=source.layers.mask;
+ const W=1000,H=1000;
+ const target=new THREE.WebGLRenderTarget(W,H,{depthBuffer:true});
+ target.texture.colorSpace=renderer.outputColorSpace;
+ const oldTarget=renderer.getRenderTarget(),oldFace=renderer.getActiveCubeFace(),oldMip=renderer.getActiveMipmapLevel(),oldXR=renderer.xr.enabled;
+ const oldViewport=renderer.getViewport(new THREE.Vector4()),oldScissor=renderer.getScissor(new THREE.Vector4()),oldTest=renderer.getScissorTest();
+ const oldColor=renderer.getClearColor(new THREE.Color()),oldAlpha=renderer.getClearAlpha(),oldAuto=renderer.autoClear;
+ try{
+  renderer.xr.enabled=false;renderer.setRenderTarget(target);renderer.setViewport(0,0,W,H);renderer.setScissorTest(false);
+  renderer.setClearColor(0x102b39,1);renderer.autoClear=true;
+  renderer.render(app.scene,camera);
+  const raw=new Uint8Array(W*H*4);renderer.readRenderTargetPixels(target,0,0,W,H,raw);
+  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
+  const ctx=canvas.getContext('2d'),im=ctx.createImageData(W,H);
+  for(let y=0;y<H;y++)im.data.set(raw.subarray((H-1-y)*W*4,(H-y)*W*4),y*W*4);
+  ctx.putImageData(im,0,0);return canvas.toDataURL('image/jpeg',.83);
+ }catch{return null;}finally{
+  renderer.setRenderTarget(oldTarget,oldFace,oldMip);renderer.setViewport(oldViewport);renderer.setScissor(oldScissor);renderer.setScissorTest(oldTest);
+  renderer.setClearColor(oldColor,oldAlpha);renderer.autoClear=oldAuto;renderer.xr.enabled=oldXR;target.dispose();
+ }
+}
 export function capturePracticeEvidence(menu,label,{model=true}={}){
  const record=menu.practiceRecord;if(!record)return;
  try{
@@ -47,6 +78,7 @@ export function capturePracticeEvidence(menu,label,{model=true}={}){
   const entry={label,left:menu.canvas.toDataURL('image/jpeg',.85),right:menu.practicePanel?.visible?menu.practiceCanvas.toDataURL('image/jpeg',.85):null,model:model?modelCapture(menu.app):null};
   const old=record.evidence.findIndex(v=>v.label===label);
   if(old>=0)record.evidence[old]=entry;else if(record.evidence.length<20)record.evidence.push(entry);
+  if(record.evidence.includes(entry))menu.queueStudentView?.({record,entry});
  }catch{record.captureError=true;}
 }
 export async function buildPracticePDF(record,large,{interim=false,quality=.91,scale=1}={}){
@@ -105,6 +137,8 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.91,s
  }
  if(!interim){
   for(const entry of record.evidence){page('Evidencia · '+entry.label);para('Paneles capturados al validar la etapa. Vista del modelo renderizada aparte, sin cámara del entorno.',{size:22});await picture(entry.left,M,y,entry.right?520:1056,entry.right?745:920);if(entry.right)await picture(entry.right,M+536,y,520,745);y+=entry.right?765:940;if(entry.model){await picture(entry.model,M,y,1056,460);y+=470;}else para('No se pudo capturar una vista independiente del modelo en esta etapa.',{size:20});}
+  for(const entry of record.evidence){if(entry.view){page('Vista del estudiante · '+entry.label);para('Perspectiva virtual al validar la etapa, sin imagen de las cámaras del entorno.',{size:22});await picture(entry.view,M,y,W-2*M,1120);}}
+  for(const [i,entry] of (record.viewCaptures??[]).entries()){page('Captura desde las gafas · '+(i+1));para(entry.label+' · Vista virtual desde la posición del estudiante, sin passthrough.',{size:22});await picture(entry.url,M,y,W-2*M,1120);}
   for(const [i,url] of (record.manualCaptures??[]).entries()){page('Captura del entorno · '+(i+1));para('Imagen de pantalla añadida voluntariamente por el grupo.',{size:22});await picture(url,M,y,W-2*M,1250);}
   page('Trabajo para entregar después de la práctica');
   HOMEWORK.forEach((q,i)=>{para((i+1)+'. '+q,{bold:false});});
