@@ -76,3 +76,12 @@ Desarrollado con **Three.js, WebXR, web-ifc y Vite**.
 ### Depuración docente de métodos energéticos
 
 Abre la URL habitual de StrucVerse y pulsa **Modo profesor** en la barra superior o en el menú de recursos docentes de Quest. Introduce la clave docente para habilitar **PROF. · PASAR**, que completa y valida la etapa actual con los resultados de referencia, o avanza desde una pantalla de revisión. Puedes desactivar el modo desde el mismo control. Se mantiene durante la sesión de la página, no tras recargar. Es un modo de depuración del cliente, no un sistema de autenticación ni una garantía de integridad para exámenes.
+
+### Compartir la vista VR durante la práctica de métodos energéticos
+
+1. En Quest Browser, antes de entrar en VR, pulsa **Compartir VR → Crear sala**. Copia el enlace de invitación o apunta el código de sala. Mantén abierta la pestaña de StrucVerse y entra en la práctica y en VR.
+2. Los otros tres integrantes abren el enlace en su navegador móvil, o abren StrucVerse y pulsan **Compartir VR → Unirme como espectador**, introduciendo el código completo. No necesitan una cuenta de Meta ni instalar una aplicación.
+3. **Seguir vista VR** reproduce la posición y orientación del visor respecto a la celosía. **Exploración libre** permite orbitar y ampliar el modelo con el dedo sin modificar el ejercicio del compañero. Los cambios de cargas, selección y visualización estructural continúan sincronizados.
+4. Al terminar, sal de VR y pulsa **Compartir VR → Cerrar sala**. Los espectadores pueden salir en cualquier momento. Se admite un máximo de tres espectadores por sala; el enlace aleatorio debe compartirse exclusivamente con el grupo.
+
+La primera versión sincroniza las celosías integradas de métodos energéticos, no los modelos IFC importados ni el concurso de pasarelas. Los móviles renderizan la escena localmente; no reciben vídeo, audio, passthrough, el menú flotante de Quest ni los datos de identificación o el registro de respuestas del grupo. La cámara se muestrea hasta 15 veces por segundo y se interpola en cada espectador. La conexión utiliza WebRTC y PeerJS 1.5.5 (carga bajo demanda desde jsDelivr y señalización mediante PeerJS Cloud). Requiere internet y una red que permita WebRTC; algunas redes institucionales pueden bloquear la conexión. Esta función no está diseñada como control de acceso para exámenes. Se recomienda probar primero con dos navegadores y después con Quest y tres móviles en la red del aula.
