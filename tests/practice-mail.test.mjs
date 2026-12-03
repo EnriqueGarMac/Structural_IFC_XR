@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {smallPracticeCSV,sendPracticeAttachments} from '../src/practice-mail.mjs';
+import {smallPracticeCSV,smallTablesReady,sendPracticeAttachments} from '../src/practice-mail.mjs';
 import {ENERGETICS_SMALL} from '../src/energetics-practice.mjs';
 test('small CSV exposes validated inputs only',()=>{
  const csv=smallPracticeCSV(ENERGETICS_SMALL,{part1:{realAxials:{'1':-2.5},displacements:{x:123456}}});
@@ -12,4 +12,11 @@ test('direct mail sends binary files and checks server acceptance',async()=>{
  assert.equal(ok,true);assert.equal(payload.axials,'YWJj');assert.equal(payload.code,'123');
  await assert.rejects(sendPracticeAttachments({email:'',code:'123',files:{axials:new Blob(['abc'])}}),/correo/);
  await assert.rejects(sendPracticeAttachments({email:'student@example.com',code:'123',files:{axials:new Blob(['abc'])},fetcher:async()=>({ok:false,status:401,json:async()=>({error:'Código incorrecto'})})}),/Código incorrecto/);
+});
+
+test('small table checks every coefficient and omits unavailable Castigliano columns for PTV',()=>{
+ const ids=ENERGETICS_SMALL.bars.map(b=>b.id),record={part1:{realAxials:Object.fromEntries(ids.map(i=>[i,0])),virtualAxials:Object.fromEntries(ids.map(i=>[i,0]))}};
+ assert.ok(smallTablesReady(ENERGETICS_SMALL,record,{ptvOnly:true}));
+ assert.equal(smallTablesReady(ENERGETICS_SMALL,record),false);
+ assert.ok(smallPracticeCSV(ENERGETICS_SMALL,record,{ptvOnly:true}).split('\r\n').every(l=>l.split(';').length===9&&l.split(';').every(Boolean)));
 });

@@ -22,11 +22,12 @@ export const HOMEWORK=[
  'Parte II: verifica el teorema de Clapeyron para carga estática aplicada gradualmente: U = 1/2 Σ(Fx ux + Fz uz). Usa N, L, E, A y desplazamientos reales. Expresa ambas energías en J y el error relativo.',
  'Discute las hipótesis de reparto simétrico, nudos articulados y comportamiento elástico lineal. ¿Qué acciones y comprobaciones faltan en una pasarela real?'
 ];
-export function validGroup(names,email){const ns=names.map(n=>n.trim()).filter(Boolean);return ns.length>0&&ns.every(n=>n.split(/\s+/).length>=2)&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());}
+export function validGroup(names,email){const ns=names.map(n=>n.trim()).filter(Boolean);return ns.length>0&&ns.every(n=>n.split(/\s+/).length>=2)&&/^[a-z0-9._%+-]+@gmail\.com$/i.test(email.trim());}
 export class FootbridgePractice{
  constructor(){this.stage='real';this.node=null;this.direction=null;this.real=null;this.virtual=null;this.param=null;this.coefficients=null;this.answers={};this.feedback='';this.value='';this.page=0;this.view='deformation';this.amp=1;this.inspect=true;this.history=[];}
  get choosing(){return ['virtual','parameter'].includes(this.stage);}
  get done(){return this.stage==='complete';}
+ get tablesReady(){return Boolean(this.real&&this.virtual?.correct&&this.param?.correct&&this.coefficients?.length===FOOTBRIDGE.bars.length&&this.rows().every(r=>[r.L,r.A,r.E,r.N,r.n,r.a,r.b].every(Number.isFinite)));}
  get target(){return FOOTBRIDGE.objectives[this.stage==='parameter'?1:0];}
  selectNode(id){if(!this.choosing||!FOOTBRIDGE.nodes.some(n=>n.id===id))return false;this.node=id;this.direction=null;return true;}
  choose(axis,sign){if(!this.choosing||!this.node||!['x','z'].includes(axis)||![-1,1].includes(sign))return false;this.direction={axis,sign};return true;}
@@ -75,5 +76,5 @@ export class FootbridgePractice{
  visualParameter(){if(this.stage==='parameter'&&this.node&&this.direction){const {axis,sign}=this.direction;return {nodeId:this.node,axis,sign,original:FOOTBRIDGE.loads.find(l=>l.nodeId===this.node)?.[axis==='x'?'fx_kN':'fz_kN']??0};}return this.stage==='parameterReview'?this.param:null;}
  rows(){if(!this.real)return [];return this.real.bars.map((b,i)=>{const src=FOOTBRIDGE.bars[i];return {id:b.id,i:src.i,j:src.j,L:b.length_m,A:src.A_m2,E:src.E_kN_m2,N:b.axial_kN,n:this.virtual?.correct?this.virtual.result.bars[i].axial_kN:null,a:this.param?.correct?this.coefficients[i].a:null,b:this.param?.correct?this.coefficients[i].b:null};});}
  nodalCSV(){if(!this.done)return '';const fmt=v=>String(Number(v.toPrecision(11))).replace('.',',');return '\ufeff'+['Nudo;Fx_kN;Fz_kN;Ux_mm;Uz_mm',...this.real.displacements.map(d=>{const l=FOOTBRIDGE.loads.find(l=>l.nodeId===d.nodeId);return [d.nodeId,fmt(l?.fx_kN??0),fmt(l?.fz_kN??0),fmt(d.ux_m*1000),fmt(d.uz_m*1000)].join(';');})].join('\r\n');}
- csv(){const fmt=v=>v==null?'':typeof v==='number'?String(Number(v.toPrecision(11))).replace('.',','):v;return '\ufeff'+['Barra;Nudo_i;Nudo_j;L_m;A_m2;E_kN_m2;N_kN;n_kN; a_kN;b;sentido_virtual;sentido_P;P0_kN',...this.rows().map(r=>[r.id,r.i,r.j,r.L,r.A,r.E,r.N,r.n,r.a,r.b,this.virtual?.sign,this.param?.sign,this.param?.P0].map(fmt).join(';'))].join('\r\n');}
+ csv(){if(!this.tablesReady)return '';const fmt=v=>v==null?'':typeof v==='number'?String(Number(v.toPrecision(11))).replace('.',','):v;return '\ufeff'+['Barra;Nudo_i;Nudo_j;L_m;A_m2;E_kN_m2;N_kN;n_kN;a_kN;b;sentido_virtual;sentido_P;P0_kN',...this.rows().map(r=>[r.id,r.i,r.j,r.L,r.A,r.E,r.N,r.n,r.a,r.b,this.virtual?.sign,this.param?.sign,this.param?.P0].map(fmt).join(';'))].join('\r\n');}
 }

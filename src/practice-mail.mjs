@@ -1,13 +1,15 @@
 // The class code is entered by the group, never embedded in the public bundle.
 export const MAIL_ENDPOINT='https://strucverse-mail.vercel.app/api/send';
 export const MAIL_MAX_BYTES=3200000;
-export function smallPracticeCSV(model,record){
+export function smallPracticeCSV(model,record,{ptvOnly=false}={}){
  const p=record?.part1??{},fmt=v=>Number.isFinite(v)?String(Number(v.toPrecision(11))).replace('.',','):'';
- return '\ufeff'+['Barra;Nudo_i;Nudo_j;L_m;A_m2;E_kN_m2;N_kN;n_kN;a_kN;b;sentido_virtual;sentido_P;P0_kN',...model.bars.map(b=>{
+ return '\ufeff'+[ptvOnly?'Barra;Nudo_i;Nudo_j;L_m;A_m2;E_kN_m2;N_kN;n_kN;sentido_virtual':'Barra;Nudo_i;Nudo_j;L_m;A_m2;E_kN_m2;N_kN;n_kN;a_kN;b;sentido_virtual;sentido_P;P0_kN',...model.bars.map(b=>{
  const i=model.nodes.find(n=>n.id===b.i),j=model.nodes.find(n=>n.id===b.j);
- return [b.id,b.i,b.j,...[Math.hypot(j.x-i.x,j.z-i.z),b.A_m2,b.E_kN_m2,p.realAxials?.[b.id],p.virtualAxials?.[b.id],p.castAxials?.['a:'+b.id],p.castAxials?.['b:'+b.id],1,p.parameter?.sign,p.parameter?.P0].map(fmt)].join(';');
+ const values=[Math.hypot(j.x-i.x,j.z-i.z),b.A_m2,b.E_kN_m2,p.realAxials?.[b.id],p.virtualAxials?.[b.id]];
+ return [b.id,b.i,b.j,...values.concat(ptvOnly?[1]:[p.castAxials?.['a:'+b.id],p.castAxials?.['b:'+b.id],1,p.parameter?.sign,p.parameter?.P0]).map(fmt)].join(';');
  })].join('\r\n');
 }
+export function smallTablesReady(model,record,{ptvOnly=false}={}){const p=record?.part1;return Boolean(p&&model.bars.every(b=>Number.isFinite(p.realAxials?.[b.id])&&Number.isFinite(p.virtualAxials?.[b.id])&&(ptvOnly||[p.castAxials?.['a:'+b.id],p.castAxials?.['b:'+b.id],p.parameter?.sign,p.parameter?.P0].every(Number.isFinite))));}
 export async function sendPracticeAttachments({email,code,files,fetcher=globalThis.fetch}){
  if(!email||email.endsWith('.invalid'))throw Error('No hay correo registrado.');
  if(!code)throw Error('Introduce el código de clase.');

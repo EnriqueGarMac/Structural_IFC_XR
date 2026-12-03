@@ -36,6 +36,14 @@ jobs:
         run: npm test
       - name: Construir aplicacion
         run: npm run build
+      - name: Incorporar logotipo oficial de la ETSIE
+        run: |
+          if curl --fail --location --retry 2 --max-time 25 'https://etsie.ugr.es/sites/centros/etsie/public/ficheros/documentos/identidad-visual-corporativa/ETSIE-UGR-02-02.jpg' -o dist/etsie-logo.jpg && file dist/etsie-logo.jpg | grep -q 'JPEG image'; then
+            echo 'Logotipo oficial incorporado.'
+          else
+            rm -f dist/etsie-logo.jpg
+            echo '::warning::No se ha podido obtener el logotipo oficial; se usará la cabecera institucional de texto.'
+          fi
       - name: Configurar Pages
         uses: actions/configure-pages@v5
       - name: Subir sitio construido

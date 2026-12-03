@@ -572,6 +572,16 @@ export class StructuralXRControls {
       btn('teacher-toggle',app.teacherMode?.enabled?'DESACTIVAR MODO PROFESOR':'MODO PROFESOR',38,995,692,63,Boolean(app.teacherMode?.enabled));
     }else if(this.page==='energy-group'){
       this.paintPracticeGroup(btn,txt);
+    }else if(this.page==='energy-mail-sent'){
+      txt('TABLAS ENVIADAS CORRECTAMENTE',38,190,28,'#8ce9da');
+      txt('Abre Gmail en el ordenador del grupo.',38,300,24);
+      txt('Revisa el correo no deseado si no encuentras el mensaje.',38,360,20);
+      txt('Abre el CSV adjunto con Microsoft Excel.',38,450,24);
+      txt('Calcula los desplazamientos mediante los sumatorios',38,510,20);
+      txt('de PTV y/o Castigliano, según el ejercicio.',38,548,20);
+      txt('Expresa los resultados en mm y comprueba los signos.',38,620,20);
+      txt('Después introduce el resultado en StrucVerse.',38,710,23,'#f5d899');
+      btn('mail-sent-close','CONTINUAR PRÁCTICA',38,960,692,85,true);
     }else if(this.page==='energy-mail-code'){
       btn('mail-cancel','‹ Volver a la práctica',38,117,330,66);
       txt('ENVÍO DIRECTO POR CORREO',38,230,30,'#8ce9da');
@@ -906,10 +916,10 @@ export class StructuralXRControls {
   paintPracticeGroup(btn,txt){
     btn('group-cancel','‹ Recursos docentes',38,117,310,64);
     txt('IDENTIFICACIÓN DEL GRUPO',38,230,30,'#8ce9da');
-    txt('Nombres completos y un correo para recibir el guion.',38,278,20);
+    txt('Nombres completos y una cuenta @gmail.com.',38,278,20);
     const fields=this.groupFields??['','','','',''];
     for(let i=0;i<5;i++){
-      const label=i===4?'Correo electrónico':'Estudiante '+(i+1);
+      const label=i===4?'Correo Gmail (@gmail.com)':'Estudiante '+(i+1);
       const value=fields[i]||label+(i>0&&i<4?' (opcional)':'');
       btn('group-field:'+i,textFit(value,49),38,302+i*55,692,48,this.groupField===i);
     }
@@ -1022,10 +1032,13 @@ export class StructuralXRControls {
       btn('context-replay','REPETIR ANIMACIÓN',38,920,692,65);
       return;
     }
-    if(!p.done&&p.real){
+    if(!p.done&&p.tablesReady){
       btn('large-mail-tables',this.practiceRecord?.email?(this.mailBusy?'ENVIANDO…':'ENVIAR CSV PARA EXCEL'):'TABLAS CSV · DESCARGA LOCAL',38,832,692,58,true,!this.mailBusy);
       txt('Datos de barras, axiles y coeficientes sin respuestas.',38,925,18);
       txt('Calcula en Excel y valida los desplazamientos aquí.',38,966,18);
+    }else if(!p.done){
+      txt('Las tablas se enviarán al completar los tres estados.',38,856,18);
+      txt('Real, virtual y paramétrico (Castigliano).',38,896,18);
     }else if(p.done){
       const current=$('analysis-view')?.value||'deformation';
       const names={forces:'Axiles',deformation:'Deformada',reactions:'Reacciones',stress:'Tensiones',strain:'Deformación unitaria'};
@@ -1057,6 +1070,7 @@ export class StructuralXRControls {
   requestEnergyMail(kind){
     if(this.mailBusy)return;
     if(!this.practiceRecord?.email||this.practiceRecord.email.endsWith('.invalid'))return;
+    if(kind==='tables'&&!this.largePractice?.tablesReady){this.largePractice.feedback='Completa los tres estados antes de enviar las tablas.';this.dirty=true;return;}
     this.pendingMailKind=kind;
     if(!this.mailCode){this.mailReturnPage=this.page;this.mailCodeInput='';this.page='energy-mail-code';this.dirty=true;return;}
     this.sendEnergyMail();
@@ -1066,7 +1080,7 @@ export class StructuralXRControls {
     const record=this.practiceRecord,large=this.largePractice,guide=this.energyGuide,kind=this.pendingMailKind;
     const status=msg=>{if(this.practiceRecord!==record)return;const p=kind==='small'?guide:large;if(p)p.feedback=msg;this.dirty=true;};
     this.mailBusy=true;status('Enviando correo…');
-    try{await sendEnergeticsMail(record,large,{code:this.mailCode,kind});status('Correo enviado. Si no llega, revisa la carpeta de correo no deseado.');}
+    try{await sendEnergeticsMail(record,large,{code:this.mailCode,kind});status('Correo enviado. Revisa también el correo no deseado.');if(this.practiceRecord===record&&(kind==='small'||kind==='tables')){this.page='energy-mail-sent';this.dirty=true;}}
     catch(e){status(e.message);if(e.status===401)this.mailCode='';}
     finally{if(this.practiceRecord===record){this.mailBusy=false;this.dirty=true;}}
   }
@@ -1233,6 +1247,7 @@ export class StructuralXRControls {
     const app=this.app;
     if(id!=='bridge-sample')this.bridgeExampleArmed=false;
     if(id==='back'){
+      if(this.page==='energy-mail-sent'){this.command('mail-sent-close');return;}
       if(this.page==='energy-mail-code'){this.command('mail-cancel');return;}
       if(this.page==='teacher-login'){this.command('teacher-cancel');return;}
       if(this.page==='energy-group'){this.command('group-cancel');return;}
@@ -1268,7 +1283,7 @@ export class StructuralXRControls {
       else if(id==='group-start'){
         const fields=this.groupFields??[];
         if(validGroup(fields.slice(0,4),fields[4]??''))this.beginPractice(fields.slice(0,4),fields[4]);
-        else this.groupError='Introduce nombres y apellidos completos y un correo válido.';
+        else this.groupError='Introduce nombres completos y un correo @gmail.com.';
       }else if(id.startsWith('group-field:'))this.groupField=Number(id.slice(12));
       else if(id==='group-shift')this.groupShift=!this.groupShift;
       else if(id==='group-clear')this.groupFields[this.groupField]='';
@@ -1284,6 +1299,7 @@ export class StructuralXRControls {
         this.page='teacher-login';
       }
     }
+    else if(this.page==='energy-mail-sent'&&id==='mail-sent-close'){this.page='ptv';this.dirty=true;}
     else if(this.page==='energy-mail-code'&&id.startsWith('mail-')){
       if(id==='mail-cancel'){this.mailCodeInput='';this.page=this.mailReturnPage??'ptv';}
       else if(id==='mail-confirm'&&this.mailCodeInput){this.mailCode=this.mailCodeInput;this.mailCodeInput='';this.page=this.mailReturnPage??'ptv';this.sendEnergyMail();}
