@@ -524,12 +524,12 @@ export class StructuralXRControls {
       btn('bridge-open','02 · CONCURSO DE PASARELAS',38,624,692,123,true);
       txt('Diseña una estructura ligera que salve el hueco entre mesas.',
         38,781,20,'#a8d4d9');
-      btn('ptv-open','03 · PTV Y CASTIGLIANO · EQUIPO',38,825,692,95,true);
+      btn('ptv-open','03 · MÉTODOS ENERGÉTICOS · DOS PARTES',38,825,692,95,true);
       txt('Un alumno en Quest; tres calculan y debaten en móvil.',38,957,18,'#b0d5d8');
     }else if(this.page==='ptv'){
       const quiz=this.ptvQuiz,q=quiz.current;
       btn('back','‹ Recursos docentes',38,117,310,64);
-      txt('PTV + CASTIGLIANO · EQUIPO DE CUATRO',38,215,26,'#e4f8ff');
+      txt('MÉTODOS ENERGÉTICOS · DOS PARTES',38,215,26,'#e4f8ff');
       txt('RETO '+Math.min(quiz.index+1,PTV_XR_TOTAL)+' / '+PTV_XR_TOTAL+' · Intentos '+quiz.getSummary().totalAttempts,38,262,21,'#8ce9da');
       if(quiz.done){
         txt('¡RETO COMPLETADO!',38,340,32,'#86f7d9');
