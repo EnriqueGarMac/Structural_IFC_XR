@@ -135,10 +135,50 @@ export class EnergeticsGuided{
       if(ok)this.stage='displacement';
     }else if(this.stage==='displacement'){
       ok=close(this.displacements[o.axis],this.isCastigliano?sol.castigliano_mm:sol.ptv_mm,.015,.025);
-      if(ok){this.stage='objectiveReview';this.view='real';this.diagram=true;this.deformed=false;}
+      if(ok){this.stage='objectiveReview';this.view='real';this.diagram=false;this.deformed=true;}
     }else return false;
     this.feedback=ok?'Validado.':'Revisad valores, signos, nudos y unidades.';
     if(ok){this.calculator=false;this.field=null;this.node=null;}
+    return ok;
+  }
+  // Fill the current exercise from the same reference solution used by
+  // verify(). No alternative state transitions or fake solver results.
+  completeCurrentStage(){
+    const sol=this.solution,o=this.objective;
+    switch(this.stage){
+      case 'loads':
+        this.realLoads=Object.fromEntries(model.loads.map(l=>[l.nodeId,{fx:l.fx_kN,fz:l.fz_kN}]));
+        break;
+      case 'realAxials':
+        this.realAxials=Object.fromEntries(sol.bars.map(b=>[b.id,b.N_kN]));
+        break;
+      case 'virtualLoad':
+        this.virtualLoads={[o.node]:{fx:o.axis==='x'?1:0,fz:o.axis==='z'?1:0}};
+        break;
+      case 'virtualAxials':
+        this.virtualAxials=Object.fromEntries(sol.bars.map(b=>[b.id,b.n]));
+        break;
+      case 'castLoad':{
+        const component=o.axis==='x'?'fx_kN':'fz_kN';
+        const original=model.loads.find(l=>l.nodeId===o.node)?.[component]??0;
+        this.parameter=castiglianoParameter(model.loads,o.node,o.axis,original<0?-1:1);
+        break;
+      }
+      case 'castAxials':{
+        const p=this.parameter;if(!p)return false;
+        this.castAxials=Object.fromEntries(sol.bars.flatMap(b=>{
+          const slope=p.sign*b.n;
+          return [['a:'+b.id,b.N_kN-slope*p.P0],['b:'+b.id,slope]];
+        }));
+        break;
+      }
+      case 'displacement':
+        this.displacements[o.axis]=this.isCastigliano?sol.castigliano_mm:sol.ptv_mm;
+        break;
+      default:return false;
+    }
+    const ok=this.verify();
+    if(ok)this.feedback='Modo profesor · etapa completada automáticamente.';
     return ok;
   }
   next(){

@@ -35,8 +35,8 @@ test('all loads and axials must be checked before results and virtual state',()=
   }
   assert.ok(g.verify());assert.equal(g.stage,'displacement');assert.equal(g.canDeform,false);
   g.edit('delta');g.expression=String(sol.ptv_mm);g.save();assert.ok(g.verify());
-  assert.equal(g.canDeform,true);assert.ok(g.visualState().guidedDiagram);
-  g.deformed=true;assert.ok(g.visualState().guidedDeformed);
+  assert.equal(g.canDeform,true);assert.ok(g.visualState().guidedDeformed);
+  assert.equal(g.visualState().guidedDiagram,false);
   g.next();
  }
  assert.equal(g.stage,'complete');
@@ -70,4 +70,22 @@ test('P replaces one component only, or adds a new one without altering other lo
  assert.equal(newP.P0,0);
  assert.deepEqual(parameterLoads(loads,newP,2).find(l=>l.nodeId==='B'),{nodeId:'B',fx_kN:12,fz_kN:2});
  assert.equal(loads.find(l=>l.nodeId==='C').fz_kN,-10);
+});
+
+test('teacher shortcut fills and validates exactly one stage at a time through both objectives',()=>{
+ const g=new EnergeticsGuided();
+ for(const [stage,next] of [['loads','realAxials'],['realAxials','realReview']]){
+  assert.equal(g.stage,stage);assert.ok(g.completeCurrentStage());assert.equal(g.stage,next);
+ }
+ assert.equal(g.canDeform,false);assert.equal(g.completeCurrentStage(),false);g.next();
+ for(const [stage,next] of [['virtualLoad','virtualAxials'],['virtualAxials','displacement'],['displacement','objectiveReview']]){
+  assert.equal(g.stage,stage);assert.ok(g.completeCurrentStage());assert.equal(g.stage,next);
+ }
+ assert.ok(g.visualState().guidedDeformed);assert.ok(g.canInspectNodes);
+ g.next();
+ for(const [stage,next] of [['castLoad','castAxials'],['castAxials','displacement'],['displacement','objectiveReview']]){
+  assert.equal(g.stage,stage);assert.ok(g.completeCurrentStage());assert.equal(g.stage,next);
+ }
+ assert.equal(g.parameter.P0,10);assert.ok(g.visualState().guidedDeformed);
+ assert.ok(g.next());assert.equal(g.stage,'complete');
 });

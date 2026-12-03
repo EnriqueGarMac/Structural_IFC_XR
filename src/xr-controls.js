@@ -5,7 +5,7 @@ import {XR_MENU_PHYSICAL_WIDTH,XR_MENU_PHYSICAL_HEIGHT,XR_MENU_HEAD_OFFSET,
   nextXRMenuHit,xrMenuHitAtUV} from './xr-menu-layout.mjs';
 import * as THREE from 'three';
 import {XRControllerModelFactory} from 'three/addons/webxr/XRControllerModelFactory.js';
-import {PERFORMANCE_DIAGNOSTICS} from './feature-flags.mjs';
+import {PERFORMANCE_DIAGNOSTICS,TEACHER_DEBUG} from './feature-flags.mjs';
 import {beginPanelGrab,updatePanelGrab,panelScaleAfterStick} from './xr-panel-grab.mjs';
 import {clamp,rotateIndex,snapModelSize,isValidHorizontalHit,
   amplificationFromSliderX,sliderXFromAmplification} from './xr-logic.mjs';
@@ -573,6 +573,7 @@ export class StructuralXRControls {
       btn('back','‹ Recursos docentes',38,117,310,64);
       if(!this.ptvIntro&&!quiz.done)btn('ptv-statement','VER ENUNCIADO',422,117,308,64);
       txt('PARTE '+(quiz.part===2?'II · COMPUTACIONAL':'I · RESOLUCIÓN MANUAL'),38,213,24,'#8ce9da');
+      if(TEACHER_DEBUG&&!this.ptvIntro&&!quiz.done)btn('ptv-teacher-skip','PROF. · PASAR',502,190,228,42,true);
       paintEnergyDiagram(c,model,{x:38,y:238,w:692,h:300});
       if(this.ptvIntro){
         const lines=quiz.part===2?[
@@ -1012,14 +1013,14 @@ export class StructuralXRControls {
       btn('ptv-amp:+','+',606,968,124,58);
     }else if(guided?.review){
       if(guided.canVirtualDiagram)btn('guide-view',guided.view==='real'?'ESTADO REAL · VER VIRTUAL':'ESTADO VIRTUAL · VER REAL',38,832,692,58,true);
-      btn('guide-diagram','DIAGRAMA DE AXILES: '+(guided.diagram?'SÍ':'NO'),38,900,692,58);
-      if(guided.canDeform&&guided.view==='real'){
-        btn('guide-deform','DEFORMADA REAL: '+(guided.deformed?'SÍ':'NO'),38,968,440,58);
-        if(guided.deformed){
-          btn('guide-amp','AMP. ×'+guided.amplification,490,968,240,58);
-          btn('guide-inspect','CONSULTA DE NUDOS: '+(guided.inspectNodes?'SÍ':'NO'),38,1034,692,48,guided.inspectNodes);
+      if(guided.canDeform){
+        btn('guide-deform','DEFORMADA REAL: '+(guided.deformed?'SÍ':'NO'),38,900,335,58,guided.deformed);
+        btn('guide-diagram','DIAGRAMA: '+(guided.diagram?'SÍ':'NO'),395,900,335,58,guided.diagram);
+        if(guided.deformed&&guided.view==='real'){
+          btn('guide-amp','AMP. ×'+guided.amplification,38,968,335,58);
+          btn('guide-inspect','CONSULTAR NUDOS: '+(guided.inspectNodes?'SÍ':'NO'),395,968,335,58,guided.inspectNodes);
         }
-      }
+      }else btn('guide-diagram','DIAGRAMA DE AXILES: '+(guided.diagram?'SÍ':'NO'),38,900,692,58);
     }else{
       if(guided?.field)btn('guide-calc-open','ABRIR CALCULADORA',38,832,692,62,true);
       txt('Resultados ocultos hasta validar la etapa.',38,928,20,'#8ce9da');
@@ -1056,6 +1057,16 @@ export class StructuralXRControls {
       }
       else this.notice='No se pudo cargar la celosía de la práctica.';
     }
+    else if(id==='ptv-teacher-skip'){
+      if(!TEACHER_DEBUG||this.page!=='ptv'||this.ptvIntro||this.ptvQuiz.done)return;
+      if(this.ptvQuiz.part===1){
+        if(this.energyGuide.review)this.command('guide-next');
+        else if(this.energyGuide.completeCurrentStage())this.syncGuidedVisual();
+      }else{
+        const q=this.ptvQuiz.current;
+        if(q){this.ptvQuiz.value=String(q.kind==='choice'?q.answer:q.expected);this.command('ptv-submit');}
+      }
+    }
     else if(id==='ptv-begin'){this.ptvIntro=false;}
     else if(id==='ptv-statement'){this.ptvIntro=true;if(this.energyGuide)this.energyGuide.calculator=false;}
     else if(id.startsWith('guide-')&&this.ptvQuiz.part===1&&!this.ptvIntro){
@@ -1074,7 +1085,7 @@ export class StructuralXRControls {
         }else if(g.next())this.syncGuidedVisual();
       }else if(id==='guide-view'&&g.canVirtualDiagram){g.view=g.view==='real'?'virtual':'real';g.deformed=false;this.syncGuidedVisual();}
       else if(id==='guide-diagram'&&g.review){g.diagram=!g.diagram;if(g.diagram)g.deformed=false;this.syncGuidedVisual();}
-      else if(id==='guide-deform'&&g.canDeform&&g.view==='real'){g.deformed=!g.deformed;if(g.deformed)g.diagram=false;this.syncGuidedVisual();}
+      else if(id==='guide-deform'&&g.canDeform){g.view='real';g.deformed=!g.deformed;if(g.deformed)g.diagram=false;this.syncGuidedVisual();}
       else if(id==='guide-amp'&&g.canDeform&&g.deformed){g.amplification=g.amplification>=10?1:g.amplification+1;this.syncGuidedVisual();}
       else if(id==='guide-inspect'&&g.canDeform&&g.view==='real'&&g.deformed){g.inspectNodes=!g.inspectNodes;this.syncGuidedVisual();}
     }

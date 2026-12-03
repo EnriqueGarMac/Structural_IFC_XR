@@ -72,3 +72,7 @@ Abre `http://localhost:5173`. Para ejecutar las pruebas automatizadas, utiliza `
 **Prototipo de investigación y docencia.** Los ejemplos incorporan modelos mecánicos simplificados, no análisis tridimensionales completos. Las deformadas y animaciones de colapso pueden estar amplificadas o ser ilustrativas. El concurso no verifica pandeo ni todos los estados límite de una pasarela real. **No debe utilizarse para dimensionar estructuras ni certificar su seguridad.**
 
 Desarrollado con **Three.js, WebXR, web-ifc y Vite**.
+
+### Depuración docente de métodos energéticos
+
+Abre la aplicación con `?profesor=1` antes de entrar en Quest. El botón **PROF. · PASAR** completa y valida la etapa actual con los resultados de referencia, o avanza desde una pantalla de revisión. No aparece en la URL normal. Es un modo de depuración del cliente, no un sistema de autenticación ni una garantía de integridad para exámenes.
