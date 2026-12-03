@@ -3,11 +3,12 @@ import {FOOTBRIDGE,HOMEWORK,validGroup} from './footbridge-energetics.mjs';
 import {ENERGETICS_SMALL} from './energetics-practice.mjs';
 import {jpegPagesToPDF} from './practice-pdf.mjs';
 import {paintEnergyDiagram} from './energetics-xr-view.mjs';
+import {MAIL_MAX_BYTES,smallPracticeCSV,sendPracticeAttachments} from './practice-mail.mjs';
 const $=id=>document.getElementById(id);
 const fmt=(n,d=3)=>Number.isFinite(n)?Number(n.toFixed(d)).toLocaleString('es-ES',{maximumFractionDigits:d,useGrouping:false}):'—';
 const imageFrom=url=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=url;});
 const bytes=url=>Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0));
-export function newPracticeRecord(names,email,teacher=false){return {names:names.map(n=>n.trim()).filter(Boolean),email:email.trim(),started:new Date().toISOString(),teacher,part1:{},evidence:[]};}
+export function newPracticeRecord(names,email,teacher=false){return {names:names.map(n=>n.trim()).filter(Boolean),email:email.trim(),started:new Date().toISOString(),teacher,part1:{},evidence:[],manualCaptures:[]};}
 export function recordPart1(record,g){
  if(!record||!g)return;
  record.part1={stage:g.stage,realLoads:structuredClone(g.realLoads),realAxials:{...g.realAxials},virtualAxials:record.part1.virtualAxials??{},castAxials:{...g.castAxials},displacements:{...g.displacements},parameter:g.parameter?{...g.parameter}:null};
@@ -48,10 +49,11 @@ export function capturePracticeEvidence(menu,label,{model=true}={}){
   if(old>=0)record.evidence[old]=entry;else if(record.evidence.length<20)record.evidence.push(entry);
  }catch{record.captureError=true;}
 }
-export async function buildPracticePDF(record,large,{interim=false}={}){
+export async function buildPracticePDF(record,large,{interim=false,quality=.91,scale=1}={}){
  const W=1240,H=1754,M=92,pages=[];let canvas,c,y;
+ const encodePage=()=>{if(scale===1)return bytes(canvas.toDataURL('image/jpeg',quality));const smaller=document.createElement('canvas');smaller.width=Math.round(W*scale);smaller.height=Math.round(H*scale);smaller.getContext('2d').drawImage(canvas,0,0,smaller.width,smaller.height);return bytes(smaller.toDataURL('image/jpeg',quality));};
  function page(title){
-  if(canvas)pages.push(bytes(canvas.toDataURL('image/jpeg',.91)));
+  if(canvas)pages.push(encodePage());
   canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;c=canvas.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,W,H);
   c.fillStyle='#123b49';c.fillRect(0,0,W,116);c.fillStyle='#fff';c.font='bold 34px system-ui';c.fillText('StrucVerse  /  XR-EDU · Universidad de Granada',M,74);
   c.fillStyle='#124650';c.font='bold 37px system-ui';c.fillText(title,M,179,W-2*M);y=225;
@@ -71,7 +73,7 @@ export async function buildPracticePDF(record,large,{interim=false}={}){
  }
  async function picture(url,x,yy,w,h){if(!url)return;try{const img=await imageFrom(url);const scale=Math.min(w/img.width,h/img.height);c.drawImage(img,x+(w-img.width*scale)/2,yy,img.width*scale,img.height*scale);}catch{}}
  page(interim?'Guion de cálculo · documento de trabajo':'Memoria de la práctica');
- para('Integrantes: '+record.names.join(' · '),{bold:true});para('Correo de contacto: '+record.email);para('Fecha: '+new Date(record.started).toLocaleString('es-ES'));
+ para('Integrantes: '+(record.names.join(' · ')||'Sin identificación'),{bold:true});para('Correo de contacto: '+(record.email||'No facilitado'));para('Fecha: '+new Date(record.started).toLocaleString('es-ES'));
  para(record.teacher?'MODO PROFESOR · documento de prueba, no evaluable.':interim?'Documento intermedio: completa las expresiones en Excel y vuelve a validar los desplazamientos.':'Documento de trabajo del grupo. Completa las preguntas finales y adjunta los cálculos de Excel.');
  para('Objetivos: obtener desplazamientos por PTV y Castigliano, contrastar resultados matriciales y comprobar el balance energético.');
  para('Parte I · Celosía articulada de seis barras',{bold:true});para('E = 210 GPa; A = 10 cm². Carga horizontal de 3 kN/m en AC, 10 kN hacia abajo en C y 10√2 kN a 45° hacia abajo e izquierda en D.');
@@ -103,32 +105,51 @@ export async function buildPracticePDF(record,large,{interim=false}={}){
  }
  if(!interim){
   for(const entry of record.evidence){page('Evidencia · '+entry.label);para('Paneles capturados al validar la etapa. Vista del modelo renderizada aparte, sin cámara del entorno.',{size:22});await picture(entry.left,M,y,entry.right?520:1056,entry.right?745:920);if(entry.right)await picture(entry.right,M+536,y,520,745);y+=entry.right?765:940;if(entry.model){await picture(entry.model,M,y,1056,460);y+=470;}else para('No se pudo capturar una vista independiente del modelo en esta etapa.',{size:20});}
+  for(const [i,url] of (record.manualCaptures??[]).entries()){page('Captura del entorno · '+(i+1));para('Imagen de pantalla añadida voluntariamente por el grupo.',{size:22});await picture(url,M,y,W-2*M,1250);}
   page('Trabajo para entregar después de la práctica');
   HOMEWORK.forEach((q,i)=>{para((i+1)+'. '+q,{bold:false});});
   para('Entrega: incluye desarrollo, tablas de Excel, unidades, signos, esquema de cargas auxiliares y comentario de resultados. La validación en clase no sustituye la evaluación del procedimiento.',{bold:true,size:25});
  }
- pages.push(bytes(canvas.toDataURL('image/jpeg',.91)));return jpegPagesToPDF(pages,W,H);
+ pages.push(encodePage());return jpegPagesToPDF(pages,Math.round(W*scale),Math.round(H*scale));
+}
+const csvBlob=s=>s?new Blob([s],{type:'text/csv;charset=utf-8'}):null;
+export async function sendEnergeticsMail(record,large,{code,kind='report'}={}){
+ if(!record?.email||record.email.endsWith('.invalid'))throw Error('No hay correo registrado.');
+ const files={};
+ if(kind==='small')files.small=csvBlob(smallPracticeCSV(ENERGETICS_SMALL,record));
+ else if(kind==='tables'){if(!large?.real)throw Error('Calcula primero los axiles.');files.axials=csvBlob(large.csv());}
+ else {
+  if(!large?.done)throw Error('Completa la práctica para enviar el guion final.');
+  files.axials=csvBlob(large.csv());files.nodes=csvBlob(large.nodalCSV());files.small=csvBlob(smallPracticeCSV(ENERGETICS_SMALL,record));
+  const other=Object.values(files).reduce((n,b)=>n+(b?.size??0),0);
+  for(const [quality,scale] of [[.78,.85],[.67,.68],[.55,.53],[.42,.42]]){
+   files.pdf=await buildPracticePDF(record,large,{quality,scale});
+   if(files.pdf.size+other<=MAIL_MAX_BYTES)break;
+  }
+ }
+ return sendPracticeAttachments({email:record.email,code,files});
 }
 export function setupEnergeticsReport(app){
  const form=$('energy-registration'),dialog=$('energy-registration-dialog'),error=$('energy-register-error');
  app.requestPracticeGroup=callback=>{app.onPracticeRegistration=callback;error.textContent='';form.reset();dialog.showModal();};
  form.addEventListener('submit',e=>{e.preventDefault();const names=[...form.querySelectorAll('[data-member]')].map(i=>i.value),email=$('energy-group-email').value;if(!validGroup(names,email)){error.textContent='Escribe nombres y apellidos completos y un correo válido.';return;}dialog.close();app.onPracticeRegistration?.(names,email);});
  $('energy-register-cancel').addEventListener('click',()=>dialog.close());
+ $('energy-register-skip').addEventListener('click',()=>{dialog.close();app.onPracticeRegistration?.([], '');});
  const report=$('energy-report-dialog'),status=$('energy-report-status');let pdf=null,csv=null,nodes=null,current=null;
  const download=(blob,name)=>{const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000);};
  const render=async()=>{
   current=app.xrControls.practiceRecord;const large=app.xrControls.largePractice;
   if(!current)return;
   pdf=null;csv=null;nodes=null;status.textContent='Preparando el documento…';
-  for(const id of ['energy-pdf-download','energy-csv-download','energy-nodes-download','energy-share','energy-mail'])$(id).disabled=true;
+  for(const id of ['energy-pdf-download','energy-csv-download','energy-nodes-download','energy-share','energy-mail','energy-mail-tables'])$(id).disabled=true;
   try{
    pdf=await buildPracticePDF(current,large,{interim:!large?.done});
    if(large?.real)csv=new Blob([large.csv()],{type:'text/csv;charset=utf-8'});
    if(large?.done)nodes=new Blob([large.nodalCSV()],{type:'text/csv;charset=utf-8'});
-   $('energy-pdf-download').disabled=false;$('energy-csv-download').disabled=!csv;$('energy-nodes-download').disabled=!nodes;$('energy-mail').disabled=false;
+   $('energy-pdf-download').disabled=false;$('energy-csv-download').disabled=!csv;$('energy-nodes-download').disabled=!nodes;$('energy-mail').disabled=!current.email||current.email.endsWith('.invalid')||!large?.done;$('energy-mail-tables').disabled=!current.email||current.email.endsWith('.invalid')||!large?.real;
    const files=[new File([pdf],'StrucVerse_guion.pdf',{type:'application/pdf'}),...(csv?[new File([csv],'StrucVerse_axiles.csv',{type:'text/csv'})]:[]),...(nodes?[new File([nodes],'StrucVerse_nudos.csv',{type:'text/csv'})]:[])];
    $('energy-share').disabled=!navigator.canShare?.({files});
-   status.textContent='Documento preparado. Descarga los archivos o compártelos con tu aplicación de correo. El borrador de correo no adjunta archivos automáticamente.';
+   status.textContent=current.email?'Documento preparado. Puedes enviar los archivos directamente o descargarlos.':'Documento preparado. Sin correo registrado: descarga local.';
   }catch(e){status.textContent='No se pudo generar el PDF: '+e.message;}
  };
  app.openEnergeticsReport=()=>{if(!app.xrControls.practiceRecord)return;if(!report.open)report.showModal();render();};
@@ -137,7 +158,26 @@ export function setupEnergeticsReport(app){
  $('energy-pdf-download').addEventListener('click',()=>{if(pdf)download(pdf,'StrucVerse_guion.pdf');});
  $('energy-csv-download').addEventListener('click',()=>{if(csv)download(csv,'StrucVerse_axiles.csv');});
  $('energy-nodes-download').addEventListener('click',()=>{if(nodes)download(nodes,'StrucVerse_nudos.csv');});
- $('energy-mail').addEventListener('click',()=>{if(!current)return;location.href='mailto:'+encodeURIComponent(current.email)+'?subject='+encodeURIComponent('StrucVerse · Guion de métodos energéticos')+'&body='+encodeURIComponent('Adjunto el guion de la práctica y las tablas de cálculo.\n\nRecuerda adjuntar los archivos descargados.');});
+ const sendFromDialog=async kind=>{
+  if(!current?.email)return;
+  const code=$('energy-class-code').value.trim()||app.xrControls.mailCode||'';
+  if(!code){status.textContent='Introduce el código de clase para enviar.';return;}
+  const buttons=[$('energy-mail'),$('energy-mail-tables')];buttons.forEach(b=>b.disabled=true);
+  status.textContent='Enviando…';
+  try{await sendEnergeticsMail(current,app.xrControls.largePractice,{code,kind});app.xrControls.mailCode=code;status.textContent='Correo aceptado por Gmail.';$('energy-class-code').value='';}
+  catch(e){status.textContent=e.message;if(e.status===401){app.xrControls.mailCode='';$('energy-class-code').value='';}}
+  finally{buttons[0].disabled=!app.xrControls.largePractice?.done;buttons[1].disabled=!app.xrControls.largePractice?.real;}
+ };
+ $('energy-mail').addEventListener('click',()=>sendFromDialog('report'));
+ $('energy-mail-tables').addEventListener('click',()=>sendFromDialog('tables'));
+ $('energy-capture-upload').addEventListener('change',async e=>{
+  if(!current)return;
+  const record=current;const files=[...e.target.files].slice(0,Math.max(0,6-(record.manualCaptures?.length??0)));
+  for(const file of files){if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>20*1024*1024)continue;const url=URL.createObjectURL(file);
+   try{const img=await imageFrom(url),s=Math.min(1,1400/Math.max(img.width,img.height)),can=document.createElement('canvas');can.width=Math.round(img.width*s);can.height=Math.round(img.height*s);can.getContext('2d').drawImage(img,0,0,can.width,can.height);(record.manualCaptures??=[]).push(can.toDataURL('image/jpeg',.78));}catch{}finally{URL.revokeObjectURL(url);}
+  }
+  e.target.value='';if(current===record){await render();status.textContent='Capturas incorporadas: '+record.manualCaptures.length+' (máximo 6).';}
+ });
  $('energy-share').addEventListener('click',async()=>{if(!pdf)return;try{await navigator.share({title:'StrucVerse · Guion de prácticas',files:[new File([pdf],'StrucVerse_guion.pdf',{type:'application/pdf'}),...(csv?[new File([csv],'StrucVerse_axiles.csv',{type:'text/csv'})]:[]),...(nodes?[new File([nodes],'StrucVerse_nudos.csv',{type:'text/csv'})]:[])]});}catch(e){if(e.name!=='AbortError')status.textContent='No se pudieron compartir los archivos. Descárgalos y adjúntalos al correo.';}});
  $('energy-report-close').addEventListener('click',()=>report.close());
 }

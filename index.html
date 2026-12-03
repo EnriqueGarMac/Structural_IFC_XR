@@ -400,19 +400,19 @@
   </dialog>
   <dialog id="energy-registration-dialog" class="teacher-mode-dialog" aria-labelledby="energy-register-title">
     <form id="energy-registration">
-      <h2 id="energy-register-title">Identificación del grupo</h2><p>El guion se genera en este navegador. Los datos no se envían a ningún servidor.</p>
+      <h2 id="energy-register-title">Identificación del grupo</h2><p>El guion se genera en este navegador. Solo se envían los datos y adjuntos si solicitas el correo.</p>
       <label>Estudiante 1 · nombre y apellidos<input data-member required autocomplete="off"></label>
       <label>Estudiante 2 · opcional<input data-member autocomplete="off"></label>
       <label>Estudiante 3 · opcional<input data-member autocomplete="off"></label>
       <label>Estudiante 4 · opcional<input data-member autocomplete="off"></label>
       <label>Correo electrónico<input id="energy-group-email" type="email" required></label>
       <p id="energy-register-error" role="alert"></p>
-      <div class="teacher-mode-actions"><button type="button" id="energy-register-cancel" class="secondary-btn">Cancelar</button><button type="submit" class="secondary-btn teaching-primary">Comenzar</button></div>
+      <div class="teacher-mode-actions"><button type="button" id="energy-register-cancel" class="secondary-btn">Cancelar</button><button type="button" id="energy-register-skip" class="secondary-btn">Omitir</button><button type="submit" class="secondary-btn teaching-primary">Comenzar</button></div>
     </form>
   </dialog>
   <dialog id="energy-report-dialog" class="teacher-mode-dialog">
-    <h2>Guion de prácticas · PDF y tablas</h2><p id="energy-report-status" role="status"></p>
-    <div class="energy-report-actions"><button type="button" id="energy-pdf-download" class="secondary-btn teaching-primary" disabled>Descargar PDF</button><button type="button" id="energy-csv-download" class="secondary-btn" disabled>Descargar axiles (CSV)</button><button type="button" id="energy-nodes-download" class="secondary-btn" disabled>Descargar cargas y desplazamientos (CSV)</button><button type="button" id="energy-share" class="secondary-btn" disabled>Compartir archivos</button><button type="button" id="energy-mail" class="secondary-btn" disabled>Abrir correo</button><button type="button" id="energy-report-close" class="secondary-btn">Cerrar / continuar práctica</button></div>
+    <h2>Guion de prácticas · PDF y tablas</h2><p id="energy-report-status" role="status"></p><label>Capturas de pantalla Quest (opcional, máximo 6)<input id="energy-capture-upload" type="file" accept="image/png,image/jpeg,image/webp" multiple></label><p>Selecciona imágenes del dispositivo. Evita personas identificables sin permiso.</p><label>Código de clase para enviar correo<input id="energy-class-code" type="password" inputmode="numeric" autocomplete="off"></label>
+    <div class="energy-report-actions"><button type="button" id="energy-pdf-download" class="secondary-btn teaching-primary" disabled>Descargar PDF</button><button type="button" id="energy-csv-download" class="secondary-btn" disabled>Descargar axiles (CSV)</button><button type="button" id="energy-nodes-download" class="secondary-btn" disabled>Descargar cargas y desplazamientos (CSV)</button><button type="button" id="energy-share" class="secondary-btn" disabled>Compartir archivos</button><button type="button" id="energy-mail" class="secondary-btn" disabled>Enviar guion por correo</button><button type="button" id="energy-mail-tables" class="secondary-btn" disabled>Enviar tablas CSV por correo</button><button type="button" id="energy-report-close" class="secondary-btn">Cerrar / continuar práctica</button></div>
   </dialog>
   <script type="module" src="/src/main.js"></script>
 </body>

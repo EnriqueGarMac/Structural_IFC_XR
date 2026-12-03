@@ -1,0 +1,27 @@
+// The class code is entered by the group, never embedded in the public bundle.
+export const MAIL_ENDPOINT='https://strucverse-mail.vercel.app/api/send';
+export const MAIL_MAX_BYTES=3200000;
+export function smallPracticeCSV(model,record){
+ const p=record?.part1??{},fmt=v=>Number.isFinite(v)?String(Number(v.toPrecision(11))).replace('.',','):'';
+ return '\ufeff'+['Barra;Nudo_i;Nudo_j;L_m;A_m2;E_kN_m2;N_kN;n_kN;a_kN;b;sentido_virtual;sentido_P;P0_kN',...model.bars.map(b=>{
+ const i=model.nodes.find(n=>n.id===b.i),j=model.nodes.find(n=>n.id===b.j);
+ return [b.id,b.i,b.j,...[Math.hypot(j.x-i.x,j.z-i.z),b.A_m2,b.E_kN_m2,p.realAxials?.[b.id],p.virtualAxials?.[b.id],p.castAxials?.['a:'+b.id],p.castAxials?.['b:'+b.id],1,p.parameter?.sign,p.parameter?.P0].map(fmt)].join(';');
+ })].join('\r\n');
+}
+export async function sendPracticeAttachments({email,code,files,fetcher=globalThis.fetch}){
+ if(!email||email.endsWith('.invalid'))throw Error('No hay correo registrado.');
+ if(!code)throw Error('Introduce el código de clase.');
+ const entries=Object.entries(files).filter(([,b])=>b);
+ if(!entries.length)throw Error('No hay archivos para enviar.');
+ if(entries.reduce((n,[,b])=>n+b.size,0)>MAIL_MAX_BYTES)throw Error('Archivos demasiado grandes. Descarga el PDF localmente.');
+ const body={email,code};
+ for(const [k,b] of entries){
+ const u=new Uint8Array(await b.arrayBuffer());let s='';
+ for(let i=0;i<u.length;i+=16384)s+=String.fromCharCode(...u.subarray(i,i+16384));
+ body[k]=btoa(s);
+ }
+ const response=await fetcher(MAIL_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),credentials:'omit'});
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok||result.ok!==true){const error=Error(result.error||('Error de envío ('+response.status+').'));error.status=response.status;throw error;}
+ return true;
+}
