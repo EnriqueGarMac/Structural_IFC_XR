@@ -616,3 +616,65 @@ select:focus-visible,.offset-inputs input:focus-visible{border-color:#267a86}
   .stage.quest-desktop-active .viewer-top,
   .stage.quest-desktop-active .legend{right:12px}
 }
+
+/* Energetic-methods exercise: two genuine structural cases, one hand-solvable
+   and one deliberately too large for convenient joint-by-joint calculation. */
+.energetics-practice{color:#263d43;max-width:980px}
+.energetics-practice .teaching-active-head{margin-bottom:13px}
+.energetics-group{display:grid;gap:6px;color:#496771;font-size:12px;
+  max-width:440px;margin-bottom:12px}
+.energetics-group input{padding:10px 12px;border:1px solid #b9cdd0;
+  border-radius:7px;background:#fff;color:#25414a}
+.energetics-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:7px;margin:12px 0 16px}
+.energetics-tabs button{min-width:0;padding:13px 10px;text-align:center;
+  border-radius:9px;border:1px solid #b6d2d7;background:#f3f8f8;
+  color:#295362;font-size:12px;font-weight:720}
+.energetics-tabs button[aria-selected=true]{background:#266873;color:#fff;
+  border-color:#266873}
+.energetics-lead{font-size:13px;color:#344f58;line-height:1.55}
+.energetics-diagram{display:block;width:100%;max-width:800px;height:auto;
+  border-radius:12px;margin:13px 0;background:#0d2b37}
+.energetics-given,.energetics-loads{font-size:12px;line-height:1.65;
+  color:#3e5860;background:#f0f7f6;border-left:3px solid #61adb1;
+  padding:10px 14px;border-radius:4px}
+.energetics-loads{padding-left:31px}
+.energetics-task{font-size:12.5px;line-height:1.55;padding:11px 12px;
+  border-bottom:1px solid #dfe9e9}
+.energetics-task strong{color:#176673}
+.energetics-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:11px;margin:12px 0}
+.energetics-field{display:flex;flex-direction:column;gap:7px;font-size:11.5px;
+  color:#355964;font-weight:650;margin:10px 0}
+.energetics-field.wide{grid-column:1/-1}
+.energetics-field input,.energetics-field textarea,.energetics-field select{
+  width:100%;min-width:0;min-height:37px;border:1px solid #b8cbd0;
+  border-radius:7px;background:white;color:#243f49;padding:9px;
+  font-size:12px;font-weight:490}
+.energetics-input-wrap{display:flex;gap:6px;align-items:center}
+.energetics-input-wrap small{min-width:25px;color:#5e7d86;font-size:11px}
+.energetics-table-scroll{overflow:auto;max-width:100%;
+  border:1px solid #d4e5e8;border-radius:8px;margin:14px 0}
+.energetics-table{width:100%;border-collapse:collapse;min-width:770px}
+.energetics-table td,.energetics-table th{border-bottom:1px solid #dce8e8;
+  padding:7px;text-align:left;color:#395764;font-size:11px}
+.energetics-table th{background:#e8f4f4;color:#1b5660;font-weight:720}
+.energetics-table .energetics-field{min-width:105px;margin:0;font-size:10px}
+.energetics-table .energetics-field span{display:none}
+.energetics-table input{min-height:35px;padding:7px;min-width:90px}
+.energetics-actions{display:flex;gap:7px;flex-wrap:wrap;margin:15px 0}
+.energetics-actions .secondary-btn{width:auto;min-width:160px;margin:0;
+  padding:11px 13px;font-size:11px}
+#energetics-feedback{border-radius:8px;padding:11px;font-size:12px;
+  line-height:1.55;background:#eef5f5;color:#2c6672}
+#energetics-feedback:empty{display:none}
+#energetics-feedback[data-ok=true]{background:#def4ed;color:#155f50}
+.energetics-caution{font-size:11px;line-height:1.55;color:#66808a}
+.energetics-computed{background:#ebf6f5;padding:12px;margin:10px 0;
+  border-radius:9px;color:#295660;font-size:12px}
+.energetics-computed[hidden]{display:none}
+@media(max-width:620px){
+  .energetics-fields{grid-template-columns:1fr}
+  .energetics-tabs button{font-size:10px;padding:11px 5px}
+  .energetics-actions .secondary-btn{flex:1}
+}
