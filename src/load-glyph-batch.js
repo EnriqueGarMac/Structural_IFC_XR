@@ -6,7 +6,6 @@ import * as THREE from 'three';
 const CELL_COUNTS=[3,3,2];
 const MAX_ITEMS_PER_BATCH=128;
 const UP=new THREE.Vector3(0,1,0);
-const coneGeometry=new THREE.ConeGeometry(.5,1,10);
 const finite=v=>Number.isFinite(v);
 const asColor=value=>value?.isColor?value.clone():new THREE.Color(value);
 
@@ -49,7 +48,7 @@ function makeHeads(items){
   if(!arrows.length)return null;
   // Share one immutable cone mesh across ALL heads, with separate transforms
   // and colours. Geometry is deliberately never attached to a shadow pass.
-  const mesh=new THREE.InstancedMesh(coneGeometry,
+  const mesh=new THREE.InstancedMesh(new THREE.ConeGeometry(.5,1,10),
     new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,
       depthTest:true,depthWrite:true}),arrows.length);
   const matrix=new THREE.Matrix4(),rotation=new THREE.Quaternion();
