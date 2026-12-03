@@ -8,7 +8,7 @@ const $=id=>document.getElementById(id);
 const fmt=(n,d=3)=>Number.isFinite(n)?Number(n.toFixed(d)).toLocaleString('es-ES',{maximumFractionDigits:d,useGrouping:false}):'—';
 const imageFrom=url=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=url;});
 const bytes=url=>Uint8Array.from(atob(url.split(',')[1]),c=>c.charCodeAt(0));
-export function newPracticeRecord(names,email,teacher=false){return {names:names.map(n=>n.trim()).filter(Boolean),email:email.trim(),started:new Date().toISOString(),teacher,part1:{},evidence:[],manualCaptures:[],viewCaptures:[]};}
+export function newPracticeRecord(names,email,teacher=false){return {names:names.map(n=>n.trim()).filter(Boolean),email:email.trim(),started:new Date().toISOString(),teacher,part1:{},evidence:[],manualCaptures:[]};}
 export function recordPart1(record,g){
  if(!record||!g)return;
  record.part1={stage:g.stage,realLoads:structuredClone(g.realLoads),realAxials:{...g.realAxials},virtualAxials:record.part1.virtualAxials??{},castAxials:{...g.castAxials},displacements:{...g.displacements},parameter:g.parameter?{...g.parameter}:null};
@@ -138,7 +138,6 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.91,s
  if(!interim){
   for(const entry of record.evidence){page('Evidencia · '+entry.label);para('Paneles capturados al validar la etapa. Vista del modelo renderizada aparte, sin cámara del entorno.',{size:22});await picture(entry.left,M,y,entry.right?520:1056,entry.right?745:920);if(entry.right)await picture(entry.right,M+536,y,520,745);y+=entry.right?765:940;if(entry.model){await picture(entry.model,M,y,1056,460);y+=470;}else para('No se pudo capturar una vista independiente del modelo en esta etapa.',{size:20});}
   for(const entry of record.evidence){if(entry.view){page('Vista del estudiante · '+entry.label);para('Perspectiva virtual al validar la etapa, sin imagen de las cámaras del entorno.',{size:22});await picture(entry.view,M,y,W-2*M,1120);}}
-  for(const [i,entry] of (record.viewCaptures??[]).entries()){page('Captura desde las gafas · '+(i+1));para(entry.label+' · Vista virtual desde la posición del estudiante, sin passthrough.',{size:22});await picture(entry.url,M,y,W-2*M,1120);}
   for(const [i,url] of (record.manualCaptures??[]).entries()){page('Captura del entorno · '+(i+1));para('Imagen de pantalla añadida voluntariamente por el grupo.',{size:22});await picture(url,M,y,W-2*M,1250);}
   page('Trabajo para entregar después de la práctica');
   HOMEWORK.forEach((q,i)=>{para((i+1)+'. '+q,{bold:false});});
