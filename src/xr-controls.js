@@ -452,7 +452,7 @@ export class StructuralXRControls {
     const c=this.ctx;
     // A disabled button is drawn dimmed and registers no hit area.
     const btn=(id,label,x,y,w,h,accent=false,enabled=true)=>{
-      if(enabled)this.hits.push({id,x,y,w,h});
+      if(enabled)this.hits.push({id,label:String(label),accent,x,y,w,h});
       const active=enabled&&id===this.hoverId;
       rounded(c,x,y,w,h,13,!enabled?'#112633':active?'#356c76':accent?'#1f6670':uiColour.surface,
         active?'#90ffdc':enabled?uiColour.edge:'#253c49');
@@ -473,9 +473,10 @@ export class StructuralXRControls {
     txt('IMIS · STRUCTURAL XR',35,55,30,uiColour.accent);
     // In-headset A/B isolation: compare the live draw-call counter with
     // the model, with just BIM and without BIM before changing quality.
-    if(this.app?.isXR)btn('xr-test','A/B '+(this.app.xrTestMode||'normal'),515,27,225,59);
+    if(this.app?.isXR||this.app?.desktopQuestPreview)
+      btn('xr-test','A/B '+(this.app.xrTestMode||'normal'),515,27,225,59);
     else txt('ARRASTRAR',722,55,17,'#b0d3df','right');
-    if(this.app?.isXR&&this.app.xrPerf){
+    if((this.app?.isXR||this.app?.desktopQuestPreview)&&this.app.xrPerf){
       const p=this.app.xrPerf;
       txt('XR '+p.fps+' FPS · '+p.calls+' draw · '+p.triangles+' tri · '+p.geometries+' geom',38,112,16,
         p.fps&&p.fps<65?'#ffb79b':'#9ddbd5');
