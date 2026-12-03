@@ -134,7 +134,7 @@ export class NodeDisplacementProbe {
         sprite.material.map=null;sprite.material.dispose();
         this.xrTooltip.material.needsUpdate=true;this.xrTooltipText=text;
       }
-      this.xrTooltip.position.copy(data.point).add(new THREE.Vector3(0,.19,0));
+      this.xrTooltip.position.copy(data.point).add(new THREE.Vector3(0,this.tooltipOffset??.19,0));
       this.xrTooltip.visible=true;
     }
     return data;

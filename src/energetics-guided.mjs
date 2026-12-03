@@ -28,7 +28,7 @@ export class EnergeticsGuided{
     this.stage='loads';this.objectiveIndex=0;this.realLoads={};this.realAxials={};
     this.virtualLoads={};this.virtualAxials={};this.displacements={};
     this.node=null;this.field=null;this.expression='';this.calcError='';this.feedback='';
-    this.calculator=false;this.view='real';this.diagram=false;this.deformed=false;this.amplification=3;this.attempts=0;
+    this.calculator=false;this.view='real';this.diagram=false;this.deformed=false;this.amplification=3;this.inspectNodes=true;this.attempts=0;
   }
   get objective(){return model.objectives[this.objectiveIndex];}
   get solution(){return solutions[this.objectiveIndex];}
@@ -36,6 +36,7 @@ export class EnergeticsGuided{
   get review(){return ['realReview','objectiveReview','complete'].includes(this.stage);}
   get canDeform(){return ['objectiveReview','complete'].includes(this.stage);}
   get canVirtualDiagram(){return this.canDeform;}
+  get canInspectNodes(){return this.canDeform&&this.view==='real'&&this.deformed&&this.inspectNodes;}
   get loadMap(){return this.stage==='virtualLoad'?this.virtualLoads:this.realLoads;}
   selectNode(id){
     if(!this.loading||!model.nodes.some(n=>n.id===id))return false;

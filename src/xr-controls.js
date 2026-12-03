@@ -19,6 +19,7 @@ import {placeModelOnSurface,matchingTablePlane,tableFitSize} from './ar-placemen
 import {ENERGY_INITIAL_SIZE,energySize,energyStickSize,paintEnergyDiagram} from './energetics-xr-view.mjs';
 import {ENERGETICS_SMALL,ENERGETICS_LARGE} from './energetics-practice.mjs';
 import {EnergeticsGuided} from './energetics-guided.mjs';
+import {EnergeticsNodeProbe} from './energetics-node-probe.js';
 import {bridgeResultPage} from './bridge-result-table.mjs';
 import {BridgeRoomScan,applyBridgeGapPlacement,bridgeGapFromHitPoints} from './bridge-table-detection.mjs';
 import {BRIDGE_SECTIONS} from './bridge-competition-solver.mjs';
@@ -154,6 +155,7 @@ export class StructuralXRControls {
     this.session=null;this.keyboardHover=null;this.roomScan.reset();this.bridgeScan=false;this.clearScanOverlay();this.panel.visible=false;this.reticle.visible=false;
     this.app.sapVisuals?.hideXRHover();
     this.app.reactionVisuals?.hideXRHover();
+    this.energyNodeProbe?.clear();
     this.contact.visible=false;this.hasPlacedSurface=false;this.placeMode=false;this.moveMenu=false;this.drag=null;this.latestHit=null;
     for(const h of this.hitSources.values())h.source?.cancel();
     this.hitSources.clear();this.hitByInput.clear();this.buttonLatches.clear();
@@ -166,6 +168,7 @@ export class StructuralXRControls {
     this.app.renderer.domElement?.removeEventListener?.('pointerup',this._pointerMenuHandler,true);
     this.app.renderer.domElement?.removeEventListener?.('pointermove',this._pointerHoverHandler,true);
     this.stop();
+    this.energyNodeProbe?.dispose();this.energyNodeProbe=null;
     for(const item of this.controllers){
       item.controller.remove(item.rayLine,item.rayTip);
       item.rayTip.geometry.dispose();item.rayTip.material.dispose();
@@ -349,6 +352,11 @@ export class StructuralXRControls {
         return;
       }
       if(menuHit.item)this.command(menuHit.item.id);
+      return;
+    }
+    if(this.guidedNodeInspectionActive()){
+      const probe=this.getEnergyNodeProbe(),data=probe.inspectXRRay(this._ray(controller));
+      if(data){probe.pin(data);this.dirty=true;}
       return;
     }
     if(this.app.teachingAnalysis?.active&&!this.app.bridgeCompetition?.addMode){
@@ -904,8 +912,19 @@ export class StructuralXRControls {
       txt(g.stage==='realReview'?'Axiles reales correctos. Diagrama desbloqueado.':
         g.stage==='complete'?'Los dos desplazamientos están validados.':'Desplazamiento correcto. Resultados desbloqueados.',38,635,21,'#d7e9ef');
       txt('Explora los resultados desde el panel derecho.',38,695,20);
+      if(this.guidedNodeInspectionActive()){
+        const probe=this.energyNodeProbe,data=probe?.dataFor(probe.pinnedId);
+        txt(data?'Nodo '+data.id+' · Ux '+(data.ux*1000).toFixed(3)+' mm · Uz '+(data.uz*1000).toFixed(3)+' mm':'Apunta a un nudo para consultar su desplazamiento.',38,755,20,'#8ce9da');
+        if(data)txt('|u| = '+(data.magnitude*1000).toFixed(3)+' mm · sin amplificar',38,795,20,'#f5d899');
+      }
       btn('guide-next',g.stage==='realReview'?'INICIAR ESTADO VIRTUAL':g.stage==='complete'?'CONTINUAR A LA PARTE II':g.objectiveIndex===0?'SIGUIENTE · CASTIGLIANO':'FINALIZAR PARTE I',38,925,692,90,true);
     }
+  }
+  guidedNodeInspectionActive(){
+    return this.page==='ptv'&&this.ptvQuiz.part===1&&!this.ptvIntro&&Boolean(this.energyGuide?.canInspectNodes)&&Boolean(this.app.trussExperience?.active);
+  }
+  getEnergyNodeProbe(){
+    return this.energyNodeProbe??=new EnergeticsNodeProbe(this.app,()=>this.guidedNodeInspectionActive());
   }
   syncGuidedVisual(){
     const g=this.energyGuide,lesson=this.app.trussExperience;
@@ -915,6 +934,7 @@ export class StructuralXRControls {
     if(g.loading){lesson.energeticsVisual.loads=true;lesson.energeticsVisual.nodes=true;}
     lesson.previewOnly=true;lesson.ampFactor=g.deformed?g.amplification:0;
     lesson.loads=g.visualLoads();lesson.calculate();
+    if(!g.canInspectNodes)this.energyNodeProbe?.clear();
     this.dirty=true;
   }
   paintGuidedCalculator(btn,txt,g){
@@ -973,7 +993,10 @@ export class StructuralXRControls {
       btn('guide-diagram','DIAGRAMA DE AXILES: '+(guided.diagram?'SÍ':'NO'),38,900,692,58);
       if(guided.canDeform&&guided.view==='real'){
         btn('guide-deform','DEFORMADA REAL: '+(guided.deformed?'SÍ':'NO'),38,968,440,58);
-        if(guided.deformed)btn('guide-amp','AMP. ×'+guided.amplification,490,968,240,58);
+        if(guided.deformed){
+          btn('guide-amp','AMP. ×'+guided.amplification,490,968,240,58);
+          btn('guide-inspect','CONSULTA DE NUDOS: '+(guided.inspectNodes?'SÍ':'NO'),38,1034,692,48,guided.inspectNodes);
+        }
       }
     }else{
       if(guided?.field)btn('guide-calc-open','ABRIR CALCULADORA',38,832,692,62,true);
@@ -1003,7 +1026,7 @@ export class StructuralXRControls {
     }
     else if(id==='exit'){this.session?.end();return;}
     else if(id==='ptv-open'||id==='ptv-reset'){
-      this.ptvQuiz.reset();this.energyGuide=new EnergeticsGuided();this.ptvIntro=true;this.placeMode=false;this.hasPlacedSurface=false;
+      this.energyNodeProbe?.clear();this.ptvQuiz.reset();this.energyGuide=new EnergeticsGuided();this.ptvIntro=true;this.placeMode=false;this.hasPlacedSurface=false;
       if(app.openEnergeticsPart?.(1,{guided:true})===true){
         this.syncGuidedVisual();
         this.page='ptv';this.selected='Métodos energéticos · Parte I';
@@ -1030,6 +1053,7 @@ export class StructuralXRControls {
       else if(id==='guide-diagram'&&g.review){g.diagram=!g.diagram;if(g.diagram)g.deformed=false;this.syncGuidedVisual();}
       else if(id==='guide-deform'&&g.canDeform&&g.view==='real'){g.deformed=!g.deformed;if(g.deformed)g.diagram=false;this.syncGuidedVisual();}
       else if(id==='guide-amp'&&g.canDeform&&g.deformed){g.amplification=g.amplification>=10?1:g.amplification+1;this.syncGuidedVisual();}
+      else if(id==='guide-inspect'&&g.canDeform&&g.view==='real'&&g.deformed){g.inspectNodes=!g.inspectNodes;this.syncGuidedVisual();}
     }
     else if(id.startsWith('ptv-vis:')){
       const lesson=app.trussExperience,ev=lesson?.energeticsVisual,key=id.slice(8);
@@ -1632,6 +1656,8 @@ export class StructuralXRControls {
     }
     let hovered=null;
     let forceHovered=false;
+    let energyNodeHovered=false;
+    if(!this.guidedNodeInspectionActive())this.energyNodeProbe?.clear();
     const pollForceHover=time-(this.lastForceHoverPoll||0)>=350;
     if(pollForceHover)this.lastForceHoverPoll=time;
     if(this.bridgeScan&&this.page==='placement'&&this.manualBridge){
@@ -1676,6 +1702,11 @@ export class StructuralXRControls {
             forceHovered=true;
             const label=(picked.kind==='node'?'Nodo ':'Barra ')+picked.id;
             if(this.selected!==label){this.selected=label;this.dirty=true;}
+          }
+        }else if(!forceHovered&&this.guidedNodeInspectionActive()){
+          if(controller.userData.xrInput?.handedness==='right'){
+            const data=this.getEnergyNodeProbe().inspectXRRay(this._ray(controller));
+            energyNodeHovered=Boolean(data);forceHovered=energyNodeHovered;
           }
         }else if(!forceHovered&&this.app.trussExperience?.active){
           const selected=this.app.trussExperience.pick(this._ray(controller));
@@ -1752,6 +1783,7 @@ export class StructuralXRControls {
         }
       }
     }
+    if(!energyNodeHovered)this.energyNodeProbe?.hideXRHover();
     if(!forceHovered){this.app.teachingAnalysis?.hideXRHover();this.app.sapVisuals?.hideXRHover();this.app.reactionVisuals?.hideXRHover();this.app.nodeProbe?.hideXRHover();}
     // Keyboard selection stays highlighted when emulator controllers do not
     // aim at the panel. Controller hits take priority when they are present.
