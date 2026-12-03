@@ -141,6 +141,12 @@ function manualContent(){
       ['12-12-0','12 / 12 / 0 kN hacia la derecha'],
       ['3-3-3','3 / 3 / 3 kN hacia la derecha']
     ])+
+    '<div class="energetics-fields">'+
+      input('RAx','Reacción horizontal A',{unit:'kN'})+
+      input('RAz','Reacción vertical A',{unit:'kN'})+
+      input('REx','Reacción horizontal E',{unit:'kN'})+
+      input('REz','Reacción vertical E',{unit:'kN'})+
+    '</div>'+
     '<div class="energetics-task"><strong>2.</strong> Estado virtual: elimina las cargas reales y aplica 1 kN horizontal hacia la derecha en C. Calcula n en cada barra y las contribuciones N·n·L/(EA).</div>'+
     '<div class="energetics-task"><strong>3.</strong> Castigliano: introduce una carga auxiliar P hacia abajo en C, deriva Nᵢ(P) y evalúa ∂U/∂P. Escribe el desplazamiento vertical global con z positivo hacia arriba.</div>'+
     '<div class="energetics-table-scroll"><table class="energetics-table"><thead><tr>'+
