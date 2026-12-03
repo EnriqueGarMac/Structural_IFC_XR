@@ -25,7 +25,7 @@ import {deformationScale,clampAmplification,formatAmplification} from './deforma
 const $=(id)=>document.getElementById(id);
 const workspace=setupWorkspaceTabs();
 const app=new StructuralScene($('canvas-wrap'));
-setupPTVCastigliano(app);
+setupPTVCastigliano(app,{modelLabel:setModelLabel});
 setupPerformanceBenchmark(app);
 setupQuestDesktopPreview(app);
 setupTeachingAnalysis(app,{selectWorkspace:name=>workspace.selectTab(name)});
