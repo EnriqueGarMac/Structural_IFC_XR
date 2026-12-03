@@ -142,5 +142,5 @@ test('teaching UI and XR quiz both use the same two-part source',()=>{
   assert.match(ui,/Recentrar la celosía en el visor 3D/);
   assert.match(ui,/data-energy-part/);
   assert.match(xr,/ENERGETICS_SMALL,ENERGETICS_LARGE,solveEnergetics/);
-  assert.match(main,/setupPTVCastigliano\(app\)/);
+  assert.match(main,/setupPTVCastigliano\(app,\{modelLabel:setModelLabel\}\)/);
 });
