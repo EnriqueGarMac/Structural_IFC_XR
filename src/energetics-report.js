@@ -140,6 +140,7 @@ export function setupEnergeticsReport(app){
  const render=async()=>{
   current=app.xrControls.practiceRecord;const large=app.xrControls.largePractice;
   if(!current)return;
+  const test=$('energy-mail-test');test.hidden=!app.teacherMode?.enabled;test.disabled=!current.email||current.email.endsWith('.invalid');
   pdf=null;csv=null;nodes=null;status.textContent='Preparando el documento…';
   for(const id of ['energy-pdf-download','energy-csv-download','energy-nodes-download','energy-share','energy-mail','energy-mail-tables'])$(id).disabled=true;
   try{
@@ -168,6 +169,20 @@ export function setupEnergeticsReport(app){
   catch(e){status.textContent=e.message;if(e.status===401){app.xrControls.mailCode='';$('energy-class-code').value='';}}
   finally{buttons[0].disabled=!app.xrControls.largePractice?.done;buttons[1].disabled=!app.xrControls.largePractice?.real;}
  };
+ $('energy-mail-test').addEventListener('click',async()=>{
+  if(!app.teacherMode?.enabled||!current?.email||current.email.endsWith('.invalid'))return;
+  const code=$('energy-class-code').value.trim()||app.xrControls.mailCode||'';
+  if(!code){status.textContent='Introduce el código de clase.';return;}
+  const button=$('energy-mail-test');button.disabled=true;const record=current;
+  status.textContent='Probando el envío de CSV a '+record.email+'…';
+  try{
+   const csv=new Blob(['\ufeffBarra;Nudo_i;Nudo_j;L_m;A_m2;E_kN_m2;N_kN\r\nPRUEBA;A;B;1;0,001;210000000;1\r\n'],{type:'text/csv;charset=utf-8'});
+   await sendPracticeAttachments({email:record.email,code,files:{axials:csv}});
+   app.xrControls.mailCode=code;$('energy-class-code').value='';
+   status.textContent='Prueba aceptada por Gmail (HTTP 200). Comprueba la bandeja de '+record.email+'.';
+  }catch(e){if(e.status===401){app.xrControls.mailCode='';$('energy-class-code').value='';}status.textContent='Prueba fallida: '+e.message+(e.status?' (HTTP '+e.status+')':'');}
+  finally{button.disabled=false;}
+ });
  $('energy-mail').addEventListener('click',()=>sendFromDialog('report'));
  $('energy-mail-tables').addEventListener('click',()=>sendFromDialog('tables'));
  $('energy-capture-upload').addEventListener('change',async e=>{
