@@ -749,7 +749,8 @@ export class StructuralXRControls {
       btn('terrain',app.hideGround?'Terreno: OCULTO':'Terreno: VISIBLE',38,349,692,66);
       btn('original','IFC: '+(app.showOriginal?'VISIBLE':'OCULTO'),38,421,692,66);
       btn('deformed','Deformada: '+(app.showDeformed?'visible':'oculta'),38,493,692,66);
-      btn('loads','Cargas: '+(app.showLoads?'visibles':'ocultas'),38,565,692,66);
+      btn('loads','CARGAS: '+(app.showLoads?'VISIBLES':'OCULTAS'),38,565,334,66);
+      btn('load-batch','FLECHAS: '+(app.optimizedLoadsEnabled?'AGRUPADAS':'INDIVIDUALES'),394,565,336,66);
       btn('frames','Barras: '+(app.showFrames?'visibles':'ocultas'),38,637,692,66);
       btn('supports','Apoyos 3D: '+(app.showSupports?'visibles':'ocultos'),38,709,692,66);
       btn('axes','Ejes: '+(app.showAxes?'visibles':'ocultos'),38,781,692,66);
@@ -1011,6 +1012,13 @@ export class StructuralXRControls {
           'Carga un modelo para iniciar la prueba.';
       }
       this.dirty=true;
+    }
+    else if(id==='load-batch'){
+      app.optimizedLoadsEnabled=!app.optimizedLoadsEnabled;
+      app.updateOverlays();
+      this.notice='Representación de cargas: '+(app.optimizedLoadsEnabled?
+        'agrupación espacial e instanciación, sin sombras.':
+        'flechas individuales de referencia, sin sombras.');
     }
     else if(id==='xr-bim-batch'){
       app.xrStaticBatchEnabled=!app.xrStaticBatchEnabled;
