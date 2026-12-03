@@ -174,8 +174,9 @@ export class StructuralXRControls {
     if(!this.session||event.ctrlKey||event.metaKey||event.altKey||
       /^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName??''))return false;
     const key=event.key;
-    if(key==='['||key===']'){
-      this.keyboardHover=nextXRMenuHit(this.hits,this.keyboardHover,key==='['?-1:1);
+    if(key==='['||key===']'||key.toLowerCase()==='n'||key.toLowerCase()==='p'){
+      const previous=key==='['||key.toLowerCase()==='p';
+      this.keyboardHover=nextXRMenuHit(this.hits,this.keyboardHover,previous?-1:1);
       if(!this.keyboardHover)return false;
       this.hoverId=this.keyboardHover;this.dirty=true;this.repaint();
     }else if(key==='Enter'||key==='NumpadEnter'){
