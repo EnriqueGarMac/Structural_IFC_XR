@@ -248,8 +248,10 @@ export function setupBridgeCompetition(app,{selectWorkspace,clearPrevious,modelL
   });
   $('bridge-span').addEventListener('change',event=>{
     try{
-      challenge.setSpan(Number(event.target.value));
-      challenge.detectedGap=null;
+      const span=Number(event.target.value);
+      if(!Number.isFinite(span)||span<.3||span>3)throw Error('Luz entre 0,30 y 3,00 m.');
+      if(challenge.detectedGap)challenge.releasePlacement();
+      challenge.setSpan(span);
       detector.textContent='Vano ajustado manualmente.';
     }catch(e){detector.textContent=e.message;}
   });

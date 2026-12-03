@@ -359,9 +359,21 @@ test('Quest placement maps exact measured endpoints without inventing scale',()=
   near(applyBridgeGapPlacement(app,gap,experience),.8);
   assert.equal(root.parent,scene);
   near(root.scale.x,2/3);
-  near(root.localToWorld(new THREE.Vector3(0,0,0)).distanceTo(gap.start),0);
-  near(root.localToWorld(new THREE.Vector3(1.2,0,0)).distanceTo(gap.end),0);
+  const a=root.localToWorld(new THREE.Vector3(0,0,-.075));
+  const b=root.localToWorld(new THREE.Vector3(1.2,0,-.075));
+  near(a.x,gap.start.x);near(b.x,gap.end.x);
+  near(a.y,gap.start.y+.003);near(b.y,gap.end.y+.003);
   near(experience.supportPlacementError_m,0);
   assert.equal(app.arAnchorPoint,null);
   assert.equal(experience.detectedGap,gap);
+});
+
+test('placement keeps the lowest support faces above the higher tabletop',()=>{
+  const scene=new THREE.Scene(),root=new THREE.Group(),app={scene};
+  const experience={root,setSpan(x){this.span_m=x;}};
+  const gap=bridgeGapFromHitPoints(new THREE.Vector3(0,.80,0),new THREE.Vector3(1.2,.83,0));
+  applyBridgeGapPlacement(app,gap,experience);
+  near(root.position.y,.908);
+  near(root.localToWorld(new THREE.Vector3(0,0,-.075)).y,.833);
+  near(gap.surfaceStartY,.80);near(gap.surfaceEndY,.83);
 });

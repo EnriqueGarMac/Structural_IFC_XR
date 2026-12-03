@@ -16,7 +16,7 @@ import {loadChoices,loadSelectionLabel} from './load-selection.mjs';
 import {shouldRenderLoadArrows} from './view-filters.mjs';
 import {FORCE_PALETTES,nextPalette} from './visual-palettes.mjs';
 import {placeModelOnSurface,matchingTablePlane,tableFitSize} from './ar-placement.mjs';
-import {BridgeRoomScan,applyBridgeGapPlacement} from './bridge-table-detection.mjs';
+import {BridgeRoomScan,applyBridgeGapPlacement,bridgeGapFromHitPoints} from './bridge-table-detection.mjs';
 import {BRIDGE_SECTIONS} from './bridge-competition-solver.mjs';
 
 // A real 3D UI: HTML overlays do not reliably appear in immersive WebXR.
@@ -449,6 +449,9 @@ export class StructuralXRControls {
   }
   onSqueezeStart(controller,grip){
     if(!this.session||this.drag||this._menuHit(controller))return;
+    const bridge=this.app.bridgeCompetition;
+    // Do not move a calibrated bridge into the table with the grip.
+    if(bridge?.active&&bridge.detectedGap)return;
     this.beginDrag('move',controller,grip,this.app.worldRoot);
   }
   beginDrag(kind,controller,source,object){
@@ -625,47 +628,40 @@ export class StructuralXRControls {
     }else if(this.page==='bridge'){
       const bridge=app.bridgeCompetition;
       btn('back','‹ Volver',38,117,230,66);
-      txt('CONCURSO DOCENTE · PASARELA',38,218,29,'#e4f8ff');
+      txt('CONCURSO DE PASARELAS',38,220,29,'#e4f8ff');
       if(!bridge?.active){
-        txt('Inicia el reto para construir sobre la retícula.',38,335,22);
         btn('bridge-open','ABRIR CONCURSO',38,453,692,92,true);
       }else{
-        const keys=Object.keys(BRIDGE_SECTIONS),section=BRIDGE_SECTIONS[bridge.sectionId];
-        txt('SECCIÓN · '+section.label.toUpperCase(),38,279,19);
-        btn('bridge-section:-','‹',38,307,138,68);
-        txt((section.A_m2*1e6).toFixed(0)+' mm²',385,342,27,'#ecfdff','center');
-        btn('bridge-section:+','›',592,307,138,68);
-        txt(app.xrMode==='ar'&&this.bridgeScan?
-          'ESCANEANDO LA SALA · MIRA AMBAS MESAS':
-          'GATILLO EN DOS NODOS PARA AÑADIR UNA BARRA',38,413,19);
-        btn('bridge-edit',bridge.addMode?
-          (bridge.startNode?'ELIGE SEGUNDO NODO':'ELIGE PRIMER NODO'):'AÑADIR ELEMENTO',
-          38,448,330,69,true);
-        btn('bridge-remove-mode',bridge.removeMode?'BORRAR: ACTIVO':'MODO BORRAR',
-          400,448,330,69);
-        txt('CARGA CENTRAL: '+bridge.load_kN.toFixed(1)+' kN',38,570,22);
-        btn('bridge-load:-','− 0,5 kN',38,598,185,75);
-        btn('bridge-load:+','+ 0,5 kN',542,598,188,75);
-        txt(app.xrMode==='ar'&&this.bridgeScan?
-          'ESCANEO: '+this.roomScan.status().surfaces+' superficies detectadas':
-          'VANO: '+bridge.span_m.toFixed(2)+' m · '+bridge.members.length+' elementos',
-          38,725,22,'#b1dfe0');
-        btn('bridge-scan',this.bridgeScan?'REINICIAR ESCANEO DE LA SALA': 'ESCANEAR DOS MESAS',38,750,692,70,true,
-          app.xrMode==='ar');
-        btn('bridge-evaluate','COMPROBAR',38,833,430,78,true);
-        btn('bridge-reference',bridge.undeformedView?'VER DEFORMADA':'SIN DEFORMAR',
-          480,833,250,78,false,Boolean(bridge.result));
-        btn('bridge-sample','EJEMPLO',38,925,335,65);
-        btn('bridge-clear','VACIAR',395,925,335,65);
+        const section=BRIDGE_SECTIONS[bridge.sectionId],hasBars=bridge.members.length>0;
+        txt('LUZ ENTRE APOYOS',38,280,20);
+        btn('bridge-span:-','−',38,308,126,64,false,!hasBars);
+        txt(bridge.span_m.toFixed(2)+' m',385,340,29,'#ecfdff','center');
+        btn('bridge-span:+','+',606,308,124,64,false,!hasBars);
+        txt('ELEMENTO · '+section.label.toUpperCase()+' · '+(section.A_m2*1e6).toFixed(0)+' mm²',38,405,20);
+        btn('bridge-section:-','‹',38,432,126,64);
+        btn('bridge-edit',bridge.addMode?(bridge.startNode?'ELIGE 2.º NUDO':'ELIGE 1.er NUDO'):'AÑADIR',176,432,416,64,true);
+        btn('bridge-section:+','›',606,432,124,64);
+        if(hasBars){
+          btn('bridge-remove-mode',bridge.removeMode?'BORRADO ACTIVO':'BORRAR ELEMENTO',38,515,335,64);
+          btn('bridge-clear','VACIAR DISEÑO',395,515,335,64);
+        }else txt('Selecciona dos nudos para crear el primer elemento.',38,548,20);
+        txt('CARGA CENTRAL',38,610,20);
+        btn('bridge-load:-','−',38,636,126,64);
+        txt(bridge.load_kN.toFixed(1)+' kN',385,668,26,'#edffff','center');
+        btn('bridge-load:+','+',606,636,124,64);
+        if(app.xrMode==='ar'){
+          btn('bridge-scan',bridge.detectedGap?'RECOLOCAR SOBRE MESAS':'COLOCAR SOBRE MESAS',38,720,692,64);
+          if(bridge.detectedGap){
+            btn('bridge-height:-','− 5 mm',38,796,195,58);
+            txt('Altura '+Math.round((bridge.heightAdjustment_m??0)*1000)+' mm',385,825,21,'#edffff','center');
+            btn('bridge-height:+','+ 5 mm',535,796,195,58);
+          }
+        }
+        btn('bridge-evaluate','APLICAR CARGA Y COMPROBAR',38,872,692,72,true,hasBars);
+        if(bridge.result)btn('bridge-reference',bridge.undeformedView?'VER DEFORMADA':'VER SIN DEFORMAR',38,956,692,60);
         const state=bridge.result;
-        txt('Ajuste manual: mantén agarre derecho y mueve/gira el mando.',38,1043,17,'#86f7d9');
-        txt('LEYENDA · N: naranja tracción · azul compresión · rojo fallo',
-          38,1013,16,'#a4d6de');
-        txt(state?
-          'Uso '+(state.maxUtilization==null?'—':(state.maxUtilization*100).toFixed(1)+' %')+
-          ' · Flecha '+(state.maxDeflection_mm==null?'—':state.maxDeflection_mm.toFixed(2))+' mm · Peso '+(state.totalMass_kg==null?'—':state.totalMass_kg.toFixed(2))+' kg':
-          'Sin comprobar · colores y deformada ilustrativa',
-          38,1053,18,state?.status==='stable'?'#8fedc9':'#ffce9d');
+        txt(state?'Peso '+state.totalMass_kg.toFixed(2)+' kg · Flecha '+(state.maxDeflection_mm?.toFixed(2)??'—')+' mm':
+          bridge.members.length+' elementos · sin comprobar',38,1052,20,state?.status==='stable'?'#8fedc9':'#b1dfe0');
       }
     }else if(this.page==='truss'){
       const lesson=app.trussExperience;
@@ -811,42 +807,26 @@ export class StructuralXRControls {
       txt('Explora el modelo en una sala virtual inmersiva.',38,893,20);
       btn('exit','SALIR DE REALIDAD VIRTUAL',38,978,692,78);
     }else if(this.page==='placement'&&app.bridgeCompetition?.active&&app.xrMode==='ar'){
-      btn('back','‹ Volver',38,117,230,66);
-      txt('CONCURSO · ESCANEO DE LA SALA',38,220,27,'#e4f8ff');
-      txt(this.bridgeScan?'ESCANEANDO LA SALA…':'ESCANEO EN ESPERA',38,310,27,
-        this.bridgeScan?'#86f7d9':'#ffce9d');
-      const scan=this.roomScan.status();
-      txt('Planos ahora / máximo: '+this.lastRawPlaneCount+
-        ' / '+this.rawPlaneCount,38,389,23);
-      txt('Superficies compatibles: '+scan.surfaces,38,429,21);
-      txt('XR / escaneo: '+this.xrFrameCount+' / '+this.scanFrameCount,38,606,19);
-      if(this.scanError)txt(this.scanError,38,632,17,'#ffce9d');
-      txt('Mallas acumuladas: '+this.planeDiagnostics.polygon+
-        ' · con posición: '+this.planeDiagnostics.pose+
-        ' · horizontales: '+this.planeDiagnostics.horizontal,38,468,18);
-      txt('Señala los bordes interiores de ambas mesas.',38,515,18);
-      txt(!this.planeApiAvailable?
-        (this.hitAvailable?'Sin polígonos: medición manual con hit-test.':'Sin acceso a detección de superficies.'):
-        this.rawPlaneCount===0?'Buscando planos; puedes usar el cursor de superficie.':
-        'API activa: comprobando geometría y dimensiones.',38,577,19,'#ffce9d');
-      if(this.manualBridge){
-        txt('MANUAL · '+this.manualBridgePoints.length+'/2 apoyos',38,638,21,'#86f7d9');
-        txt(this.manualBridgeGap?'Vista previa lista: gatillo para colocar':'Señala los bordes interiores con el gatillo derecho.',38,705,19,'#86f7d9');
+      const bridge=app.bridgeCompetition;
+      btn('bridge-menu','‹ Volver al diseño',38,117,330,66);
+      txt('COLOCAR ENTRE DOS MESAS',38,220,27,'#e4f8ff');
+      txt('Luz de diseño: '+bridge.span_m.toFixed(2)+' m',38,280,23,'#8ce9da');
+      txt(this.manualBridge?'1 · SEÑALA LOS DOS APOYOS':'1 · MIRA LAS DOS MESAS',38,355,25,'#ffffff');
+      txt(this.manualBridge?'Apunta al borde interior de cada tablero.':'Buscando dos superficies horizontales…',38,408,20);
+      txt(this.manualBridge?'Confirma cada punto con el gatillo derecho.':'Puedes cambiar a medición manual.',38,453,20);
+      const gap=this.manualBridge?this.manualBridgeGap:this.bridgeLastGap;
+      txt(gap?'Luz medida: '+gap.span_m.toFixed(2)+' m':
+        this.manualBridge?'Apoyos marcados: '+this.manualBridgePoints.length+'/2':'Buscando una pareja compatible',38,537,27,'#8ce9da');
+      if(gap){
+        txt(Math.abs(gap.span_m-bridge.span_m)>.02?'La luz se ajustará a la medida al confirmar.':'La medida coincide con la luz de diseño.',38,588,19,'#ffce9d');
+        btn('bridge-confirm','2 · CONFIRMAR COLOCACIÓN',38,640,692,85,true);
+      }else if(!this.planeApiAvailable&&!this.hitAvailable){
+        txt('Sin detección disponible. Revisa permisos de sala.',38,598,19,'#ffce9d');
       }
-      if(this.bridgeLastGap&&!this.manualBridge){
-        const n=this.roomScan.status().options?.length??1;
-        txt('Opción '+(this.bridgeOptionIndex+1)+' de '+n+
-          ' · vano '+this.bridgeLastGap.span_m.toFixed(2)+' m',38,638,21,'#86f7d9');
-        txt('Apunta al vano: verde = vista previa. Gatillo = aceptar.',38,705,19,'#86f7d9');
-      }
-      btn('bridge-manual',this.manualBridge?'REINICIAR SELECCIÓN DE APOYOS':'MEDIR DOS APOYOS MANUALMENTE',38,750,692,70,true);
-      if(!this.manualBridge&&this.bridgeLastGap)btn('bridge-confirm','ACEPTAR VANO DETECTADO',38,666,692,65,true);
-      btn('bridge-scan','DETECTAR DOS MESAS AUTOMÁTICAMENTE',38,830,692,70);
-      btn('bridge-menu','VOLVER AL CONCURSO',38,910,692,65);
-      txt('Usa el mando derecho para marcar los apoyos.',38,978,19);
-      txt('Gatillo izquierdo: mover menú · derecho: elegir.',38,1010,19);
-      txt('La retícula se colocará entre las mesas al detectar el vano.',
-        38,895,19);
+      btn('bridge-manual','MEDIR / REPETIR DOS PUNTOS',38,762,692,68);
+      btn('bridge-scan','DETECTAR AUTOMÁTICAMENTE',38,846,692,68);
+      if(PERFORMANCE_DIAGNOSTICS)txt('Planos '+this.rawPlaneCount+' · frames '+this.scanFrameCount,38,975,17);
+      txt('Gatillo izquierdo: mover menú.',38,1037,19);
     }else if(this.page==='placement'){
       btn('back','‹ Volver',38,117,230,66);
       txt('COLOCACIÓN EN EL ENTORNO',38,220,28,'#e4f8ff');
@@ -977,6 +957,13 @@ export class StructuralXRControls {
         bridge.setSection(keys[(i+(id.endsWith(':+')?1:-1)+keys.length)%keys.length]);
         const el=$('bridge-section');
         if(el)el.value=bridge.sectionId;
+      }else if(id==='bridge-span:+'||id==='bridge-span:-'){
+        if(!bridge.members.length){
+          if(bridge.detectedGap)bridge.releasePlacement();
+          bridge.setSpan(Math.round(clamp(bridge.span_m+(id.endsWith(':+')?.05:-.05),.3,3)*100)/100);
+        }
+      }else if(id==='bridge-height:+'||id==='bridge-height:-'){
+        bridge.adjustPlacementHeight(id.endsWith(':+')?.005:-.005);
       }else if(id==='bridge-load:+'||id==='bridge-load:-'){
         bridge.setLoad(Math.max(0,Math.min(50,bridge.load_kN+(id.endsWith(':+')?.5:-.5))));
       }else if(id==='bridge-edit'){
@@ -985,7 +972,7 @@ export class StructuralXRControls {
       }else if(id==='bridge-remove-mode'){
         bridge.removeMode=!bridge.removeMode;
         if(bridge.removeMode)bridge.editMode=false;
-        bridge.startNode=null;bridge.draw();
+        bridge.startNode=null;bridge.addMode=false;bridge.draw();
       }else if(id==='bridge-prev'||id==='bridge-next'){
         const options=this.roomScan.status().options??[];
         if(options.length){
@@ -995,9 +982,10 @@ export class StructuralXRControls {
           this.paintGapMarkers(options);
         }
       }else if(id==='bridge-confirm'){
-        if(this.bridgeLastGap){
+        const gap=this.manualBridge?this.manualBridgeGap:this.bridgeLastGap;
+        if(gap){
           try{
-            const measured=applyBridgeGapPlacement(app,this.bridgeLastGap,bridge);
+            const measured=applyBridgeGapPlacement(app,gap,bridge);
             this.bridgeScan=false;this.clearScanOverlay();
             this.bridgeLastGap=null;
             this.notice='Pasarela colocada · vano '+measured.toFixed(2)+' m';
@@ -1360,11 +1348,8 @@ export class StructuralXRControls {
       if(span<.3||span>3||Math.abs(point.y-first.y)>.22){
         this.notice='Elige otro segundo punto: vano 0,30–3 m y altura similar.';
       }else{
-        const start=first.clone(),end=point.clone();
-        start.y=end.y=(first.y+point.y)/2;
         this.manualBridgePoints.push(point);
-        this.manualBridgeGap={start,end,span_m:span,
-          direction:end.clone().sub(start).normalize(),source:'Selección manual'};
+        this.manualBridgeGap=bridgeGapFromHitPoints(first,point,{maxGap:3,heightTolerance:.22});
         this.paintGapMarkers([this.manualBridgeGap]);
         this.notice='Vista previa '+span.toFixed(2)+' m. Gatillo para confirmar.';
       }

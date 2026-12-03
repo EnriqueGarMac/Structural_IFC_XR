@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {planeFromDetection} from './ar-placement.mjs';
+import {BRIDGE_BASE,SUPPORT_BOTTOM,SUPPORT_CLEARANCE,supportPlacementElevation} from './bridge-placement-geometry.mjs';
 
 // Detect facing edges of TWO distinct approximately horizontal tabletops.
 // Only plane polygons reveal extent. Simple WebXR hit-tests cannot tell
@@ -43,7 +44,8 @@ export function bridgeGapBetween(a,b,{minGap=.45,maxGap=4,heightTolerance=.18}={
   candidates=candidates.filter(c=>c.gap>=minGap&&c.gap<=maxGap);
   if(!candidates.length)return null;
   const best=candidates.sort((u,v)=>u.gap-v.gap)[0];
-  return {...best,span_m:best.gap,
+  const firstIsA=best.start.x>=a.bounds.min.x-1e-8&&best.start.x<=a.bounds.max.x+1e-8&&best.start.z>=a.bounds.min.z-1e-8&&best.start.z<=a.bounds.max.z+1e-8;
+  return {...best,span_m:best.gap,surfaceStartY:firstIsA?a.top:b.top,surfaceEndY:firstIsA?b.top:a.top,
     direction:best.end.clone().sub(best.start).normalize(),
     source:'WebXR plane-detection'};
 }
@@ -68,7 +70,7 @@ export function bridgeGapFromHitPoints(first,second,{
   const height=(first.y+second.y)/2;
   const start=new THREE.Vector3(first.x,height,first.z);
   const end=new THREE.Vector3(second.x,height,second.z);
-  return {span_m:span,start,end,
+  return {span_m:span,start,end,surfaceStartY:first.y,surfaceEndY:second.y,
     direction:end.clone().sub(start).normalize(),
     source:'Dos bordes señalados con hit-test (sin detección de contornos)'};
 }
@@ -159,30 +161,35 @@ export function applyBridgeGapPlacement(app,gap,experience){
   if(!gap||!experience)throw Error('Selecciona primero los dos apoyos.');
   const span=gap.start.distanceTo(gap.end);
   if(span<.3||span>3)throw Error('Vano fuera de rango (0,30–3 m).');
+  experience.detectedGap=null;
+  experience.heightAdjustment_m=0;
   experience.setSpan(span);
   // Detach the teaching structure from the house's scaled/translated IFC root.
   // The bridge uses a local 1.2 m baseline and is placed directly in XR metres.
   if(experience.root.parent!==app.scene)app.scene.add(experience.root);
   // Reset any transforms inherited from previous attempts before placement.
   experience.root.position.copy(gap.start);
+  experience.root.position.y=supportPlacementElevation(gap,span);
   experience.root.scale.set(span/1.2,span/1.2,span/1.2);
   // The bridge is drawn in local XZ (Z is its height). Align X to the
   // measured span while keeping local Z vertical in the XR world.
-  const axisX=gap.end.clone().sub(gap.start).normalize();
+  const axisX=gap.end.clone().sub(gap.start);axisX.y=0;axisX.normalize();
   const up=new THREE.Vector3(0,1,0);
   const axisY=new THREE.Vector3().crossVectors(up,axisX).normalize();
   const axisZ=new THREE.Vector3().crossVectors(axisX,axisY).normalize();
   experience.root.quaternion.setFromRotationMatrix(
     new THREE.Matrix4().makeBasis(axisX,axisY,axisZ));
   experience.root.updateMatrixWorld(true);
-  const actualA=experience.root.localToWorld(new THREE.Vector3(0,0,0));
-  const actualB=experience.root.localToWorld(new THREE.Vector3(1.2,0,0));
-  const error=Math.max(actualA.distanceTo(gap.start),actualB.distanceTo(gap.end));
+  const actualA=experience.root.localToWorld(new THREE.Vector3(0,0,-SUPPORT_BOTTOM));
+  const actualB=experience.root.localToWorld(new THREE.Vector3(BRIDGE_BASE,0,-SUPPORT_BOTTOM));
+  // Check plan alignment separately from the vertical bearing offset.
+  const error=Math.max(Math.hypot(actualA.x-gap.start.x,actualA.z-gap.start.z),Math.hypot(actualB.x-gap.end.x,actualB.z-gap.end.z));
   if(error>0.005)throw Error('Desajuste de apoyos: '+(error*100).toFixed(1)+' cm');
   // The actual support nodes must be the ends of the bridge's 1.2 m grid.
   // Do not accept a placement merely because preview markers coincide.
   experience.supportPlacementError_m=error;
   app.arAnchorPoint=null;
   experience.detectedGap=gap;
+  experience.draw?.();
   return span;
 }

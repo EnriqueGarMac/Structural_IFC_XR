@@ -206,7 +206,7 @@
             <button id="bridge-detect" type="button" class="secondary-btn">Detectar dos mesas (Quest RM / Android AR)</button>
             <p id="bridge-detection-status" class="field-help" role="status">En Android AR se intentará detectar dos superficies. Si el navegador no proporciona contornos, podrás señalar con la cámara el borde interior de cada mesa y medir el vano mediante hit-test. También puedes introducir el vano manualmente. En iPhone (Quick Look) el navegador no devuelve las superficies a esta aplicación.</p>
             <div class="truss-load-grid">
-              <label for="bridge-span">Vano entre mesas (m)<input id="bridge-span" type="number" min=".3" max="3" step=".05" value="1.2" inputmode="decimal"></label>
+              <label for="bridge-span">Luz entre apoyos (m)<input id="bridge-span" type="number" min=".3" max="3" step=".05" value="1.2" inputmode="decimal"></label>
               <label for="bridge-load">Carga central (kN)<input id="bridge-load" type="number" min="0" max="50" step=".5" value="3" inputmode="decimal"></label>
             </div>
             <label class="truss-label" for="bridge-section">Elemento a colocar</label>
@@ -220,7 +220,7 @@
             <div class="truss-actions">
               <button id="bridge-remove" type="button" class="secondary-btn">Eliminar seleccionado</button>
               <button id="bridge-undo" type="button" class="secondary-btn">Deshacer última barra</button>
-              <button id="bridge-example" type="button" class="secondary-btn">Ejemplo resistente</button>
+              <button id="bridge-example" type="button" class="secondary-btn" hidden>Ejemplo resistente</button>
               <button id="bridge-clear" type="button" class="secondary-btn">Vaciar diseño</button>
             </div>
             <div class="truss-method-note">En Quest puedes señalar dos nodos consecutivos con el gatillo para crear el elemento seleccionado. También puedes seleccionar una barra para eliminarla. Los tirantes son más ligeros al utilizar secciones menores.</div>
