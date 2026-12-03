@@ -90,8 +90,7 @@ export class BridgeCompetitionExperience {
     clear(this.root);this.pickers=[];this.floorSurface=null;this.previewMesh=null;
   }
   setSpan(value){
-    const span=Number(value);
-    if(!Number.isFinite(span)||span<.3||span>3)throw Error('Vano entre 0,30 y 3,00 m.');
+    const span=BRIDGE_DEFAULTS.span_m;
     this.span_m=span;this.bestEligibleMass_kg=null;this.result=null;this.breakAnimation=null;
     this.collisionFloorZ=null;
     if(this.app?.maxSize){
@@ -102,7 +101,7 @@ export class BridgeCompetitionExperience {
   adjustPlacementHeight(delta){
     if(!this.detectedGap)return;
     this.heightAdjustment_m=clamp(this.heightAdjustment_m+delta,-.04,.10);
-    this.root.position.y=supportPlacementElevation(this.detectedGap,this.span_m,this.heightAdjustment_m);
+    this.root.position.y=supportPlacementElevation(this.detectedGap,this.root.scale.z*BASE,this.heightAdjustment_m);
     this.root.updateMatrixWorld(true);
     this.app.xrControls&&(this.app.xrControls.dirty=true);
   }
@@ -348,7 +347,7 @@ export class BridgeCompetitionExperience {
       const gap=this.detectedGap;
       const top=gap?(n.id==='B0'?(gap.surfaceStartY??gap.start.y):(gap.surfaceEndY??gap.end.y)):0;
       const high=gap?Math.max(gap.surfaceStartY??gap.start.y,gap.surfaceEndY??gap.end.y):0;
-      const extension=gap?Math.max(0,high-top)*BASE/span:0;
+      const extension=gap?Math.max(0,high-top)/Math.max(this.root.scale.z,1e-8):0;
       const support=new THREE.Mesh(new THREE.BoxGeometry(.10,.03,.042+extension),material);
       support.name='Apoyo fijo '+n.id;
       support.position.copy(p).add(new THREE.Vector3(0,0,-.054-extension/2));

@@ -159,11 +159,13 @@ export class BridgeRoomScan {
 }
 export function applyBridgeGapPlacement(app,gap,experience){
   if(!gap||!experience)throw Error('Selecciona primero los dos apoyos.');
-  const span=gap.start.distanceTo(gap.end);
+  const span=Math.hypot(gap.end.x-gap.start.x,gap.end.z-gap.start.z);
   if(span<.3||span>3)throw Error('Vano fuera de rango (0,30–3 m).');
   experience.detectedGap=null;
   experience.heightAdjustment_m=0;
-  experience.setSpan(span);
+  // Room dimensions affect the rendering transform only. The competition's
+  // mechanical model always uses the nominal 1.20 m span.
+  if(experience.span_m!==BRIDGE_BASE)experience.setSpan(BRIDGE_BASE);
   // Detach the teaching structure from the house's scaled/translated IFC root.
   // The bridge uses a local 1.2 m baseline and is placed directly in XR metres.
   if(experience.root.parent!==app.scene)app.scene.add(experience.root);

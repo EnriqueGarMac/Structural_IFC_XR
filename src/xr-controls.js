@@ -335,26 +335,8 @@ export class StructuralXRControls {
     if(this.page==='placement'&&this.bridgeScan&&this.manualBridge&&
        controller.userData.xrInput?.handedness==='right'){
       const menuHit=this._menuHit(controller);
-      if(menuHit?.item){this.command(menuHit.item.id);return;}
+      if(menuHit){if(menuHit.item)this.command(menuHit.item.id);return;}
       this.manualBridgePick(controller);return;
-    }
-    if(this.page==='placement'&&this.bridgeScan&&
-       controller.userData.xrInput?.handedness==='right'){
-      const hits=this._ray(controller).intersectObjects(this.scanGapMarkers.children,false);
-      if(hits.length){
-        const options=this.roomScan.status().options;
-        const gap=options[hits[0].object.userData.gapIndex];
-        if(gap){
-          try{
-            const measured=applyBridgeGapPlacement(this.app,gap,this.app.bridgeCompetition);
-            this.bridgeScan=false;this.clearScanOverlay();
-            this.bridgeLastGap=null;this.page='bridge';
-            this.notice='Pasarela aceptada · '+measured.toFixed(2)+' m';
-            this.dirty=true;
-          }catch(error){this.notice='No se pudo colocar: '+String(error?.message??error);}
-        }
-        return;
-      }
     }
     const menuHit=this._menuHit(controller);
     if(menuHit){
@@ -624,10 +606,9 @@ export class StructuralXRControls {
         btn('bridge-open','ABRIR CONCURSO',38,453,692,92,true);
       }else{
         const section=BRIDGE_SECTIONS[bridge.sectionId],hasBars=bridge.members.length>0;
-        txt('LUZ ENTRE APOYOS',38,280,20);
-        btn('bridge-span:-','−',38,308,126,64,false,!hasBars);
-        txt(bridge.span_m.toFixed(2)+' m',385,340,29,'#ecfdff','center');
-        btn('bridge-span:+','+',606,308,124,64,false,!hasBars);
+        txt('LUZ DE CÁLCULO · FIJA',38,280,20);
+        txt('1,20 m',385,340,29,'#ecfdff','center');
+        if(bridge.detectedGap)txt('Distancia física: '+bridge.detectedGap.span_m.toFixed(2)+' m · escala visual',38,375,18,'#8ce9da');
         txt('ELEMENTO · '+section.label.toUpperCase()+' · '+(section.A_m2*1e6).toFixed(0)+' mm²',38,405,20);
         btn('bridge-section:-','‹',38,432,126,64);
         btn('bridge-edit',bridge.addMode?(bridge.startNode?'ELIGE 2.º NUDO':'ELIGE 1.er NUDO'):'AÑADIR',176,432,416,64,true);
@@ -799,23 +780,23 @@ export class StructuralXRControls {
       btn('exit','SALIR DE REALIDAD VIRTUAL',38,978,692,78);
     }else if(this.page==='placement'&&app.bridgeCompetition?.active&&app.xrMode==='ar'){
       const bridge=app.bridgeCompetition;
-      btn('bridge-menu','‹ Volver al diseño',38,117,330,66);
+      if(bridge.detectedGap)btn('bridge-menu','‹ Volver al diseño',38,117,330,66);
+      else btn('back','‹ Recursos docentes',38,117,330,66);
       txt('COLOCAR ENTRE DOS MESAS',38,220,27,'#e4f8ff');
       txt('Luz de diseño: '+bridge.span_m.toFixed(2)+' m',38,280,23,'#8ce9da');
-      txt(this.manualBridge?'1 · SEÑALA LOS DOS APOYOS':'1 · MIRA LAS DOS MESAS',38,355,25,'#ffffff');
-      txt(this.manualBridge?'Apunta al borde interior de cada tablero.':'Buscando dos superficies horizontales…',38,408,20);
-      txt(this.manualBridge?'Confirma cada punto con el gatillo derecho.':'Puedes cambiar a medición manual.',38,453,20);
-      const gap=this.manualBridge?this.manualBridgeGap:this.bridgeLastGap;
-      txt(gap?'Luz medida: '+gap.span_m.toFixed(2)+' m':
-        this.manualBridge?'Apoyos marcados: '+this.manualBridgePoints.length+'/2':'Buscando una pareja compatible',38,537,27,'#8ce9da');
+      txt('1 · SEÑALA LOS DOS APOYOS',38,355,25,'#ffffff');
+      txt('Apunta al borde interior de cada tablero.',38,408,20);
+      txt('Confirma cada punto con el gatillo derecho.',38,453,20);
+      const gap=this.manualBridgeGap;
+      txt(gap?'Distancia física: '+gap.span_m.toFixed(2)+' m':
+        'Apoyos marcados: '+this.manualBridgePoints.length+'/2',38,537,27,'#8ce9da');
       if(gap){
-        txt(Math.abs(gap.span_m-bridge.span_m)>.02?'La luz se ajustará a la medida al confirmar.':'La medida coincide con la luz de diseño.',38,588,19,'#ffce9d');
+        txt('Solo se adapta la escala gráfica. Cálculo: 1,20 m.',38,588,19,'#8ce9da');
         btn('bridge-confirm','2 · CONFIRMAR COLOCACIÓN',38,640,692,85,true);
       }else if(!this.planeApiAvailable&&!this.hitAvailable){
         txt('Sin detección disponible. Revisa permisos de sala.',38,598,19,'#ffce9d');
       }
       btn('bridge-manual','MEDIR / REPETIR DOS PUNTOS',38,762,692,68);
-      btn('bridge-scan','DETECTAR AUTOMÁTICAMENTE',38,846,692,68);
       if(PERFORMANCE_DIAGNOSTICS)txt('Planos '+this.rawPlaneCount+' · frames '+this.scanFrameCount,38,975,17);
       txt('Gatillo izquierdo: mover menú.',38,1037,19);
     }else if(this.page==='placement'){
@@ -884,12 +865,16 @@ export class StructuralXRControls {
   command(id){
     const app=this.app;
     if(id==='back'){
+      if(this.page==='placement'&&app.bridgeCompetition?.active){this.page='teaching';this.bridgeScan=false;this.clearScanOverlay();this.dirty=true;return;}
       if(this.page==='ptv'){this.placeMode=false;if(this.reticle)this.reticle.visible=false;}
       this.page=['bridge','truss','ptv'].includes(this.page)?'teaching':'main';
     }
     else if(['results','layers','placement'].includes(id))this.page=id;
     else if(id==='teaching-menu')this.page='teaching';
-    else if(id==='bridge-menu')this.page='bridge';
+    else if(id==='bridge-menu'){
+      if(app.xrMode==='ar'&&app.bridgeCompetition?.active&&!app.bridgeCompetition.detectedGap)this.command('bridge-scan');
+      else this.page='bridge';
+    }
     else if(id==='exit'){this.session?.end();return;}
     else if(id==='ptv-open'||id==='ptv-reset'){
       this.ptvQuiz.reset();this.ptvIntro=true;this.placeMode=false;this.hasPlacedSurface=false;
@@ -952,11 +937,6 @@ export class StructuralXRControls {
         bridge.setSection(keys[(i+(id.endsWith(':+')?1:-1)+keys.length)%keys.length]);
         const el=$('bridge-section');
         if(el)el.value=bridge.sectionId;
-      }else if(id==='bridge-span:+'||id==='bridge-span:-'){
-        if(!bridge.members.length){
-          if(bridge.detectedGap)bridge.releasePlacement();
-          bridge.setSpan(Math.round(clamp(bridge.span_m+(id.endsWith(':+')?.05:-.05),.3,3)*100)/100);
-        }
       }else if(id==='bridge-height:+'||id==='bridge-height:-'){
         bridge.adjustPlacementHeight(id.endsWith(':+')?.005:-.005);
       }else if(id==='bridge-load:+'||id==='bridge-load:-'){
@@ -968,22 +948,14 @@ export class StructuralXRControls {
         bridge.removeMode=!bridge.removeMode;
         if(bridge.removeMode)bridge.editMode=false;
         bridge.startNode=null;bridge.addMode=false;bridge.draw();
-      }else if(id==='bridge-prev'||id==='bridge-next'){
-        const options=this.roomScan.status().options??[];
-        if(options.length){
-          this.bridgeOptionIndex=(this.bridgeOptionIndex+(id==='bridge-next'?1:-1)+options.length)%options.length;
-          this.bridgeLastGap=options[this.bridgeOptionIndex];
-          this.notice='Opción '+(this.bridgeOptionIndex+1)+' de '+options.length;
-          this.paintGapMarkers(options);
-        }
       }else if(id==='bridge-confirm'){
-        const gap=this.manualBridge?this.manualBridgeGap:this.bridgeLastGap;
+        const gap=this.manualBridgePoints.length===2?this.manualBridgeGap:null;
         if(gap){
           try{
             const measured=applyBridgeGapPlacement(app,gap,bridge);
             this.bridgeScan=false;this.clearScanOverlay();
             this.bridgeLastGap=null;
-            this.notice='Pasarela colocada · vano '+measured.toFixed(2)+' m';
+            this.notice='Colocada · distancia física '+measured.toFixed(2)+' m · cálculo 1,20 m';
             this.page='bridge';
           }catch(error){this.notice='No se pudo colocar: '+String(error?.message??error);}
         }
@@ -996,8 +968,8 @@ export class StructuralXRControls {
         if(app.xrMode!=='ar')this.notice='La detección de mesas requiere Quest RM.';
         else {
           this.roomScan.reset();this.clearScanOverlay();this.bridgeScan=true;this.bridgeScanStable=0;this.bridgeLastGap=null;
-          this.bridgeOptionIndex=0;this.manualBridge=false;this.placeMode=false;this.scanError='';this.page='placement';
-          this.notice='Busca dos mesas horizontales y enfrentadas.';
+          this.bridgeOptionIndex=0;this.manualBridge=true;this.placeMode=false;this.scanError='';this.page='placement';
+          this.notice='Señala el primer apoyo con el mando derecho.';
         }
       }else if(id==='bridge-evaluate'){
         const r=bridge.evaluate();
@@ -1326,11 +1298,11 @@ export class StructuralXRControls {
     return sample?{point:sample.point.clone(),normal:new THREE.Vector3(...sample.normal),source:'hit-test'}:null;
   }
   manualBridgePick(controller){
-    if(this.manualBridgeGap){
+    if(this.manualBridgeGap&&this.manualBridgePoints.length===2){
       try{
         const span=applyBridgeGapPlacement(this.app,this.manualBridgeGap,this.app.bridgeCompetition);
         this.bridgeScan=false;this.clearScanOverlay();this.manualBridge=false;
-        this.page='bridge';this.notice='Pasarela colocada · '+span.toFixed(2)+' m';
+        this.page='bridge';this.notice='Colocada · distancia física '+span.toFixed(2)+' m · cálculo 1,20 m';
       }catch(e){this.notice=String(e.message??e);}
       this.dirty=true;return;
     }
@@ -1435,33 +1407,8 @@ export class StructuralXRControls {
     this.rawPlaneCount=Math.max(this.rawPlaneCount,this.lastRawPlaneCount);
     if(this.scanFrameCount%10===0)this.dirty=true;
     this.paintScanPlanes(frame,ref);
-    // The competition uses detected plane polygons only, never automatic table pairing.
-    if(this.manualBridge){if(this.scanFrameCount%15===0)this.dirty=true;return;}
-    if(this.scanFrameCount>180&&!this.bridgeLastGap&&this.rawPlaneCount===0){
-      this.manualBridge=true;this.notice=this.hitAvailable?'Sin planos: marca los dos bordes con el cursor.':'Detección no disponible; vuelve al concurso y ajusta el vano.';this.dirty=true;return;
-    }
-    const scan=this.roomScan.observe(frame,ref);
-    if(scan.frames%15===0)this.dirty=true;
-    if(scan.frames%30===0){
-      this.notice=!frame.detectedPlanes?'Quest Browser no proporciona planos de la sala':scan.candidate?
-        'Mesas candidatas: '+scan.surfaces+' superficies · estabilizando medición':
-        'Escaneando sala: '+scan.surfaces+' superficies · mira ambas mesas';
-      this.dirty=true;
-    }
-    if(!scan.gap||!this.app.bridgeCompetition?.active)return;
-    // Keep scanning and show the stable gap until explicitly confirmed.
-    // Auto-placement used to close this screen immediately after detection.
-    const previous=this.bridgeLastGap;
-    const options=this.manualBridge?[]:scan.options??[];
-    if(this.manualBridge)return;
-    this.bridgeOptionIndex=Math.min(this.bridgeOptionIndex,Math.max(0,options.length-1));
-    this.bridgeLastGap=options[this.bridgeOptionIndex]??scan.gap;
-    if(scan.frames%12===0)this.paintGapMarkers(options);
-    if(!previous||Math.abs(previous.span_m-this.bridgeLastGap.span_m)>.02){
-      this.notice='Vano identificado: '+this.bridgeLastGap.span_m.toFixed(2)+
-        ' m. Pulsa COLOCAR PASARELA.';
-      this.dirty=true;
-    }
+    // Surface polygons are used only for the student's manual ray intersection.
+    this.manualBridge=true;
   }
   update(time,frame){
     if(!this.session)return;
@@ -1540,24 +1487,9 @@ export class StructuralXRControls {
       }
       if(this.manualBridgePoints.length===1&&point&&!this.manualBridgeGap){
         const first=this.manualBridgePoints[0],span=Math.hypot(point.x-first.x,point.z-first.z);
-        if(span>=.3&&span<=4&&Math.abs(point.y-first.y)<=.22){
+        if(span>=.3&&span<=3&&Math.abs(point.y-first.y)<=.22){
           const start=first.clone(),end=point.clone();start.y=end.y=(first.y+point.y)/2;
           this.paintGapMarkers([{start,end,span_m:span,direction:end.clone().sub(start).normalize()}]);
-        }
-      }
-    }
-    if(this.bridgeScan&&this.page==='placement'&&!this.manualBridge){
-      const right=this.controllers.find(c=>c.controller.userData.xrInput?.handedness==='right');
-      if(right){
-        const hits=this._ray(right.controller).intersectObjects(this.scanGapMarkers.children,false);
-        if(hits.length){
-          const index=hits[0].object.userData.gapIndex;
-          if(index!==this.bridgeOptionIndex){
-            this.bridgeOptionIndex=index;
-            this.bridgeLastGap=this.roomScan.status().options[index]??null;
-            this.paintGapMarkers(this.roomScan.status().options);
-            this.dirty=true;
-          }
         }
       }
     }

@@ -26,7 +26,7 @@ import {resultColourHex,cssResultGradient} from './visual-palettes.mjs';
 import {WebSun} from './web-sun.js';
 import {placeModelOnSurface,matchingTablePlane,tableFitSize} from './ar-placement.mjs';
 import {energyModelBounds,energySize} from './energetics-xr-view.mjs';
-import {detectBridgeTableGap,applyBridgeGapPlacement,
+import {applyBridgeGapPlacement,
   bridgeGapFromHitPoints} from './bridge-table-detection.mjs';
 const vector=(n)=>new THREE.Vector3(n.x,n.y,n.z);
 const lerp=(a,b,t)=>a.clone().lerp(b,t);
@@ -713,17 +713,15 @@ export class StructuralScene {
     if(st?.bridgeGuide){
       button.textContent=st.bridgeGuide.points.length?
         'Marcar borde de mesa B':'Marcar borde de mesa A';
-    }else button.textContent=st?.bridgeScan?
-      'Medir señalando los bordes':'Detectar hueco entre mesas';
+    }else button.textContent='Seleccionar dos apoyos';
   }
   startMobileBridgeScan({guided=false}={}){
     const st=this.mobileARState;
     if(!st||!this.mobileAR||!this.bridgeCompetition?.active)return false;
     st.scanning=true;st.placeRequested=false;
     st.bridgeStable=0;st.bridgeLast=null;st.bridgeScanFrames=0;
-    const canUsePlanes=st.planeDetection&&!guided;
-    st.bridgeScan=canUsePlanes;
-    st.bridgeGuide=canUsePlanes?null:{points:[]};
+    st.bridgeScan=false;
+    st.bridgeGuide={points:[]};st.placed=false;
     this.mobileBridgeButton();
     if(!st.source){
       this.setMobileBridgeStatus(st.hitTestError||
@@ -731,10 +729,7 @@ export class StructuralScene {
         'Prueba a mover el móvil lentamente o introduce el vano manualmente.');
       return false;
     }
-    this.setMobileBridgeStatus(canUsePlanes?
-      'Buscando dos contornos de mesas… También puedes medir '+
-      'señalando sus bordes con el botón.':
-      'Medición guiada: apunta al borde interior de la primera mesa '+
+    this.setMobileBridgeStatus('Medición guiada: apunta al borde interior de la primera mesa '+
       'hasta que aparezca el marcador y pulsa «Marcar borde de mesa A».');
     return true;
   }
@@ -757,15 +752,14 @@ export class StructuralScene {
       return true;
     }
     try{
-      const gap=bridgeGapFromHitPoints(st.bridgeGuide.points[0],candidate);
+      const gap=bridgeGapFromHitPoints(st.bridgeGuide.points[0],candidate,{maxGap:3});
       const span=applyBridgeGapPlacement(this,gap,this.bridgeCompetition);
       st.bridgeGuide=null;st.bridgeScan=false;st.scanning=false;st.placed=true;
       this.xrControls.reticle.visible=false;
-      const input=$('bridge-span');if(input)input.value=String(Number(span.toFixed(3)));
+      const input=$('bridge-span');if(input)input.value='1.2';
       this.mobileBridgeButton();
       this.onMobileARPlacementChange?.();
-      this.setMobileBridgeStatus('Vano medido entre dos bordes señalados: '+
-        span.toFixed(2)+' m. No se han detectado los contornos completos de las mesas.');
+      this.setMobileBridgeStatus('Distancia física: '+span.toFixed(2)+' m. Luz de cálculo fija: 1,20 m.');
       return true;
     }catch(e){
       this.setMobileBridgeStatus(e.message+
@@ -777,40 +771,6 @@ export class StructuralScene {
     const st=this.mobileARState;
     if(!frame||!st||!this.xrSession)return;
     const ref=this.renderer.xr.getReferenceSpace();
-    if(st.bridgeScan&&ref&&this.bridgeCompetition?.active){
-      st.bridgeScanFrames++;
-      const gap=detectBridgeTableGap(frame,ref);
-      const previous=st.bridgeLast;
-      const consistent=gap&&previous&&Math.abs(previous.span_m-gap.span_m)<.035&&
-        previous.start.distanceTo(gap.start)<.06&&previous.end.distanceTo(gap.end)<.06;
-      st.bridgeStable=gap?(consistent?st.bridgeStable+1:1):0;
-      st.bridgeLast=gap;
-      if(st.bridgeStable>=7){
-        const span=applyBridgeGapPlacement(this,gap,this.bridgeCompetition);
-        st.bridgeScan=false;st.bridgeGuide=null;
-        st.scanning=false;st.placed=true;
-        this.mobileBridgeButton();
-        this.onMobileARPlacementChange?.();
-        this.xrControls.reticle.visible=false;
-        const input=$('bridge-span');if(input)input.value=String(Number(span.toFixed(3)));
-        const message='Dos mesas detectadas: hueco '+span.toFixed(2)+' m. Pasarela anclada entre los bordes.';
-        const status=$('mobile-ar-status');if(status)status.textContent=message;
-        const feedback=$('bridge-detection-status');if(feedback)feedback.textContent=message;
-      }else if(st.bridgeScanFrames>150&&!gap){
-        // Plane-detection was requested but returned no suitable polygon
-        // pair. Android often supports hit-tests without polygonal planes.
-        // Continue with a guided two-point measurement, not a false claim
-        // of automatic tabletop edge detection.
-        this.startMobileBridgeScan({guided:true});
-      }else{
-        this.setMobileBridgeStatus(gap?
-          'Dos mesas identificadas. Estabilizando medición ('+
-            st.bridgeStable+'/7)…':
-          'Buscando contornos de dos mesas ('+
-            Math.min(100,Math.round(st.bridgeScanFrames/150*100))+
-            '%). Si no aparecen, se ofrecerá medición guiada.');
-      }
-    }
     if(st.scanning&&st.source&&ref){
       try{
         let candidate=null,normal=null;
@@ -842,11 +802,11 @@ export class StructuralScene {
     }
     this.mobileBridgeButton();
     const place=document.getElementById('mobile-ar-place');
-    if(place)place.disabled=st.placed||!st.preview||
+    if(place)place.disabled=Boolean(this.bridgeCompetition?.active)||st.placed||!st.preview||
       Boolean(st.bridgeGuide||st.bridgeScan);
     if(st.placeRequested){
       st.placeRequested=false;
-      if(st.preview){
+      if(st.preview&&!this.bridgeCompetition?.active){
         this.worldRoot.quaternion.copy(this.xrControls.baseQuat);
         if(st.previewPlane){
           const fitted=tableFitSize(this,st.previewPlane);

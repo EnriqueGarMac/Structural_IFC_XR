@@ -357,6 +357,7 @@ test('Quest placement maps exact measured endpoints without inventing scale',()=
   const gap={span_m:.8,start:new THREE.Vector3(1,.8,0),
     end:new THREE.Vector3(1.8,.8,0),direction:new THREE.Vector3(1,0,0)};
   near(applyBridgeGapPlacement(app,gap,experience),.8);
+  near(experience.span_m,1.2);
   assert.equal(root.parent,scene);
   near(root.scale.x,2/3);
   const a=root.localToWorld(new THREE.Vector3(0,0,-.075));
@@ -376,4 +377,15 @@ test('placement keeps the lowest support faces above the higher tabletop',()=>{
   near(root.position.y,.908);
   near(root.localToWorld(new THREE.Vector3(0,0,-.075)).y,.833);
   near(gap.surfaceStartY,.80);near(gap.surfaceEndY,.83);
+});
+
+test('changing selected physical points does not change calculation geometry or invalidate results',()=>{
+ const scene=new THREE.Scene(),root=new THREE.Group(),result={};
+ const experience={root,span_m:1.2,result,setSpan(){assert.fail('Mechanical span must not be changed by placement');}};
+ for(const physical of [.6,1.8]){
+  const gap=bridgeGapFromHitPoints(new THREE.Vector3(0,.8,0),new THREE.Vector3(physical,.8,0));
+  near(applyBridgeGapPlacement({scene},gap,experience),physical);
+  near(experience.span_m,1.2);near(root.scale.x,physical/1.2);
+  assert.equal(experience.result,result);
+ }
 });
