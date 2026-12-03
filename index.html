@@ -72,6 +72,7 @@
           <button id="toggle-reaction-values" type="button" class="secondary-btn" aria-pressed="false">Mostrar valores de reacciones</button>
           <p class="field-help">Reacciones calculadas en los nudos · F (kN) y M (kN·m) en ejes globales XYZ. Las longitudes de las flechas son ilustrativas.</p>
         </div>
+        <div class="teaching-shared-control"><button id="toggle-result-inspection" type="button" class="secondary-btn" aria-pressed="false">Activar consulta con el cursor</button><p class="field-help">Muestra valores al apuntar a nudos o diagramas de esfuerzos. Desactivada inicialmente.</p></div>
         <div id="force-values-controls" class="force-values-controls" hidden><button id="toggle-force-values" type="button" class="secondary-btn force-values-btn" aria-pressed="false">Mostrar valores característicos</button><p class="field-help">Valores máximos, mínimos y de extremo de barra.</p></div>
         <div class="control"><label id="mode-select-label" for="mode-select">Modo propio</label><select id="mode-select"><option value="">Sin modos</option></select></div>
         <div class="range-control"><div class="range-head"><label id="modal-amplitude-label" for="modal-amplitude">Amplitud de vibración</label><output id="modal-amplitude-value">0.30 m · visualización</output></div>
@@ -236,7 +237,14 @@
         </section>
 
       </div>
-      <div class="panel-footer"><span class="connection-dot" aria-hidden="true"></span><span>IMIS-Lab · Universidad de Granada</span></div>
+      <div class="panel-footer project-footer">
+        <img class="xr-edu-logo" src="./xr-edu-logo.png" alt="Logo XR-EDU" width="56" height="49">
+        <div class="xr-edu-credit">
+          <strong>XR-EDU - Integración curricular de la realidad extendida en ingeniería civil, edificación, arquitectura y patrimonio construido.</strong>
+          <small>Proyecto de Innovación Docente 2026 · Universidad de Granada</small>
+          <small>IMIS-Lab · Universidad de Granada</small>
+        </div>
+      </div>
     </aside>
     <section class="viewer-pane">
       <header class="topbar"><div class="topbar-title"><strong>Visor estructural</strong><span>Espacio de análisis</span></div><button type="button" id="quest-desktop-open" aria-pressed="false" aria-controls="quest-desktop-panel" title="Usar el menú Quest con ratón, sin visor ni extensión">Simular Quest en PC</button><span class="top-status" id="xr-status">Realidad virtual y mixta</span></header>

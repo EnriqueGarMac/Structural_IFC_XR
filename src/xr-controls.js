@@ -329,7 +329,7 @@ export class StructuralXRControls {
     }
     if(this.app.teachingAnalysis?.active&&!this.app.bridgeCompetition?.addMode){
       const ray=this._ray(controller);
-      const section=this.app.teachingAnalysis.inspectForceXR(ray);
+      const section=this.app.showResultInspection?this.app.teachingAnalysis.inspectForceXR(ray):null;
       if(section){
         this.app.teachingAnalysis.pinForce(section);
         this.selected='Barra '+section.frameId+' · '+section.component+
@@ -373,7 +373,7 @@ export class StructuralXRControls {
     }
     // A force-diagram click queries a section instead of rotating the structure.
     // The live hover also works without pressing the trigger.
-    if(this.app.sapVisuals?.view==='forces'){
+    if(this.app.showResultInspection&&this.app.sapVisuals?.view==='forces'){
       const selected=this.app.sapVisuals.inspectXRRay(this._ray(controller));
       if(selected){
         this.app.sapVisuals.pinSection(selected);
@@ -382,7 +382,7 @@ export class StructuralXRControls {
         this.dirty=true;return;
       }
     }
-    if(this.app.sapVisuals?.view==='deformation'){
+    if(this.app.showResultInspection&&this.app.sapVisuals?.view==='deformation'){
       const node=this.app.nodeProbe?.inspectXRRay(this._ray(controller));
       if(node){
         this.app.nodeProbe.pin(node);
@@ -723,14 +723,15 @@ export class StructuralXRControls {
           38,932,334,77,true);
         btn('sap-only',app.showSAPOnly?'IFC: OCULTO':'IFC: VISIBLE',
           394,932,336,77);
-        txt('Apunta al diagrama para consultar el esfuerzo en esa sección.',
-          38,1052,17,'#9ce6d9');
+        btn('result-inspection','CONSULTA CON MANDO: '+(app.showResultInspection?'SÍ':'NO'),
+          38,1019,692,60,Boolean(app.showResultInspection));
       }else{
         btn('sap-only',app.showSAPOnly?'MOSTRAR MODELO BIM':'VER SOLO ESTRUCTURA',
           38,932,692,77,true);
-        txt(view==='deformation'?
-          'Apunta a un nodo: consulta Ux, Uy, Uz y desplazamiento total.':
-          'La escala solo afecta a la representación.',38,1052,18);
+        if(view==='deformation'){
+          btn('result-inspection','CONSULTA CON MANDO: '+(app.showResultInspection?'SÍ':'NO'),
+            38,1019,692,60,Boolean(app.showResultInspection));
+        }else txt('La escala solo afecta a la representación.',38,1052,18);
       }
       }
     }else if(this.page==='layers'){
@@ -1080,11 +1081,15 @@ export class StructuralXRControls {
     else if(id==='reaction-values'){
       $('toggle-reaction-values')?.click();
     }
+    else if(id==='result-inspection'){
+      $('toggle-result-inspection')?.click();
+      this.notice=app.showResultInspection?'Consulta de resultados activada.':'Consulta de resultados desactivada.';
+    }
     else if(id==='force-values'){
       $('toggle-force-values')?.click();
       this.notice=app.sapVisuals?.showCharacteristics?
-        'Valores característicos activados. Apunta con el mando para inspeccionar las secciones.':
-        'Valores característicos ocultos. Puedes seguir apuntando para leer esfuerzos.';
+        'Valores característicos activados.':
+        'Valores característicos ocultos.';
     }
     else if(id==='pattern:+'||id==='pattern:-'){
       const p=nextUniquePattern(app.results?.loads,app.pattern,id==='pattern:+'?1:-1);
@@ -1448,7 +1453,7 @@ export class StructuralXRControls {
       if(!hit&&!this.drag&&!this.placeMode&&!forceHovered){
         if(this.app.teachingAnalysis?.active&&!this.app.bridgeCompetition?.addMode){
           const ray=this._ray(controller);
-          const section=this.app.teachingAnalysis.inspectForceXR(ray);
+          const section=this.app.showResultInspection?this.app.teachingAnalysis.inspectForceXR(ray):null;
           const reaction=section?null:this.app.teachingAnalysis.inspectReactionXR(ray);
           if(section||reaction){
             forceHovered=true;
@@ -1474,14 +1479,14 @@ export class StructuralXRControls {
             const label=(selected.kind==='node'?'Nodo ':'Barra ')+selected.id;
             if(this.selected!==label){this.selected=label;this.dirty=true;}
           }
-        }else if(this.app.sapVisuals?.view==='forces'){
+        }else if(this.app.showResultInspection&&this.app.sapVisuals?.view==='forces'){
           // Only the right controller drives the force readout. The other
           // controller must not clear the tooltip on a missed intersection.
           if(pollForceHover&&controller.userData.xrInput?.handedness==='right'){
             const selected=this.app.sapVisuals.inspectXRRay(this._ray(controller));
             if(selected)forceHovered=true;
           }
-        }else if(this.app.sapVisuals?.view==='deformation'){
+        }else if(this.app.showResultInspection&&this.app.sapVisuals?.view==='deformation'){
           const selected=this.app.nodeProbe?.inspectXRRay(this._ray(controller));
           if(selected)forceHovered=true;
         }else if(this.app.sapVisuals?.view==='reactions'){

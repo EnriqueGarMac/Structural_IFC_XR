@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {analyticalGlyphScale} from './analytical-glyph-scale.mjs';
 import {xrSceneInventory} from './xr-scene-inventory.mjs';
 import {XRDrawSampler} from './xr-draw-sampler.mjs';
 import {XRStaticBIMBatch} from './xr-static-bim-batch.js';
@@ -95,6 +96,7 @@ export class StructuralScene {
     this.axes=new THREE.AxesHelper(1.5);this.contentRoot.add(this.axes);
     this.parts=[];this.results=null;this.caseName='';this.pattern='all';this.offset=[0,0,0];this.maxU=0;this.bounds=null;
     this.amp=25;this.targetMeters=2.5;this.showLoads=true;this.showDeformed=false;this.showOriginal=true;
+    this.showResultInspection=false;
     this.showFrames=true;this.showSupports=true;this.showStructureOnly=false;this.ifcOpacity=1;this.ifcOpacityScope='envelope';this.showAxes=true;this.hideGround=true;this.showSAPOnly=false;this.isXR=false;this.xrSession=null;this.xrMode=null;
     this.mobileAR=false;this.mobileARState=null;this.webcamActive=false;this.arAnchorPoint=null;
     this.mobileOriginalShadowMap=false;this.mobileCastShadowState=new Map();
@@ -405,7 +407,8 @@ export class StructuralScene {
       part.deformed.geometry.computeVertexNormals();
       part.deformed.geometry.computeBoundingSphere();
     }
-    if(rebuildOverlays){this.updateOverlays();this.sapVisuals?.refresh();this.reactionVisuals?.refresh();this.nodeProbe?.refresh();}
+    if(rebuildOverlays){this.updateOverlays();this.sapVisuals?.refresh();this.reactionVisuals?.refresh();
+      if(this.showResultInspection)this.nodeProbe?.refresh();else this.nodeProbe?.clear();}
     // The loop above reset modal meshes; a static buckling shape is not
     // redrawn by the render loop, so restore it here.
     else if(isModal)this.sapVisuals?.updateModalAnimation(0,true);
@@ -445,6 +448,7 @@ export class StructuralScene {
     const frameMap=new Map(this.results.frames.map(f=>[f.id,f]));
     if(this.showFrames){
       const points=[],colors=[];
+      const glyphScale=analyticalGlyphScale(this.results);
       const scaledColors=showAnalyticalDeformation&&this.maxU>0;
       const heat=new Map(displayedNodes.map(n=>[
         n.id,scaledColors?colorMap(n.magnitude/this.maxU,this.sapVisuals?.palette):new THREE.Color(0x53f0e1)
@@ -461,10 +465,10 @@ export class StructuralScene {
         const g=new LineSegmentsGeometry();
         g.setPositions(points);g.setColors(colors);
         const m=new LineMaterial({color:0xffffff,vertexColors:true,
-          worldUnits:true,linewidth:Math.max(.001,(this.maxSize||8)*.005),
+          worldUnits:true,linewidth:glyphScale.width,
           toneMapped:false});
         const bars=new LineSegments2(g,m);
-        bars.name='Barras analíticas gruesas';
+        bars.name='Barras analíticas';
         bars.castShadow=false;bars.receiveShadow=false;
         this.framesGroup.add(bars);
         points.length=0;colors.length=0;
@@ -488,7 +492,7 @@ export class StructuralScene {
       for(const f of this.results.frames){plateOnly.delete(f.i);plateOnly.delete(f.j);}
       const joints=displayedNodes.filter(n=>!plateOnly.has(n.id));
       if(joints.length){
-        const dots=new THREE.InstancedMesh(new THREE.SphereGeometry(this.maxSize*.008,7,5),
+        const dots=new THREE.InstancedMesh(new THREE.SphereGeometry(this.showSAPOnly?glyphScale.jointRadius:this.maxSize*.008,7,5),
           new THREE.MeshBasicMaterial({color:0xffffff}),joints.length);
         const transform=new THREE.Matrix4();
         joints.forEach((n,i)=>{
@@ -572,8 +576,8 @@ export class StructuralScene {
       else if(selected?.kind==='bar')this.trussExperience.selectBar(selected.id);
       return;
     }
-    if(this.sapVisuals?.view==='forces'&&this.sapVisuals.pickForce(this.pickRaycaster))return;
-    if(this.sapVisuals?.view==='deformation'&&this.nodeProbe?.pick(this.pickRaycaster))return;
+    if(this.showResultInspection&&this.sapVisuals?.view==='forces'&&this.sapVisuals.pickForce(this.pickRaycaster))return;
+    if(this.showResultInspection&&this.sapVisuals?.view==='deformation'&&this.nodeProbe?.pick(this.pickRaycaster))return;
     const hit=this.pickRaycaster.intersectObjects([...this.originalGroup.children,...this.deformedGroup.children],false)[0];
     if(hit){const u=hit.object.userData;const id=u.guid?` · GUID ${u.guid}`:'';
       // Merged plate meshes name each triangle after its SAP area.

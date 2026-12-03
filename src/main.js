@@ -467,6 +467,23 @@ $('apply-offset').addEventListener('click',()=>{
 });
 
 const forceReadout=$('force-readout');
+const inspectionButton=$('toggle-result-inspection');
+inspectionButton.addEventListener('click',()=>{
+  app.showResultInspection=!app.showResultInspection;
+  inspectionButton.setAttribute('aria-pressed',String(app.showResultInspection));
+  inspectionButton.textContent=app.showResultInspection?
+    'Desactivar consulta con el cursor':'Activar consulta con el cursor';
+  if(app.showResultInspection)app.nodeProbe?.refresh();
+  else{
+    forceReadout.hidden=true;
+    app.nodeProbe?.clear();
+    app.sapVisuals?.hideXRHover();
+    app.sapVisuals?.clearPinnedSection();
+    app.teachingForceRenderer?.clearPinnedSection?.();
+    app.teachingAnalysis?.hideXRHover();
+  }
+  if(app.xrControls)app.xrControls.dirty=true;
+});
 app.renderer.domElement.addEventListener('pointermove',event=>{
   if(!app.isXR&&app.teachingAnalysis?.active&&
       ['forces','reactions'].includes($('analysis-view').value)){
@@ -475,7 +492,7 @@ app.renderer.domElement.addEventListener('pointermove',event=>{
       app.mouse.set((event.clientX-rect.left)/rect.width*2-1,
         -(event.clientY-rect.top)/rect.height*2+1);
       app.pickRaycaster.setFromCamera(app.mouse,app.camera);
-      const section=app.teachingAnalysis.pickForce(app.pickRaycaster);
+      const section=app.showResultInspection?app.teachingAnalysis.pickForce(app.pickRaycaster):null;
       const reaction=app.teachingAnalysis.pickReaction(app.pickRaycaster);
       app.teachingAnalysis.hoverForce(section);
       if(section||reaction){
@@ -505,6 +522,7 @@ app.renderer.domElement.addEventListener('pointermove',event=>{
       -(event.clientY-rect.top)/rect.height*2+1);
     app.pickRaycaster.setFromCamera(app.mouse,app.camera);
     app.bridgeCompetition.updatePreviewRay(app.pickRaycaster);
+    if(!app.showResultInspection){forceReadout.hidden=true;return;}
     const bridge=app.bridgeCompetition;
     const hit=bridge.addMode?
       bridge.pickDesignNode(app.pickRaycaster):
@@ -522,7 +540,7 @@ app.renderer.domElement.addEventListener('pointermove',event=>{
     forceReadout.hidden=false;return;
   }
   if(app.trussExperience?.active){
-    if(app.isXR){forceReadout.hidden=true;return;}
+    if(app.isXR||!app.showResultInspection){forceReadout.hidden=true;return;}
     const rect=app.renderer.domElement.getBoundingClientRect();
     if(rect.width<=0||rect.height<=0)return;
     app.mouse.set((event.clientX-rect.left)/rect.width*2-1,
@@ -546,6 +564,9 @@ app.renderer.domElement.addEventListener('pointermove',event=>{
     return;
   }
   const view=app.sapVisuals.view;
+  if(!app.showResultInspection&&['forces','deformation'].includes(view)){
+    forceReadout.hidden=true;return;
+  }
   if(app.isXR||(view!=='forces'&&view!=='reactions'&&view!=='deformation')){
     forceReadout.hidden=true;app.nodeProbe?.hideXRHover();
     app.sapVisuals?.setHoverSection(null);return;
@@ -598,7 +619,7 @@ app.renderer.domElement.addEventListener('pointerup',event=>{
   app.mouse.set((event.clientX-rect.left)/rect.width*2-1,
     -(event.clientY-rect.top)/rect.height*2+1);
   app.pickRaycaster.setFromCamera(app.mouse,app.camera);
-  if(app.teachingAnalysis?.active&&$('analysis-view').value==='forces'){
+  if(app.showResultInspection&&app.teachingAnalysis?.active&&$('analysis-view').value==='forces'){
     const section=app.teachingAnalysis.pickForce(app.pickRaycaster);
     if(section){app.teachingAnalysis.pinForce(section);return;}
   }
@@ -625,6 +646,7 @@ app.renderer.domElement.addEventListener('pointerup',event=>{
     }
     return;
   }
+  if(!app.showResultInspection)return;
   if(app.sapVisuals.view==='forces'){
     const section=app.sapVisuals.pickForce(app.pickRaycaster);
     if(section)app.sapVisuals.pinSection(section);
