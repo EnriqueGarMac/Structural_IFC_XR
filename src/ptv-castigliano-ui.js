@@ -1,87 +1,364 @@
-import {LESSON,solveLesson,evaluateLesson,reportText} from './ptv-castigliano-core.mjs';
-const stages=[
- {title:'01 · Equipo y misión',intro:'Formad un grupo de cuatro. Una persona usa las Quest y recibe verbalmente los resultados de sus tres compañeros. Los otros tres consultan esta guía en sus móviles y resuelven por separado el estado real, el estado virtual y Castigliano. En las Quest se validan los resultados con el teclado virtual. Al finalizar, completad UNA hoja grupal en un móvil y enviadla al profesor.',fields:[['group','Código de grupo','text'],['xr','Responsable de gafas','text'],['real','Responsable estado real','text'],['virtual','Responsable estado virtual','text'],['energyStudent','Responsable energía y revisión','text']]},
- {title:'02 · Predicción razonada',intro:'Antes de resolver: celosía triangular A(0,0), B(4,0), C(2,2) m. A articulación, B rodillo vertical. Una carga P=10 kN actúa hacia abajo en C. Convención: N positivo a tracción. Discutid los signos de las tres barras antes de continuar.',fields:[['prediction','Predicción de esfuerzos','select',[['','Elegid una hipótesis'],['AB-traccion-diagonales-compresion','AB tracción; AC y BC compresión'],['AB-compresion-diagonales-traccion','AB compresión; AC y BC tracción'],['todos-traccion','Todas a tracción'],['todos-compresion','Todas a compresión']]],['reason','Explicad por qué (mínimo 25 caracteres)','textarea']]},
- {title:'03 · Estado real: equilibrio',intro:'Calculad primero las reacciones verticales y después los axiles N. No se muestran las soluciones hasta registrar la respuesta. Recordad el equilibrio en el nudo C y que las diagonales forman 45°.',fields:[['ra','Reacción vertical en A (kN)','number'],['rb','Reacción vertical en B (kN)','number'],['nab','N_AB (kN)','number'],['nac','N_AC (kN)','number'],['nbc','N_BC (kN)','number']]},
- {title:'04 · Estado virtual unitario',intro:'El objetivo es el desplazamiento vertical de C hacia abajo. Retirad las cargas reales y aplicad una carga virtual de 1 kN hacia abajo en C. Calculad los axiles virtuales n_i, expresados por unidad de carga. Comparad signos y magnitudes con el estado real.',fields:[['vab','n_AB (adimensional)','number'],['vac','n_AC (adimensional)','number'],['vbc','n_BC (adimensional)','number']]},
- {title:'05 · Trabajos virtuales',intro:'Usad δ_C=Σ N_i n_i L_i/(EA). Datos: E=200 GPa, A=1000 mm² para todas las barras. Longitudes: AB=4 m, AC=BC=√8 m. Introducid las aportaciones en mm, con signo, y el desplazamiento total positivo hacia abajo.',fields:[['cab','Contribución AB (mm)','number'],['cac','Contribución AC (mm)','number'],['cbc','Contribución BC (mm)','number'],['delta','Desplazamiento vertical δ_C (mm)','number']]},
- {title:'06 · Castigliano y conexión',intro:'La energía axial es U=Σ N_i² L_i/(2EA). Introducid una carga auxiliar Q hacia abajo en C. Con N_i(P,Q)=(P+Q)n_i, demostrad que ∂U/∂Q evaluada en Q=0 reproduce el PTV. Indicad U en julios y δ en mm.',fields:[['energy','Energía U para P=10 kN (J)','number'],['castdelta','∂U/∂Q en Q=0 (mm)','number'],['explanation','Justificad la equivalencia entre PTV y Castigliano (mínimo 80 caracteres)','textarea']]},
- {title:'07 · Reflexión y entrega',intro:'Debatid qué ocurre si se duplica P y qué sucede si se duplica el área de todas las barras. Cada estudiante debe redactar una respuesta individual (al menos 40 caracteres), sin copiar a sus compañeros. Anotad los intentos totales mostrados por las Quest. La nota individual se revisará por el profesor. La entrega por correo requiere confirmación en la aplicación de correo.',fields:[['reflection','Conclusión razonada del grupo (mínimo 80 caracteres)','textarea'],['individualXR','Individual · estudiante Quest: ¿qué representa la carga virtual?','textarea'],['individualReal','Individual · estado real: ¿por qué aparecen barras comprimidas?','textarea'],['individualVirtual','Individual · estado virtual: ¿qué determina el signo de cada contribución?','textarea'],['individualEnergy','Individual · energía: ¿por qué coincide Castigliano con PTV?','textarea'],['xrAttempts','Número total de intentos en Quest (consultar al compañero)','number']]}
-];
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const savedKey='imis-ptv-castigliano-v1';
-const TEACHER_EMAIL='enriquegm@ugr.es';
-function diagram(){
- return '<svg viewBox="0 0 460 235" role="img" aria-label="Celosía triangular: A a la izquierda, B a la derecha, C en el vértice, carga vertical descendente en C" style="max-width:100%;background:#102b39;border-radius:12px"><path d="M 60 180 L 400 180 L 230 45 Z" fill="none" stroke="#86e7d9" stroke-width="7"/><path d="M60 191 l-16 20 h32z M400 191 l-16 20 h32z" fill="#d4e6ee"/><line x1="230" y1="3" x2="230" y2="33" stroke="#ffb78a" stroke-width="4"/><path d="M222 26 L230 39 L238 26" fill="none" stroke="#ffb78a" stroke-width="3"/><g fill="white" font-size="18"><text x="42" y="173">A</text><text x="409" y="174">B</text><text x="244" y="53">C</text><text x="246" y="20">P=10 kN</text><text x="211" y="202">AB</text><text x="115" y="96">AC</text><text x="333" y="96">BC</text></g></svg>';
-}
-export function setupPTVCastigliano(){
- const root=document.getElementById('ptv-castigliano-root');
- const start=document.getElementById('ptv-castigliano-start');
- if(!root||!start)return;
- let answers={},stage=0,completed=false;
- try{const saved=JSON.parse(localStorage.getItem(savedKey)||'null');if(saved){answers=saved.answers||{};stage=Math.min(6,Math.max(0,saved.stage||0));completed=!!saved.completed;}}catch{}
- const persist=()=>{try{localStorage.setItem(savedKey,JSON.stringify({answers,stage,completed}));}catch{}};
- const render=()=>{
-   root.hidden=false;
-   const item=stages[stage];
-   const fields=item.fields.map(([id,label,type,opts])=>'<label style="display:block;margin:12px 0">'+esc(label)+
-     (type==='textarea'?'<textarea data-answer="'+id+'" rows="4" style="width:100%">'+esc(answers[id]||'')+'</textarea>':
-      type==='select'?'<select data-answer="'+id+'" style="width:100%">'+opts.map(([v,l])=>'<option value="'+esc(v)+'"'+(answers[id]===v?' selected':'')+'>'+esc(l)+'</option>').join('')+'</select>':
-      '<input data-answer="'+id+'" type="'+type+'" '+(type==='number'?'step="any" inputmode="decimal"':'')+' value="'+esc(answers[id]||'')+'" style="width:100%">')+'</label>').join('');
-   const teacherEmail=TEACHER_EMAIL;
-   root.innerHTML='<button type="button" id="ptv-close" class="secondary-btn">Volver a experiencias docentes</button>'+ 
-     '<p><strong>Entrega:</strong> '+TEACHER_EMAIL+' (se abrirá el correo del dispositivo para confirmar el envío).</p>'+ 
-     '<div class="teaching-active-head"><strong>PTV y Castigliano · aprendizaje cooperativo</strong><span>Fase '+(stage+1)+' de 7 · '+(completed?'Finalizada':'En curso')+'</span></div>'+
-     '<p>Una persona introduce los resultados en Quest y los otros tres los calculan en sus móviles. Esta hoja se completa en un solo móvil para la entrega del grupo.</p>'+
-     diagram()+'<h3>'+esc(item.title)+'</h3><p>'+esc(item.intro)+'</p>'+fields+
-     '<p id="ptv-feedback" role="status" aria-live="polite"></p>'+
-     '<div style="display:flex;flex-wrap:wrap;gap:10px;margin:16px 0">'+
-     (stage?'<button type="button" id="ptv-prev" class="secondary-btn">Volver</button>':'')+
-     '<button type="button" id="ptv-next" class="secondary-btn teaching-primary">'+(stage===6?'Evaluar y finalizar':'Comprobar y continuar')+'</button>'+
-     '<button type="button" id="ptv-reset" class="secondary-btn">Reiniciar práctica</button></div>'+
-     (completed?'<div id="ptv-report"></div>':'');
+import {
+  ENERGETICS_SMALL,ENERGETICS_LARGE,solveEnergetics,
+  evaluateEnergeticsPart1,evaluateEnergeticsPart2,energeticsCSV
+} from './energetics-practice.mjs';
+import {trussGeometry} from './truss-experience.js';
 
-   root.querySelectorAll('[data-answer]').forEach(el=>el.addEventListener('input',()=>{answers[el.dataset.answer]=el.value;completed=false;persist();}));
-   root.querySelector('#ptv-prev')?.addEventListener('click',()=>{stage--;persist();render();});
-   root.querySelector('#ptv-reset').addEventListener('click',()=>{
-     if(!confirm('¿Reiniciar todas las respuestas de esta práctica?'))return;
-     answers={};stage=0;completed=false;persist();render();
-   });
-   root.querySelector('#ptv-next').addEventListener('click',()=>{
-     const feedback=root.querySelector('#ptv-feedback'),e=evaluateLesson(answers);
-     const requirements=[['roles'],['prediction'],['reactions','axial'],['virtual'],['contributions','displacement'],['castigliano','explanation'],['reflection']];
-     const missing=requirements[stage].filter(k=>!e.checks[k]);
-     if(stage===6){for(const key of ['individualXR','individualReal','individualVirtual','individualEnergy'])if(String(answers[key]||'').trim().length<40)missing.push(key);if(!Number.isInteger(Number(answers.xrAttempts))||Number(answers.xrAttempts)<10)missing.push('xrAttempts');}
-     if(missing.length){
-       feedback.textContent='Revisad antes de continuar: '+missing.join(', ')+'. Comprobad signos, unidades y razonamiento. Cada integrante debe justificar su respuesta.';
-       return;
-     }
-     if(stage<6){stage++;persist();render();}
-     else{completed=true;persist();render();}
-   });
-   if(completed){
-     const e=evaluateLesson(answers);
-     const report=root.querySelector('#ptv-report');
-     report.innerHTML='<h3>Práctica completada · '+e.objectiveScore+'/75 puntos verificables</h3><p>Quedan 25 puntos sujetos a revisión docente: predicción y razonamiento (10), explicación de la equivalencia (5), reflexión (5) y participación identificada (5). La nota definitiva la asignará el profesor.</p>'+
-       '<button type="button" class="secondary-btn" id="ptv-download">Descargar hoja evaluable (.txt)</button> '+
-       '<button type="button" class="secondary-btn" id="ptv-email">Preparar correo de entrega</button>';
-     const content=reportText(answers);
-     report.querySelector('#ptv-download').addEventListener('click',()=>{
-       const url=URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}));
-       const a=document.createElement('a');a.href=url;a.download='IMIS_PTV_'+(answers.group||'grupo').replace(/[^a-z0-9_-]/gi,'_')+'.txt';a.click();
-       setTimeout(()=>URL.revokeObjectURL(url),10000);
-     });
-     report.querySelector('#ptv-email').addEventListener('click',()=>{
-       const recipient=TEACHER_EMAIL;
-       if(!recipient||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)){
-         alert('Introduce primero el correo del profesor. No se ha enviado ningún mensaje.');return;
-       }
-       const subject='Práctica PTV y Castigliano · '+(answers.group||'grupo');
-       const body='Hoja evaluable de PTV y Castigliano. Grupo: '+(answers.group||'sin identificar')+'\n\n'+content+'\n\nIMPORTANTE: revisad y pulsad Enviar en la aplicación de correo.';
-       window.location.href='mailto:'+encodeURIComponent(recipient)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
-     });
-   }
- };
- start.addEventListener('click',()=>{document.getElementById('teaching-picker').hidden=true;root.hidden=false;render();root.scrollIntoView({behavior:'smooth',block:'start'});});
- root.addEventListener('click',e=>{if(e.target?.id==='ptv-close'){root.hidden=true;document.getElementById('teaching-picker').hidden=false;}});
+const $=id=>document.getElementById(id);
+const escapeHTML=value=>String(value??'').replace(/[&<>"']/g,c=>({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+}[c]));
+const fmt=(n,d=3)=>Number(n).toLocaleString('es-ES',
+  {maximumFractionDigits:d,minimumFractionDigits:d});
+const KEY='imis-energeticos-dos-partes-v1';
+const TEACHER_EMAIL='enriquegm@ugr.es';
+const px=n=>Math.round(n*100)/100;
+
+function arrow(x1,y1,x2,y2,{color='#e56d56',width=2.3}={}){
+  const angle=Math.atan2(y2-y1,x2-x1),len=9;
+  return '<path d="M'+px(x1)+','+px(y1)+' L'+px(x2)+','+px(y2)+
+    '" fill="none" stroke="'+color+'" stroke-width="'+width+'" />'+
+    '<path d="M'+px(x2-len*Math.cos(angle-.46))+','+
+    px(y2-len*Math.sin(angle-.46))+' L'+px(x2)+','+px(y2)+
+    ' L'+px(x2-len*Math.cos(angle+.46))+','+
+    px(y2-len*Math.sin(angle+.46))+'" fill="none" stroke="'+color+
+    '" stroke-width="'+width+'" />';
+}
+function graph(model,{small=false}={}){
+  const bx=small?96:62,by=small?365:255;
+  const span=small?245:635,height=small?302:116;
+  const sx=span/model.span_m,sz=height/model.height_m;
+  const point=node=>({x:bx+node.x*sx,y:by-node.z*sz});
+  const byId=new Map(model.nodes.map(node=>[node.id,node]));
+  const content=[];
+  for(const bar of model.bars){
+    const a=point(byId.get(bar.i)),b=point(byId.get(bar.j));
+    content.push('<line x1="'+px(a.x)+'" y1="'+px(a.y)+'" x2="'+px(b.x)+
+      '" y2="'+px(b.y)+'" stroke="#7ee1d8" stroke-width="'+(small?4:2.4)+'"/>');
+    if(small){
+      const midpoint={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+      content.push('<text x="'+px(midpoint.x+8)+'" y="'+
+        px(midpoint.y-7)+'" fill="#ffda91" font-size="16">'+bar.id+'</text>');
+    }
+  }
+  for(const node of model.nodes){
+    const p=point(node);
+    if(node.fixX||node.fixZ){
+      content.push('<path d="M'+px(p.x)+','+px(p.y+6)+' l-11,19 h22 z" '+
+        'fill="#536b79" stroke="#c9e6e5" stroke-width="1.5"/>');
+      if(!node.fixX){
+        content.push('<circle cx="'+px(p.x-6)+'" cy="'+px(p.y+29)+
+          '" r="4" fill="#a2c6cd"/><circle cx="'+px(p.x+6)+
+          '" cy="'+px(p.y+29)+'" r="4" fill="#a2c6cd"/>');
+      }
+    }
+    content.push('<circle cx="'+px(p.x)+'" cy="'+px(p.y)+
+      '" r="'+(small?4:2.5)+'" fill="#ebf7fa" />');
+    if(small||node.id==='L00'||node.id==='L06'||node.id==='L12'||
+      node.id==='U06'||node.id==='U08'){
+      content.push('<text x="'+px(p.x+5)+'" y="'+px(p.y-10)+
+        '" fill="#eaf9fa" font-size="'+(small?16:11)+'">'+node.id+'</text>');
+    }
+  }
+  if(small){
+    const a=point(byId.get('A')),b=point(byId.get('B')),
+      c=point(byId.get('C')),d=point(byId.get('D'));
+    for(let i=0;i<13;i++){
+      const y=a.y+(c.y-a.y)*i/12;
+      content.push(arrow(a.x-35,y,a.x-10,y,{width:1.6}));
+    }
+    content.push(arrow(c.x,c.y-48,c.x,c.y-5));
+    content.push(arrow(d.x+35,d.y-35,d.x+4,d.y-4));
+    content.push('<g fill="#ffc48f" font-size="15">'+
+      '<text x="7" y="188">3 kN/m →</text>'+
+      '<text x="104" y="20">10 kN ↓</text>'+
+      '<text x="342" y="138">10√2 kN</text>'+
+      '<text x="192" y="399">5 m</text>'+
+      '<text x="379" y="215">4 m</text>'+
+      '<text x="379" y="72">4 m</text></g>');
+  }else{
+    const max=Math.max(1,...model.loads.map(load=>
+      Math.hypot(load.fx_kN,load.fz_kN)));
+    for(const load of model.loads){
+      const node=byId.get(load.nodeId),p=point(node);
+      const fx=load.fx_kN/max,fz=-load.fz_kN/max;
+      const length=23+23*Math.hypot(fx,fz);
+      const norm=Math.hypot(fx,fz);
+      if(!norm)continue;
+      content.push(arrow(p.x-length*fx/norm,p.y-length*fz/norm,p.x,p.y,
+        {color:'#ffa274',width:1.7}));
+    }
+    content.push('<text x="341" y="292" fill="#b9dbe0" font-size="14">'+
+      '12 vanos × 3 m = 36 m · canto 4 m</text>');
+  }
+  const width=small?460:750,h=small?425:310;
+  return '<svg class="energetics-diagram" viewBox="0 0 '+width+' '+h+
+    '" role="img" aria-label="'+escapeHTML(small?
+      'Celosía del enunciado, seis barras A B C D E, cargas distribuidas y concentradas':
+      'Celosía Pratt de 36 metros, 26 nudos y 49 barras, cargas en varios paneles')+
+    '" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="'+width+
+    '" height="'+h+'" rx="12" fill="#0d2b37"/>'+content.join('')+'</svg>';
+}
+function input(name,label,{type='number',unit='',hint='',wide=false}={}){
+  const id='energetics-'+name;
+  if(type==='textarea')return '<label class="energetics-field '+(wide?'wide':'')+
+    '" for="'+id+'"><span>'+escapeHTML(label)+'</span><textarea rows="4" id="'+id+
+    '" data-energy-answer="'+name+'" placeholder="'+escapeHTML(hint)+'"></textarea></label>';
+  return '<label class="energetics-field" for="'+id+'"><span>'+escapeHTML(label)+
+    '</span><div class="energetics-input-wrap"><input id="'+id+
+    '" data-energy-answer="'+name+'" type="'+type+'" '+(type==='number'?
+      'step="any" inputmode="decimal"':'')+' placeholder="'+escapeHTML(hint)+
+    '" />'+(unit?'<small>'+escapeHTML(unit)+'</small>':'')+'</div></label>';
+}
+function select(name,label,options){
+  return '<label class="energetics-field" for="energetics-'+name+'"><span>'+
+    escapeHTML(label)+'</span><select id="energetics-'+name+
+    '" data-energy-answer="'+name+'"><option value="">Seleccionar…</option>'+
+    options.map(([value,txt])=>'<option value="'+escapeHTML(value)+'">'+
+      escapeHTML(txt)+'</option>').join('')+'</select></label>';
+}
+function manualContent(){
+  const m=ENERGETICS_SMALL;
+  const rows=m.bars.map(bar=>{
+    const i=bar.id;
+    const a=m.nodes.find(n=>n.id===bar.i),b=m.nodes.find(n=>n.id===bar.j);
+    const length=Math.hypot(b.x-a.x,b.z-a.z);
+    const cols=[
+      input('N'+i,'N'+i,{unit:'kN'}),
+      input('nx'+i,'n'+i+' virtual x',{hint:'1 kN en C →'}),
+      input('cx'+i,'Aportación PTV '+i,{unit:'mm'}),
+      input('nd'+i,'dN'+i+'/dP',{hint:'P ↓ en C'})
+    ];
+    return '<tr><th scope="row">'+i+' · '+bar.i+'–'+bar.j+'</th><td>'+
+      fmt(length,3)+'</td>'+cols.map(t=>'<td>'+t+'</td>').join('')+'</tr>';
+  }).join('');
+  return '<p class="energetics-lead">Resolución individual o en grupos, <strong>sin consultar el cálculo numérico</strong>. Reproduce el enunciado del documento: 5 nudos, 6 barras, E = 21.000 kN/cm² y A = 10 cm².</p>'+
+    graph(m,{small:true})+
+    '<p class="energetics-given"><strong>Cargas:</strong> '+m.givenLoads.map(escapeHTML).join(' ')+'</p>'+
+    '<div class="energetics-task"><strong>1.</strong> Transforma la carga horizontal de 3 kN/m en cargas equivalentes en los nudos de la celosía. Calcula las reacciones y los seis axiles reales N, con tracción positiva.</div>'+
+    select('loadEquivalent','Cargas equivalentes (A, B y C)',[
+      ['6-12-6','6 / 12 / 6 kN hacia la derecha'],
+      ['12-12-0','12 / 12 / 0 kN hacia la derecha'],
+      ['3-3-3','3 / 3 / 3 kN hacia la derecha']
+    ])+
+    '<div class="energetics-task"><strong>2.</strong> Estado virtual: elimina las cargas reales y aplica 1 kN horizontal hacia la derecha en C. Calcula n en cada barra y las contribuciones N·n·L/(EA).</div>'+
+    '<div class="energetics-task"><strong>3.</strong> Castigliano: introduce una carga auxiliar P hacia abajo en C, deriva Nᵢ(P) y evalúa ∂U/∂P. Escribe el desplazamiento vertical global con z positivo hacia arriba.</div>'+
+    '<div class="energetics-table-scroll"><table class="energetics-table"><thead><tr>'+
+      '<th>Barra</th><th>L (m)</th><th>N real (kN)</th><th>n virtual x</th>'+
+      '<th>PTV por barra (mm)</th><th>dN/dP (P ↓)</th>'+
+      '</tr></thead><tbody>'+rows+'</tbody></table></div>'+
+    '<div class="energetics-fields">'+
+      input('deltaX','uₓ(C) mediante PTV',{unit:'mm',hint:'positivo →'})+
+      input('deltaZ','u_z(C) mediante Castigliano',{unit:'mm',hint:'positivo ↑'})+
+      input('castDown','∂U/∂P (P ↓)',{unit:'mm',hint:'positivo ↓'})+
+      input('energy','Energía axial total U',{unit:'J'})+
+      input('derivation','Justifica la derivación de Castigliano y el signo de cada desplazamiento',
+        {type:'textarea',wide:true,hint:'Escribe U(P), deriva y explica la relación con el estado virtual.'})+
+    '</div>';
+}
+function largeContent(){
+  const m=ENERGETICS_LARGE;
+  const loads=m.givenLoads.map(s=>'<li>'+escapeHTML(s)+'</li>').join('');
+  return '<p class="energetics-lead">Aplicación computacional del mismo método sobre una <strong>celosía Pratt de 12 vanos, 26 nudos y 49 barras</strong>. Resolver a mano todos sus axiles, estados virtuales y sumas energéticas sería muy laborioso.</p>'+
+    graph(m)+
+    '<p class="energetics-given"><strong>Geometría:</strong> luz 36 m, altura 4 m, paneles de 3 m, E = 210 GPa. Barras articuladas y únicamente deformación axial.</p>'+
+    '<p class="energetics-given"><strong>Secciones:</strong> cordón inferior A = 40 cm², superior 30 cm², montantes 20 cm² y diagonales 25 cm².</p>'+
+    '<ul class="energetics-loads">'+loads+'</ul>'+
+    '<div class="energetics-task"><strong>1.</strong> Comprueba el grado de hiperestatismo y plantea los 49 esfuerzos reales Nᵢ bajo las cargas dadas.</div>'+
+    '<div class="energetics-task"><strong>2.</strong> Aplica una carga virtual <strong>+1 kN hacia arriba en L06</strong> y obtiene los 49 esfuerzos nᵢ. Evalúa u_z(L06)=ΣNᵢnᵢLᵢ/(EᵢAᵢ).</div>'+
+    '<div class="energetics-task"><strong>3.</strong> Define U(Q)=Σ[Nᵢ+Qnᵢ]²Lᵢ/(2EᵢAᵢ). Calcula ∂U/∂Q en Q=0 y verifica el resultado con la rigidez matricial.</div>'+
+    '<div class="energetics-task"><strong>4.</strong> Interpreta físicamente los esfuerzos de tracción/compresión y comprueba por qué no basta con emplear un único valor de EA en todas las barras.</div>'+
+    '<div class="energetics-fields">'+
+      select('systemType','Clasificación del sistema',[['isostatic','Isostática (m+r=2j)'],['hyperstatic','Hiperestática'],['mechanism','Mecanismo']])+
+      select('unitDirection','Dirección de la carga virtual para u_z(L06)',[
+        ['z-positive','+1 kN vertical hacia arriba en L06'],
+        ['z-negative','−1 kN vertical hacia abajo en L06'],
+        ['x-positive','+1 kN horizontal en L06']])+
+      input('ptv','u_z(L06) por PTV',{unit:'mm',hint:'positivo ↑'})+
+      input('castigliano','u_z(L06) por Castigliano',{unit:'mm',hint:'positivo ↑'})+
+      input('matrix','u_z(L06) por matriz de rigidez',{unit:'mm'})+
+      input('energy','Energía axial U',{unit:'J'})+
+      input('comparison','Discute la equivalencia de métodos y los efectos del reparto de EA',
+        {type:'textarea',wide:true,hint:'Analiza signos, unidades, error relativo y cuáles son las barras más relevantes.'})+
+    '</div>'+
+    '<div class="energetics-actions">'+
+      '<button type="button" class="secondary-btn" data-energy-action="template">Descargar tabla de 49 barras (CSV)</button>'+
+      '<button type="button" class="secondary-btn" data-energy-action="viewer">Abrir la celosía en el visor 3D</button>'+
+      '<button type="button" class="secondary-btn" data-energy-action="reference">Mostrar solución matricial para contrastar</button>'+
+    '</div><div id="energetics-computed" class="energetics-computed" hidden></div>';
+}
+export function setupPTVCastigliano(app=null){
+  const root=$('ptv-castigliano-root'),start=$('ptv-castigliano-start');
+  if(!root||!start)return;
+  let part=1,answers={1:{},2:{}},checked={1:false,2:false},reveal=false,group='';
+  try{
+    const saved=JSON.parse(localStorage.getItem(KEY)||'null');
+    if(saved){part=[1,2].includes(saved.part)?saved.part:1;
+      answers={1:saved.answers?.[1]||{},2:saved.answers?.[2]||{}};
+      checked={1:!!saved.checked?.[1],2:!!saved.checked?.[2]};
+      group=saved.group||'';
+    }
+  }catch{}
+  const persist=()=>{try{localStorage.setItem(KEY,
+    JSON.stringify({part,answers,checked,group}));}catch{}};
+  const solved={
+    1:solveEnergetics(ENERGETICS_SMALL),
+    2:solveEnergetics(ENERGETICS_LARGE)
+  };
+  const evaluated=()=>part===1?
+    evaluateEnergeticsPart1(answers[1]):evaluateEnergeticsPart2(answers[2]);
+  const download=(text,filename,type)=>{
+    const url=URL.createObjectURL(new Blob([text],{type}));
+    const anchor=document.createElement('a');
+    anchor.href=url;anchor.download=filename;
+    document.body.appendChild(anchor);anchor.click();anchor.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),12000);
+  };
+  const status=(msg,ok=false)=>{
+    const el=$('energetics-feedback');
+    if(el){el.textContent=msg;el.dataset.ok=String(ok);}
+  };
+  function revealResults(){
+    const target=$('energetics-computed');
+    if(!target||!reveal)return;
+    const s=solved[2];
+    target.hidden=false;
+    target.replaceChildren();
+    const p=document.createElement('p');
+    p.textContent='Solución de referencia (modelo matricial): u_z(L06) = '+
+      fmt(s.matrix_mm,4)+' mm · U = '+fmt(s.energy_J,3)+' J. '+
+      'Comprueba que PTV y Castigliano reproducen el mismo desplazamiento.';
+    target.appendChild(p);
+    const downloadButton=document.createElement('button');
+    downloadButton.type='button';
+    downloadButton.className='secondary-btn';
+    downloadButton.textContent='Descargar tabla resuelta (CSV)';
+    downloadButton.addEventListener('click',()=>download(
+      energeticsCSV(ENERGETICS_LARGE,s,true),
+      'IMIS_energeticos_parte_II_solucion.csv','text/csv;charset=utf-8'));
+    target.appendChild(downloadButton);
+  }
+  function showViewer(){
+    if(!app?.trussExperience){
+      status('El visor tridimensional no está disponible en esta sesión. Usa el diagrama y el CSV.');
+      return;
+    }
+    try{
+      const model=part===1?ENERGETICS_SMALL:ENERGETICS_LARGE;
+      // Use the existing interactive stiffness solver and XR renderer.
+      // Its own controls remain usable; the worksheet is not discarded.
+      const activate=$('truss-start');
+      if(!app.trussExperience.active)activate?.click();
+      if(app.benchmark?.active)app.benchmark.cancel();
+      app.setResults(null);
+      app.setModel(trussGeometry(model));
+      app.trussExperience.setModel(model,{loads:model.loads});
+      app.trussExperience.setMode('axial');
+      app.trussExperience.showAxialLabels=false;
+      app.showOriginal=false;
+      app.originalGroup.visible=false;
+      app.trussExperience.root.visible=true;
+      app.trussExperience.draw();
+      $('truss-controls').hidden=true;
+      $('stage').classList.add('truss-mode');
+      const statusNode=$('truss-stage-detail');
+      if(statusNode)statusNode.textContent=model.name+' · '+
+        model.nodes.length+' nudos · '+model.bars.length+' barras';
+      $('teaching-picker').hidden=true;
+      root.hidden=false;
+      app.fit?.();
+      status('Modelo '+model.name+' visible en el visor. Gira con el ratón o entra en Quest VR.');
+    }catch(error){status('No se pudo mostrar el modelo 3D: '+error.message);}
+  }
+  const render=()=>{
+    root.hidden=false;
+    root.innerHTML='<div class="energetics-practice">'+
+      '<button type="button" id="ptv-close" class="secondary-btn">← Volver a experiencias docentes</button>'+
+      '<div class="teaching-active-head"><strong>Práctica de métodos energéticos</strong>'+
+      '<span>Dos partes · Resolución manual y aplicación computacional</span></div>'+
+      '<label class="energetics-group">Código de grupo (opcional) '+
+      '<input id="energetics-group" type="text" placeholder="Grupo / integrantes" value="'+
+      escapeHTML(group)+'"></label>'+
+      '<div class="energetics-tabs" role="tablist" aria-label="Partes de la práctica">'+
+      '<button type="button" role="tab" data-energy-part="1" aria-selected="'+(part===1)+
+      '">Parte I · Manual (6 barras)</button>'+
+      '<button type="button" role="tab" data-energy-part="2" aria-selected="'+(part===2)+
+      '">Parte II · Computacional (49 barras)</button></div>'+
+      (part===1?manualContent():largeContent())+
+      '<div class="energetics-actions">'+
+      '<button type="button" class="secondary-btn teaching-primary" data-energy-action="check">Comprobar respuestas de esta parte</button>'+
+      '<button type="button" class="secondary-btn" data-energy-action="report">Descargar hoja de entrega</button>'+
+      '<button type="button" class="secondary-btn" data-energy-action="reset">Reiniciar esta parte</button>'+
+      '</div><p id="energetics-feedback" role="status" aria-live="polite"></p>'+
+      '<p class="energetics-caution">Los resultados de referencia no se muestran en la Parte I. '+
+      'En la Parte II puedes utilizar el cálculo matricial tras plantear las expresiones energéticas. '+
+      'Todos los desplazamientos se expresan con x positivo hacia la derecha y z positivo hacia arriba.</p>'+
+      '</div>';
+    for(const field of root.querySelectorAll('[data-energy-answer]')){
+      const key=field.dataset.energyAnswer;
+      field.value=answers[part][key]??'';
+      field.addEventListener('input',()=>{
+        answers[part][key]=field.value;checked[part]=false;persist();
+      });
+    }
+    $('energetics-group').addEventListener('input',e=>{group=e.target.value;persist();});
+    for(const tab of root.querySelectorAll('[data-energy-part]')){
+      tab.addEventListener('click',()=>{
+        part=Number(tab.dataset.energyPart);reveal=false;persist();render();
+      });
+    }
+    for(const button of root.querySelectorAll('[data-energy-action]')){
+      button.addEventListener('click',()=>{
+        const action=button.dataset.energyAction;
+        if(action==='viewer'){showViewer();return;}
+        if(action==='template'){
+          download(energeticsCSV(ENERGETICS_LARGE,solved[2]),
+            'IMIS_energeticos_parte_II_plantilla.csv','text/csv;charset=utf-8');
+          return;
+        }
+        if(action==='reference'){reveal=true;revealResults();return;}
+        if(action==='check'){
+          const e=evaluated();checked[part]=e.correct;persist();
+          const failed=Object.entries(e.checks).filter(([,pass])=>!pass).map(([id])=>id);
+          status(e.correct?'Parte '+part+' completada. Los cálculos y la justificación están registrados.':
+            'Comprobaciones '+e.correctCount+'/'+e.totalChecks+
+            '. Revisa: '+failed.join(', ')+'.',e.correct);
+          return;
+        }
+        if(action==='reset'){
+          if(!confirm('¿Borrar solo las respuestas de la parte '+part+'?'))return;
+          answers[part]={};checked[part]=false;reveal=false;persist();render();
+          return;
+        }
+        if(action==='report'){
+          const lines=[
+            'IMIS-LAB · PRÁCTICA DE MÉTODOS ENERGÉTICOS',
+            'Parte I: celosía de 6 barras · Parte II: celosía de 49 barras',
+            'Grupo: '+(group||'—'),
+            'Fecha: '+new Date().toISOString(),
+            'Comprobación Parte I: '+(checked[1]?'completa':'pendiente'),
+            'Comprobación Parte II: '+(checked[2]?'completa':'pendiente')
+          ];
+          for(const n of [1,2]){
+            lines.push('','PARTE '+n);
+            for(const [key,value] of Object.entries(answers[n]))
+              lines.push(key+' = '+String(value).replaceAll('\n',' '));
+          }
+          lines.push('','Corrección automática orientativa; valorar procedimiento, '+
+            'planteamiento, justificación y participación.');
+          download(lines.join('\n'),'IMIS_energeticos_'+
+            (group||'grupo').replace(/[^a-z0-9_-]/gi,'_')+'.txt',
+            'text/plain;charset=utf-8');
+        }
+      });
+    }
+    root.querySelector('#ptv-close')?.addEventListener('click',()=>{
+      root.hidden=true;$('teaching-picker').hidden=false;
+    });
+    revealResults();
+  };
+  start.addEventListener('click',()=>{
+    $('teaching-picker').hidden=true;render();
+    root.scrollIntoView({behavior:'smooth',block:'start'});
+  });
 }
