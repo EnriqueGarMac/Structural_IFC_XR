@@ -101,7 +101,9 @@ function status(message){$('status-summary').textContent=message;}
 function setModelLabel(text){$('model-state').textContent=`Modelo: ${text}`;$('scene-label').textContent=text.toUpperCase();}
 function updateStats(count){$('num-elements').textContent=count.toLocaleString('es-ES');}
 function setResults(results,label){
+  app.sapVisuals.view='deformation';
   app.setResults(results);
+  $('show-displaced').checked=false;
   $('sap-state').textContent=`Resultados: ${label}`;
   $('num-nodes').textContent=results.nodes.length.toLocaleString('es-ES');
   $('num-frames').textContent=results.frames.length.toLocaleString('es-ES');
@@ -115,8 +117,9 @@ function setResults(results,label){
   $('force-readout').hidden=true;
   setSafeDeformationScale();
   const cases=$('case-select');cases.innerHTML='';
-  if(!results.cases.length)cases.add(new Option('Sin deformadas', ''));
+  cases.add(new Option('Sin deformar', ''));
   results.cases.forEach(c=>cases.add(new Option(c.name,c.name)));
+  cases.value='';
   const patterns=$('pattern-select');patterns.innerHTML='';patterns.add(new Option('Todos los patrones','all'));
   for(const pattern of [...new Set([...results.loads,...results.pointLoads??[]].map(l=>l.pattern))].sort())patterns.add(new Option(pattern,pattern));
   const rawFrameCount=results.loads.length;
@@ -206,10 +209,10 @@ function showDemo(kind='frame'){
   demoActive=true;syntheticResults=true;sapGeometryActive=false;originalIFC=null;importedIFCName='';activeDemo=kind;
   $('alignment-status').textContent='Importa un IFC y un JSON para alinear.';
   // Start with legible combined views, without inheriting an empty SAP-only mode.
-  app.showSAPOnly=false;app.showOriginal=true;app.showDeformed=true;
+  app.showSAPOnly=false;app.showOriginal=true;app.showDeformed=false;
   app.showFrames=true;app.showSupports=true;app.showLoads=true;app.hideGround=false;app.showStructureOnly=false;
   for(const [id,checked] of [
-    ['show-sap-only',false],['show-original',true],['show-displaced',true],
+    ['show-sap-only',false],['show-original',true],['show-displaced',false],
     ['show-frames',true],['show-supports',true],['show-resistance-only',false],['show-loads',true],['hide-ground',false]
   ])$(id).checked=checked;
   app.setResults(null); // Never interpolate the previous demo's result field.
@@ -293,9 +296,9 @@ $('sap-input').addEventListener('change',async(e)=>{
       app.setResults(null);
       app.setModel(geometry);
       demoActive=false;sapGeometryActive=true;
-      app.showSAPOnly=false;app.showOriginal=true;app.showDeformed=true;app.showFrames=true;
+      app.showSAPOnly=false;app.showOriginal=true;app.showDeformed=false;app.showFrames=true;
       $('show-sap-only').checked=false;
-      $('show-original').checked=true;$('show-displaced').checked=true;$('show-frames').checked=true;
+      $('show-original').checked=true;$('show-displaced').checked=false;$('show-frames').checked=true;
       for(const config of Object.values(demos)){
         $(config.button).classList.remove('is-current');
         $(config.button).setAttribute('aria-pressed','false');
@@ -319,7 +322,7 @@ $('analysis-view').addEventListener('change',e=>{
   }
   const kind=e.target.value;
   // The buckling view keeps the loads visible: it shows the reference loads.
-  app.showDeformed=kind==='deformation'||kind==='modes'||kind==='buckling';
+  app.showDeformed=(kind==='deformation'&&Boolean(app.caseName))||kind==='modes'||kind==='buckling';
   app.showLoads=kind==='deformation'||kind==='buckling';
   if(kind==='modes'||kind==='buckling')populateModes(kind);
   applyViewControls(kind);
@@ -364,7 +367,11 @@ $('modal-amplitude').addEventListener('input',e=>{
   app.sapVisuals.setAmplitude(e.target.value);
   $('modal-amplitude-value').textContent=Number(e.target.value).toFixed(2)+' m · visualización';
 });
-$('case-select').addEventListener('change',e=>{app.setCase(e.target.value);setSafeDeformationScale();});
+$('case-select').addEventListener('change',e=>{
+  app.setCase(e.target.value);
+  $('show-displaced').checked=app.showDeformed;
+  setSafeDeformationScale();
+});
 $('pattern-select').addEventListener('change',e=>app.setPattern(e.target.value));
 $('ifc-transparency').addEventListener('input',e=>{
   const transparency=Number(e.target.value);
@@ -406,7 +413,11 @@ $('show-resistance-only').addEventListener('change',e=>{
 });
 const showControls={ 'show-loads':'showLoads','show-displaced':'showDeformed','show-original':'showOriginal','show-frames':'showFrames','show-supports':'showSupports','show-axes':'showAxes' };
 for(const [id,key]of Object.entries(showControls)){
-  $(id).addEventListener('change',e=>{app[key]=e.target.checked;app.axes.visible=app.showAxes;
+  $(id).addEventListener('change',e=>{
+    if(id==='show-displaced'&&e.target.checked&&app.sapVisuals.view==='deformation'&&!app.caseName){
+      e.target.checked=false;info('Selecciona un caso de carga para ver la deformada.');return;
+    }
+    app[key]=e.target.checked;app.axes.visible=app.showAxes;
     if(id==='show-axes'){
       app.axes.visible=app.showAxes&&!app.showSAPOnly;
       app.grid.visible=app.showAxes&&!app.isXR&&!app.showSAPOnly;
@@ -439,7 +450,10 @@ $('amp').addEventListener('input',e=>{
 $('model-size').addEventListener('input',e=>{app.targetMeters=Number(e.target.value);$('size-value').textContent=`${app.targetMeters.toFixed(2)} m`;app.updateScale();if(!app.isXR)app.recenterCamera();});
 $('ifc-rotation').addEventListener('change',()=>{
   if(originalIFC?.length&&app.results?.frames?.length){const current=app.caseName;
+    const displaced=app.showDeformed;
     alignIFC(app.results);if(current)app.setCase(current);
+    app.showDeformed=displaced;$('show-displaced').checked=displaced;
+    app.updateVisualization();
   }
 });
 $('fit-ifc').addEventListener('click',()=>{

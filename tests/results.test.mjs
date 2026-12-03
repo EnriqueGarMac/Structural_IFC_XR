@@ -50,3 +50,12 @@ test('SAP frame coordinates remain undeformed when amplification is disabled',()
   assert.equal(analyticalNodePositions(original,150,false),original);
   assert.equal(analyticalNodePositions(original,0,true)[1].z,0);
 });
+
+
+test('no selected load case returns reference coordinates and zero displacement',()=>{
+  const r=normalizeResults(good);
+  const nodes=caseNodes(r,'',[2,3,4]);
+  assert.ok(nodes.every(n=>n.magnitude===0&&n.ux===0&&n.uy===0&&n.uz===0));
+  assert.deepEqual(nodes.map(n=>[n.x,n.y,n.z]),r.nodes.map(n=>[n.x+2,n.y+3,n.z+4]));
+  assert.ok(caseNodes(r,'LC1').some(n=>n.magnitude>0));
+});

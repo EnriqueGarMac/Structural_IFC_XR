@@ -40,7 +40,7 @@ export function buildStructuralARScene(app,maximumTriangles=150000){
       if(!app.results?.frames?.length)throw Error('La vista Solo SAP requiere un JSON con barras analíticas.');
       const nodes=analyticalNodePositions(
         caseNodes(app.results,app.caseName,app.offset),
-        app.amp,app.showDeformed&&Boolean(app.results.cases?.length));
+        app.amp,app.showDeformed&&Boolean(app.results.cases?.some(c=>c.name===app.caseName)));
       const points=new Map(nodes.map(n=>[n.id,new THREE.Vector3(n.x,n.y,n.z)]));
       const r=Math.max(.012,(app.maxSize||8)*.0035);
       const material=new THREE.MeshStandardMaterial({color:0x6bdec9,roughness:.7});

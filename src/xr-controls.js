@@ -653,7 +653,7 @@ export class StructuralXRControls {
       txt('RESULTADOS ESTRUCTURALES',38,225,28,'#e6f6fc');
       txt('Caso / combinación',38,283,22,on('case')?uiColour.muted:uiColour.dim);
       btn('case:-','‹',38,321,126,70,false,on('case'));
-      txt(textFit(app.caseName||'Sin casos',37),385,356,23,on('case')?'#edffff':uiColour.dim,'center');
+      txt(textFit(app.caseName||'Sin deformar',37),385,356,23,on('case')?'#edffff':uiColour.dim,'center');
       btn('case:+','›',606,321,124,70,false,on('case'));
       txt('Patrón de cargas',38,438,22,on('pattern')?uiColour.muted:uiColour.dim);
       btn('pattern:-','‹',38,473,126,68,false,on('pattern'));
@@ -1039,8 +1039,8 @@ export class StructuralXRControls {
       const label=$('size-value');if(label)label.textContent=app.targetMeters.toFixed(2)+' m';
     }
     else if(id==='case:+'||id==='case:-'){
-      const cases=app.results?.cases||[];
-      if(cases.length){
+      const cases=[{name:''},...(app.results?.cases||[])];
+      if(cases.length>1){
         const i=cases.findIndex(c=>c.name===app.caseName);
         const next=cases[rotateIndex(Math.max(0,i),id==='case:+'?1:-1,cases.length)].name;
         $('case-select').value=next;$('case-select').dispatchEvent(new Event('change'));

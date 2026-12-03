@@ -38,3 +38,14 @@ test('industrial plane constraints do not create roof supports',async()=>{
   assert.equal(group.children.length,2);
   assert.equal(group.children.find(o=>o.isInstancedMesh).count,10);
 });
+
+
+test('old exported industrial JSON also hides numerical roof restraints without hiding other SAP supports',async()=>{
+  const {industrialTeaching}=await import('../src/industrial-teaching-model.mjs');
+  const {normalizeResults}=await import('../src/results.mjs');
+  const old=structuredClone(industrialTeaching.results);
+  for(const node of old.nodes){delete node.support_dof;if(/_[BT]_/.test(node.id))node.restrained_dof=[false,true,false,true,false,true];}
+  assert.equal(buildSupportSymbols(normalizeResults(old).nodes).userData.supports.length,10);
+  old.meta={name:'Imported SAP'};
+  assert.equal(buildSupportSymbols(normalizeResults(old).nodes).userData.supports.length,140);
+});

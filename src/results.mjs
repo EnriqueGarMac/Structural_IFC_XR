@@ -7,10 +7,17 @@ const valid = (x) => Number.isFinite(x);
 export function normalizeResults(input) {
   input=unpackRichSAP(input);
   if (!input || typeof input !== 'object') throw new Error('El archivo JSON no contiene un objeto válido.');
+  // Migrate only legacy copies of our own planar industrial teaching model.
+  // Never infer that an elevated restraint in an imported external SAP model is fictitious.
+  const legacyIndustrial=/^Nave industrial realista/.test(input.meta?.name??'')&&
+    input.meta?.source==='Cálculo matricial 2D de cerchas/pórticos de acero';
   const nodes = (input.nodes || []).map((n, i) => ({
     id: String(n.id ?? n.name ?? i), x: finite(n.x), y: finite(n.y), z: finite(n.z),
     restrained_dof:Array.isArray(n.restrained_dof)?n.restrained_dof.map(Boolean):[],
-    ...(Array.isArray(n.support_dof)?{support_dof:n.support_dof.map(Boolean)}:{})
+    ...(Array.isArray(n.support_dof)?{support_dof:n.support_dof.map(Boolean)}:
+      legacyIndustrial&&/^R\d+_[BT]_\d+$/.test(String(n.id))&&
+      Array.isArray(n.restrained_dof)&&n.restrained_dof.map(Boolean).join(',')==='false,true,false,true,false,true'?
+      {support_dof:[]}:{} )
   }));
   if (nodes.some(n => ![n.x,n.y,n.z].every(valid))) throw new Error('Hay coordenadas SAP no numéricas.');
   const seen = new Set();
@@ -103,7 +110,7 @@ export function bucklingSummary(mode) {
     direction:factor<0?'sentido inverso':'mismo sentido'};
 }
 export function caseNodes(results, selectedCase, offset=[0,0,0]) {
-  const c = results.cases.find(v=>v.name===selectedCase) || results.cases[0];
+  const c = results.cases.find(v=>v.name===selectedCase);
   const ds = new Map((c?.displacements || []).map(d=>[d.node,d]));
   return results.nodes.map(n=> {
     const d=ds.get(n.id) || {ux:0,uy:0,uz:0};

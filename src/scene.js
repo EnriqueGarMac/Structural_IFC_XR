@@ -94,7 +94,7 @@ export class StructuralScene {
     this.worldRoot.add(this.groundMarkers);
     this.axes=new THREE.AxesHelper(1.5);this.contentRoot.add(this.axes);
     this.parts=[];this.results=null;this.caseName='';this.pattern='all';this.offset=[0,0,0];this.maxU=0;this.bounds=null;
-    this.amp=25;this.targetMeters=2.5;this.showLoads=true;this.showDeformed=true;this.showOriginal=true;
+    this.amp=25;this.targetMeters=2.5;this.showLoads=true;this.showDeformed=false;this.showOriginal=true;
     this.showFrames=true;this.showSupports=true;this.showStructureOnly=false;this.ifcOpacity=1;this.ifcOpacityScope='envelope';this.showAxes=true;this.hideGround=true;this.showSAPOnly=false;this.isXR=false;this.xrSession=null;this.xrMode=null;
     this.mobileAR=false;this.mobileARState=null;this.webcamActive=false;this.arAnchorPoint=null;
     this.mobileOriginalShadowMap=false;this.mobileCastShadowState=new Map();
@@ -305,8 +305,12 @@ export class StructuralScene {
     this.controls.maxDistance=Math.max(150,result.distance*8);
     this.controls.update();
   }
-  setResults(results){this.results=results;this.caseName=results?.cases?.[0]?.name||'';this.pattern='all';this.updateVisualization();}
-  setCase(name){this.caseName=name;this.updateVisualization();}
+  setResults(results){this.results=results;this.caseName='';this.showDeformed=false;this.pattern='all';this.updateVisualization();}
+  setCase(name){
+    this.caseName=this.results?.cases?.some(c=>c.name===name)?name:'';
+    if((this.sapVisuals?.view??'deformation')==='deformation')this.showDeformed=Boolean(this.caseName);
+    this.updateVisualization();
+  }
   setPattern(name){this.pattern=name;this.updateVisualization();}
   setOffset(offset){this.offset=offset;this.updateVisualization();}
   setHideGround(enabled){this.hideGround=!!enabled;this.updateVisualization();}
@@ -322,7 +326,7 @@ export class StructuralScene {
     return true;
   }
   updateVisualization(rebuildOverlays=true){
-    const hasCases=!!this.results?.cases?.length;
+    const hasCases=Boolean(this.results?.cases?.some(c=>c.name===this.caseName));
     const nodes=hasCases?caseNodes(this.results,this.caseName,this.offset):[];
     this.maxU=maxDisplacement(nodes);
     const view=this.sapVisuals?.view||'deformation';
@@ -435,7 +439,7 @@ export class StructuralScene {
     this.supportGroup.visible=this.showSupports;
     if(this.showSupports)this.supportGroup.add(buildSupportSymbols(this.results.nodes,this.offset,size));
     const showAnalyticalDeformation=this.sapVisuals?.view==='deformation'&&this.showSAPOnly&&this.showDeformed&&
-      Boolean(this.results.cases?.length);
+      Boolean(this.results.cases?.some(c=>c.name===this.caseName));
     const displayedNodes=analyticalNodePositions(nodes,this.amp,showAnalyticalDeformation);
     const nodeMap=new Map(displayedNodes.map(n=>[n.id,vector(n)]));
     const frameMap=new Map(this.results.frames.map(f=>[f.id,f]));
@@ -584,7 +588,7 @@ export class StructuralScene {
     if(!group.visible)return;
     const original=caseNodes(this.results,this.caseName,this.offset);
     const nodes=analyticalNodePositions(original,this.amp,
-      this.showDeformed&&Boolean(this.results.cases?.length));
+      this.showDeformed&&Boolean(this.results.cases?.some(c=>c.name===this.caseName)));
     const pointMap=new Map(nodes.map(n=>[n.id,new THREE.Vector3(n.x,n.y,n.z)]));
     const material=new THREE.MeshBasicMaterial({color:0xffffff,colorWrite:false,depthWrite:false});
     const geometry=new THREE.CylinderGeometry(Math.max(.005,(this.maxSize||8)*.004),

@@ -24,7 +24,8 @@ export class NodeDisplacementProbe {
     this.group.add(this.highlight);
     this.xrTooltip=null;this.xrTooltipText='';
   }
-  active(){return this.app.sapVisuals?.view==='deformation'&&Boolean(this.app.results?.cases?.length);}
+  active(){return this.app.sapVisuals?.view==='deformation'&&
+    Boolean(this.app.results?.cases?.some(c=>c.name===this.app.caseName));}
   clear(){
     for(const mesh of this.pickers){
       this.group.remove(mesh);
