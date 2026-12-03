@@ -146,12 +146,21 @@ export class StructuralScene {
       if(this.isXR&&this.xrMode==='ar'&&this.bridgeCompetition?.breakAnimation)
         this.bridgeCompetition.observeFloor(frame,this.renderer.xr.getReferenceSpace());
       this.bridgeCompetition?.animate(time);
-      // Sample one frame in every ~5 seconds; callbacks are immediately
-      // restored after rendering. This captures real stereo render passes.
-      const capture=this.isXR&&time-(this._xrLastDrawCapture||0)>=5000
-        ?this.xrDrawSampler.sample():null;
+      this.benchmark?.beforeFrame();
+      // One sampled frame per benchmark stage; ordinary XR sampling remains
+      // at 5-second intervals outside the benchmark.
+      const benchmarking=Boolean(this.benchmark?.active);
+      const capture=benchmarking?
+        (this.benchmark.wantsDrawSample()?this.xrDrawSampler.sample():null):
+        (this.isXR&&time-(this._xrLastDrawCapture||0)>=5000
+          ?this.xrDrawSampler.sample():null);
       withXRTestMode(this,()=>this.renderer.render(this.scene,this.camera));
-      if(capture){capture();this._xrLastDrawCapture=time;}
+      if(capture){
+        const draws=capture();
+        if(benchmarking)this.benchmark.noteDrawSample(draws);
+        else this._xrLastDrawCapture=time;
+      }
+      this.benchmark?.afterFrame(time);
       if(this.isXR){
         if(!this._xrPerfStart)this._xrPerfStart=time;
         this._xrPerfFrames++;
@@ -181,6 +190,7 @@ export class StructuralScene {
     }
   }
   setModel(items){
+    this.benchmark?.cancel();
     // Remove any XR-only merged mesh before disposing the original model.
     this.xrStaticBatch?.clear();
     // Shared source geometries live across IFC realignment, but are released
@@ -862,6 +872,7 @@ export class StructuralScene {
     this.groundMarkers.visible=false;
     this.controls.enabled=false;
     session.addEventListener('end',()=>{
+      this.benchmark?.cancel();
       this.xrStaticBatch.clear();
       this.xrSession=null;this.isXR=false;this.xrMode=null;this.arAnchorPoint=null;
       this.vrEnvironment.visible=false;
