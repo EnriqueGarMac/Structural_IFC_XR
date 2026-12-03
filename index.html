@@ -58,7 +58,7 @@
             <option value="modes">Modos de vibración</option>
             <option value="buckling">Modos de pandeo</option>
           </select></div>
-        <div class="control"><label for="case-select">Caso / combinación</label><select id="case-select"><option value="">Sin resultados</option></select></div>
+        <div class="control"><label for="case-select" id="load-selection-label">Patrón de cargas</label><select id="case-select"><option value="">Sin cargas / geometría original</option></select><p class="field-help" id="load-selection-help"></p></div>
         <div class="control"><label for="force-component">Componente de esfuerzo (ejes locales)</label>
           <select id="force-component">
             <option value="P">P · Axial (kN)</option>
@@ -78,12 +78,9 @@
         <div class="range-control"><div class="range-head"><label id="modal-amplitude-label" for="modal-amplitude">Amplitud de vibración</label><output id="modal-amplitude-value">0.30 m · visualización</output></div>
           <input id="modal-amplitude" type="range" min="0" max="1" value="0.30" step="0.02" />
         </div>
-        <div class="control"><label for="pattern-select">Patrón de carga</label><select id="pattern-select"><option value="all">Todos</option></select></div>
-        <label class="checkrow"><input id="show-loads" type="checkbox" checked><span>Distribución de cargas <small>Flechas solo en Solo estructura resistente o Solo modelo de cálculo</small></span></label>
+        <label class="checkrow"><input id="show-loads" type="checkbox" checked><span>Mostrar flechas de carga <small>Solo en las vistas de estructura resistente o de cálculo</small></span></label>
         <label class="checkrow"><input id="show-displaced" type="checkbox"><span>Deformada <small>Desplazamientos amplificados para ver mejor su forma</small></span></label>
-        <label class="checkrow"><input id="show-original" type="checkbox" checked><span>Posición original <small>Referencia de la estructura sin deformar</small></span></label>
         <div class="range-control"><div class="range-head"><label for="amp">Amplificación de la deformada</label><output id="amp-value">×25</output></div><input id="amp" type="range" min="0" max="150" value="25" step="1" /></div>
-        <div class="range-control"><div class="range-head"><label for="bar-thickness">Grosor de las barras estructurales</label><output id="bar-thickness-value">×1,00</output></div><input id="bar-thickness" type="range" min="0.25" max="3" value="1" step="0.25" /><p class="field-help">Solo modelo de cálculo. No modifica las secciones ni los resultados.</p></div>
         </section>
         <section id="panel-advanced" class="workspace-panel" role="tabpanel" aria-labelledby="tab-advanced" hidden>
           <div class="panel-heading"><span class="panel-eyebrow">Coordenadas</span><h2>Alineación</h2><p>Ajusta la orientación y la posición de los modelos importados.</p></div>
@@ -106,8 +103,18 @@
         </section>
         <section id="panel-view" class="workspace-panel" role="tabpanel" aria-labelledby="tab-view" hidden>
           <div class="panel-heading"><span class="panel-eyebrow">Presentación</span><h2>Visualización</h2><p>Elige las capas y el nivel de detalle que quieres mostrar.</p></div>
+        <div class="control"><label for="display-mode">Representación del modelo</label><select id="display-mode">
+          <option value="bim">Modelo BIM completo</option><option value="resistant">Estructura resistente (IFC)</option><option value="analytical">Modelo de cálculo (barras y nudos)</option>
+        </select><p class="field-help" id="display-mode-help">Elige el nivel de detalle.</p></div>
+        <div hidden><label class="checkrow compact"><input id="show-resistance-only" type="checkbox"><span>Solo estructura resistente <small>Oculta fachadas, tabiques, puertas, ventanas y mobiliario de los ejemplos</small></span></label><label class="checkrow compact"><input id="show-sap-only" type="checkbox"><span>Solo modelo de cálculo (barras, nodos y cargas)</span></label></div>
+        <div class="section-label viewer-section-label">Elementos visibles</div>
+        <label class="checkrow"><input id="show-original" type="checkbox" checked><span>Geometría original <small>Referencia sin deformar</small></span></label>
         <label class="checkrow compact"><input id="show-axes" type="checkbox" checked><span>Ejes y cuadrícula</span></label>
-        <label class="checkrow compact"><input id="show-frames" type="checkbox" checked><span>Barras del modelo estructural</span></label>
+        <label class="checkrow compact"><input id="show-frames" type="checkbox" checked><span>Ejes y nudos del modelo de cálculo</span></label>
+        <label class="checkrow compact"><input id="show-supports" type="checkbox" checked><span>Apoyos 3D <small>Empotramientos, articulaciones y apoyos móviles</small></span></label>
+        <label class="checkrow compact"><input id="hide-ground" type="checkbox" checked><span>Ocultar terreno y cimentación (mantener forjados)</span></label>
+        <div class="range-control"><div class="range-head"><label for="bar-thickness">Grosor de las barras estructurales</label><output id="bar-thickness-value">×1,00</output></div><input id="bar-thickness" type="range" min="0.25" max="3" value="1" step="0.25" /><p class="field-help">Solo modelo de cálculo. No modifica las secciones ni los resultados.</p></div>
+        <div class="section-label viewer-section-label">Aspecto del IFC</div>
         <div class="ifc-opacity-controls">
           <div class="range-head"><label for="ifc-transparency">Transparencia del IFC</label><output id="ifc-transparency-value">0 %</output></div>
           <input id="ifc-transparency" type="range" min="0" max="100" step="5" value="0"
@@ -119,10 +126,6 @@
           </select>
           <p class="field-help">La transparencia es solo visual. Las cargas, reacciones y deformadas no cambian.</p>
         </div>
-        <label class="checkrow compact"><input id="show-resistance-only" type="checkbox"><span>Solo estructura resistente <small>Oculta fachadas, tabiques, puertas, ventanas y mobiliario de los ejemplos</small></span></label>
-        <label class="checkrow compact"><input id="show-supports" type="checkbox" checked><span>Apoyos 3D <small>Empotramientos, articulaciones y apoyos móviles</small></span></label>
-        <label class="checkrow compact"><input id="show-sap-only" type="checkbox"><span>Solo modelo de cálculo (barras, nodos y cargas)</span></label>
-        <label class="checkrow compact"><input id="hide-ground" type="checkbox" checked><span>Ocultar terreno y cimentación (mantener forjados)</span></label>
         </section>
         <section id="panel-teaching" class="workspace-panel" role="tabpanel" aria-labelledby="tab-teaching" hidden>
           <div class="panel-heading">

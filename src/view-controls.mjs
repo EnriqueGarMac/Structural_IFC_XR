@@ -1,8 +1,7 @@
 // Which analysis controls affect each results view. Controls that do not
-// apply stay in place but frozen, so the panel layout does not jump and the
-// student sees that they have no effect on the current view.
+// apply are omitted from the visible analysis menu.
 export const VIEW_CONTROLS=Object.freeze({
-  deformation:Object.freeze(['case','pattern','amplification','loads','displaced']),
+  deformation:Object.freeze(['case','amplification','loads','displaced']),
   forces:Object.freeze(['case','component']),
   reactions:Object.freeze(['case']),
   modes:Object.freeze(['mode','displaced']),

@@ -77,6 +77,9 @@ export function setupTeachingAnalysis(app,{selectWorkspace}={}){
     document.body.classList.add('teaching-results-active');
     // A previous SAP mode may have frozen these controls.
     view.disabled=false;amp.disabled=false;componentSelect.disabled=false;
+    const ampRow=amp.closest('.range-control');if(ampRow)ampRow.hidden=current.view!=='deformation';
+    const inspection=$('toggle-result-inspection')?.closest('.teaching-shared-control');
+    if(inspection)inspection.hidden=!['forces','deformation'].includes(current.view);
     reactionButton.disabled=false;
     view.closest('.control')?.classList.remove('is-frozen');
     amp.closest('.range-control')?.classList.remove('is-frozen');

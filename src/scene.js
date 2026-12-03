@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {loadChoice} from './load-selection.mjs';
 import {analyticalGlyphScale,clampBarThickness} from './analytical-glyph-scale.mjs';
 import {xrSceneInventory} from './xr-scene-inventory.mjs';
 import {XRDrawSampler} from './xr-draw-sampler.mjs';
@@ -94,7 +95,7 @@ export class StructuralScene {
     this.groundMarkers=new THREE.Group();
     this.worldRoot.add(this.groundMarkers);
     this.axes=new THREE.AxesHelper(1.5);this.contentRoot.add(this.axes);
-    this.parts=[];this.results=null;this.caseName='';this.pattern='all';this.offset=[0,0,0];this.maxU=0;this.bounds=null;
+    this.parts=[];this.results=null;this.caseName='';this.loadSelection='';this.pattern=null;this.offset=[0,0,0];this.maxU=0;this.bounds=null;
     this.amp=25;this.targetMeters=2.5;this.showLoads=true;this.showDeformed=false;this.showOriginal=true;
     this.showResultInspection=false;this.barThickness=1;
     this.showFrames=true;this.showSupports=true;this.showStructureOnly=false;this.ifcOpacity=1;this.ifcOpacityScope='envelope';this.showAxes=true;this.hideGround=true;this.showSAPOnly=false;this.isXR=false;this.xrSession=null;this.xrMode=null;
@@ -307,12 +308,14 @@ export class StructuralScene {
     this.controls.maxDistance=Math.max(150,result.distance*8);
     this.controls.update();
   }
-  setResults(results){this.results=results;this.caseName='';this.showDeformed=false;this.pattern='all';this.updateVisualization();}
-  setCase(name){
-    this.caseName=this.results?.cases?.some(c=>c.name===name)?name:'';
-    if((this.sapVisuals?.view??'deformation')==='deformation')this.showDeformed=Boolean(this.caseName);
+  setResults(results){this.results=results;this.caseName='';this.loadSelection='';this.showDeformed=false;this.pattern=null;this.updateVisualization();}
+  setLoadSelection(value,view=this.sapVisuals?.view??'deformation'){
+    const selected=loadChoice(this.results,value,view);
+    this.loadSelection=selected.value;this.caseName=selected.caseName;this.pattern=selected.pattern;
+    if(view==='deformation')this.showDeformed=Boolean(this.caseName);
     this.updateVisualization();
   }
+  setCase(name){this.setLoadSelection(name);}
   setPattern(name){this.pattern=name;this.updateVisualization();}
   setOffset(offset){this.offset=offset;this.updateVisualization();}
   setHideGround(enabled){this.hideGround=!!enabled;this.updateVisualization();}
@@ -443,7 +446,8 @@ export class StructuralScene {
     this.loadBatchStats=null;
     // Keep architectural IFC views clean. In structural/calculation-only
     // views, restore the requested load symbols without changing the model.
-    this.loadsGroup.visible=shouldRenderLoadArrows(this)&&!this.forceLinesOnly;
+    this.loadsGroup.visible=shouldRenderLoadArrows(this)&&!this.forceLinesOnly&&
+      (this.sapVisuals?.view==='buckling'||this.pattern!==null);
     if(!this.results)return;
     const nodes=caseNodes(this.results,this.caseName,this.offset);
     const size=Math.max(.08,Math.min(.6,(this.maxSize||8)*.028));

@@ -4,12 +4,13 @@ import {xrPickableMeshes} from './xr-pickables.mjs';
 import {XR_MENU_PHYSICAL_WIDTH,XR_MENU_PHYSICAL_HEIGHT,XR_MENU_HEAD_OFFSET,
   nextXRMenuHit,xrMenuHitAtUV} from './xr-menu-layout.mjs';
 import * as THREE from 'three';
-import {clamp,rotateIndex,snapModelSize,isValidHorizontalHit,caseLabel,nextUniquePattern,
+import {clamp,rotateIndex,snapModelSize,isValidHorizontalHit,caseLabel,
   amplificationFromSliderX,sliderXFromAmplification} from './xr-logic.mjs';
 import {nextXRIFCOpacity} from './ifc-opacity.mjs';
 import {formatAmplification} from './deformation-scale.mjs';
 import {bucklingSummary} from './results.mjs';
 import {isControlActive} from './view-controls.mjs';
+import {loadChoices,loadSelectionLabel} from './load-selection.mjs';
 import {shouldRenderLoadArrows} from './view-filters.mjs';
 import {FORCE_PALETTES,nextPalette} from './visual-palettes.mjs';
 import {placeModelOnSurface,matchingTablePlane,tableFitSize} from './ar-placement.mjs';
@@ -638,99 +639,64 @@ export class StructuralXRControls {
         btn('truss-clear','QUITAR CARGAS',396,1017,334,48);
       }
     }else if(this.page==='results'){
-      // Controls that do not apply to the active view are drawn frozen,
-      // as in the desktop panel (see view-controls.mjs).
       const teaching=Boolean(app.teachingAnalysis?.active);
-      const view=teaching?($('analysis-view')?.value||'forces'):
-        (app.sapVisuals?.view||'deformation');
-      const on=control=>teaching?
-        (control==='amplification'&&view==='deformation'):
-        isControlActive(view,control);
+      const view=teaching?($('analysis-view')?.value||'forces'):(app.sapVisuals?.view||'deformation');
+      const modal=view==='modes'||view==='buckling';
+      const viewLabel={deformation:'Desplazamientos',forces:'Esfuerzos internos',reactions:'Reacciones',modes:'Vibración',buckling:'Pandeo',stress:'Tensión normal',strain:'Deformación unitaria',utilization:'Aprovechamiento'};
       btn('back','‹ Volver',38,117,230,66);
       txt('RESULTADOS ESTRUCTURALES',38,225,28,'#e6f6fc');
-      txt('Caso / combinación',38,283,22,on('case')?uiColour.muted:uiColour.dim);
-      btn('case:-','‹',38,321,126,70,false,on('case'));
-      txt(textFit(app.caseName||'Sin deformar',37),385,356,23,on('case')?'#edffff':uiColour.dim,'center');
-      btn('case:+','›',606,321,124,70,false,on('case'));
-      txt('Patrón de cargas',38,438,22,on('pattern')?uiColour.muted:uiColour.dim);
-      btn('pattern:-','‹',38,473,126,68,false,on('pattern'));
-      txt(textFit(app.pattern==='all'?'Todos':app.pattern,28),385,506,23,on('pattern')?'#edffff':uiColour.dim,'center');
-      btn('pattern:+','›',606,473,124,68,false,on('pattern'));
-      if(on('mode')){
-        // Vibration and buckling shapes have their own display amplitude.
-        txt(view==='buckling'?'AMPLITUD DE LA FORMA DE PANDEO':'AMPLITUD DE VIBRACIÓN',38,584,21);
+      btn('view:next','VISTA: '+(viewLabel[view]??view),38,275,692,78,true);
+      if(!teaching&&!modal){
+        const choices=loadChoices(app.results,view);
+        const selected=choices.find(o=>o.value===(app.loadSelection??app.caseName))??choices[0];
+        txt(loadSelectionLabel(app.results),38,393,22,uiColour.muted);
+        btn('case:-','‹',38,421,126,70,false,choices.length>1);
+        txt(textFit(selected.label,32),385,456,23,'#edffff','center');
+        btn('case:+','›',606,421,124,70,false,choices.length>1);
+      }
+      if(modal||view==='forces'){
+        const buckled=(app.results?.bucklingModes||[])[app.sapVisuals?.modeIndex||0];
+        const detail=view==='forces'?'Esfuerzo: '+(teaching?app.teachingForceRenderer?.component:app.sapVisuals?.component||'M3'):
+          view==='buckling'?'Pandeo '+(buckled?.number??'—')+' · '+(bucklingSummary(buckled)?.label??'—'):
+          'Modo '+((app.results?.modes||[])[app.sapVisuals?.modeIndex||0]?.number??'—');
+        const y=modal?421:545;
+        btn('detail:-','‹',38,y,126,70);
+        txt(textFit(detail,35),385,y+34,23,'#edffff','center');
+        btn('detail:+','›',606,y,124,70);
+      }
+      if(modal){
+        txt(view==='buckling'?'AMPLITUD DE PANDEO':'AMPLITUD DE VIBRACIÓN',38,584,21);
         btn('shape-amp:-','−',38,622,126,75);
         txt(Number(app.sapVisuals?.modalAmplitude??0).toFixed(2)+' m',385,660,29,'#8bf6df','center');
-        btn('shape-amp:+','+',606,622,124,75);
-        txt('Solo cambia la representación, no los resultados.',38,713,18,'#a2c6d1');
-      }else{
-        const enabled=on('amplification');
+        btn('shape-amp:+','+',606,622,126,75);
+      }else if(view==='deformation'){
+        const enabled=teaching||Boolean(app.caseName);
         txt('AMPLIFICACIÓN DE LA DEFORMADA',38,584,21,enabled?uiColour.muted:uiColour.dim);
-        const ampDisplay=teaching?
-          Math.round(((app.bridgeCompetition?.active?
-            app.bridgeCompetition:app.trussExperience)?.ampFactor??1)*15):
-          app.amp;
-        txt(teaching?'×'+(ampDisplay/15).toFixed(1):
-          formatAmplification(ampDisplay),712,584,29,
-          enabled?'#8bf6df':uiColour.dim,'right');
+        const ampDisplay=teaching?Math.round(((app.bridgeCompetition?.active?app.bridgeCompetition:app.trussExperience)?.ampFactor??1)*15):app.amp;
+        txt(teaching?'×'+(ampDisplay/15).toFixed(1):formatAmplification(ampDisplay),712,584,29,enabled?'#8bf6df':uiColour.dim,'right');
         const left=163,right=604,y=660;
         rounded(c,left-7,y-8,right-left+14,16,8,'#254859');
-        const x=sliderXFromAmplification(ampDisplay,163,604,
-          teaching?150:(app.ampMax??150));
+        const x=sliderXFromAmplification(ampDisplay,left,right,teaching?150:(app.ampMax??150));
         rounded(c,left-7,y-8,Math.max(10,x-left+7),16,8,enabled?'#45c6ae':'#2b4651');
         c.beginPath();c.arc(x,y,21,0,Math.PI*2);c.fillStyle=enabled?'#e8ffff':'#4a626d';c.fill();
-        c.strokeStyle=enabled?'#72eed9':'#38525d';c.lineWidth=4;c.stroke();
         if(enabled)this.hits.push({id:'amp-slider',x:153,y:619,w:461,h:82});
         btn('amp:-','−',38,622,102,75,false,enabled);
-        btn('amp:+','+',629,622,101,75,false,enabled);
-        txt('×0',157,713,18,enabled?'#a2c6d1':uiColour.dim);
-        txt(teaching?'×10':formatAmplification(app.ampMax??150),
-          613,713,18,enabled?'#a2c6d1':uiColour.dim,'right');
+        btn('amp:+','+',629,622,102,75,false,enabled);
+        txt('×0',157,713,18);txt(teaching?'×10':formatAmplification(app.ampMax??150),613,713,18,'#a2c6d1','right');
       }
-      const viewLabel={deformation:'Deformadas y cargas',forces:'Diagramas de esfuerzos',
-        reactions:'Reacciones en apoyos',modes:'Modos de vibración',buckling:'Modos de pandeo'};
-      btn('view:next','VISTA: '+viewLabel[view],38,756,692,73,true);
-      const buckled=(app.results?.bucklingModes||[])[app.sapVisuals?.modeIndex||0];
-      const detail=view==='forces'?'Esfuerzo: '+(teaching?
-        app.teachingForceRenderer?.component:app.sapVisuals?.component||'M3'):
-        view==='buckling'?'Pandeo '+(buckled?.number??'—')+' · '+(bucklingSummary(buckled)?.label??'—'):
-        view==='modes'?'Modo '+((app.results?.modes||[])[app.sapVisuals?.modeIndex||0]?.number??'—')+
-          ' · '+Number((app.results?.modes||[])[app.sapVisuals?.modeIndex||0]?.frequency_hz||0).toFixed(2)+' Hz':
-          'Patrón: '+(app.pattern==='all'?'Todos':app.pattern);
-      if(view==='reactions'){
-        const summary=teaching?app.teachingReactionRenderer?.lastSummary:
-          app.reactionVisuals?.lastSummary;
-        const z=summary?.force?.[2];
-        txt('Reacción vertical total: '+(Number.isFinite(z)?z.toFixed(3)+' kN':'—'),
-          385,881,23,'#a6eeea','center');
-        btn('reaction-values','VALORES: '+((teaching?
-          app.teachingReactionRenderer:app.reactionVisuals)?.showValues?'SÍ':'NO'),
-          38,932,334,77,true);
-        btn('sap-only',app.showSAPOnly?'IFC: OCULTO':'IFC: VISIBLE',
-          394,932,336,77);
-        txt('Apunta a un apoyo para consultar sus fuerzas y momentos.',
-          38,1052,17,'#9ce6d9');
-      }else{
-        btn('detail:-','‹',38,847,126,69);
-        txt(textFit(detail,37),385,881,23,'#edffff','center');
-        btn('detail:+','›',606,847,124,69);
       if(view==='forces'){
-        btn('force-values','ETIQUETAS: '+((teaching?
-          app.teachingForceRenderer:app.sapVisuals)?.showCharacteristics?'SÍ':'NO'),
-          38,932,334,77,true);
-        if(app.forceLinesOnly)btn('sap-only','SOLO EJES DE BARRAS',394,932,336,77,false,false);
-        else btn('sap-only',app.showSAPOnly?'IFC: OCULTO':'IFC: VISIBLE',394,932,336,77);
-        btn('result-inspection','CONSULTA CON MANDO: '+(app.showResultInspection?'SÍ':'NO'),
-          38,1019,692,60,Boolean(app.showResultInspection));
-      }else{
-        btn('sap-only',app.showSAPOnly?'MOSTRAR MODELO BIM':'VER SOLO ESTRUCTURA',
-          38,932,692,77,true);
-        if(view==='deformation'){
-          btn('result-inspection','CONSULTA CON MANDO: '+(app.showResultInspection?'SÍ':'NO'),
-            38,1019,692,60,Boolean(app.showResultInspection));
-        }else txt('La escala solo afecta a la representación.',38,1052,18);
+        btn('force-values','VALORES CARACTERÍSTICOS: '+((teaching?app.teachingForceRenderer:app.sapVisuals)?.showCharacteristics?'SÍ':'NO'),38,680,692,70);
       }
+      if(view==='reactions'){
+        const summary=teaching?app.teachingReactionRenderer?.lastSummary:app.reactionVisuals?.lastSummary;
+        const z=summary?.force?.[2];
+        txt('Reacción vertical total: '+(Number.isFinite(z)?z.toFixed(3)+' kN':'—'),385,574,23,'#a6eeea','center');
+        btn('reaction-values','VALORES: '+((teaching?app.teachingReactionRenderer:app.reactionVisuals)?.showValues?'SÍ':'NO'),38,620,692,70);
       }
+      if(view==='forces'||view==='deformation'){
+        btn('result-inspection','CONSULTA CON MANDO: '+(app.showResultInspection?'SÍ':'NO'),38,790,692,72,Boolean(app.showResultInspection));
+      }
+      btn('layers','VISUALIZACIÓN DEL MODELO',38,940,692,72);
     }else if(this.page==='layers'){
       btn('back','‹ Volver',38,117,230,66);
       btn('xr-bim-batch','AGRUPACIÓN BIM: '+(app.xrStaticBatchEnabled?'ACTIVA':'DESACTIVADA'),280,117,450,66);
@@ -743,7 +709,7 @@ export class StructuralXRControls {
       }else if(app.benchmark?.report){
         txt('BENCHMARK LISTO · DESCARGAR AL SALIR DE XR',38,260,14,'#a8e7dd');
       }
-      btn('sap-only',app.forceLinesOnly?'Solo ejes de barras':app.showSAPOnly?'Mostrar modelo BIM':'Solo modelo de cálculo',
+      btn('display-mode',app.forceLinesOnly?'Solo ejes de barras':app.showSAPOnly?'MODELO DE CÁLCULO':app.showStructureOnly?'ESTRUCTURA RESISTENTE':'MODELO BIM COMPLETO',
         38,277,692,66,true,!app.forceLinesOnly);
       btn('terrain',app.forceLinesOnly?'Terreno: OCULTO':app.hideGround?'Terreno: OCULTO':'Terreno: VISIBLE',38,349,692,66,false,!app.forceLinesOnly);
       btn('original','IFC: '+(!app.forceLinesOnly&&app.showOriginal?'VISIBLE':'OCULTO'),38,421,692,66,false,!app.forceLinesOnly);
@@ -976,6 +942,14 @@ export class StructuralXRControls {
       app.worldRoot.quaternion.copy(this.baseQuat);
       this.contact.visible=false;this.hasPlacedSurface=false;app.arAnchorPoint=null;
     }
+    else if(id==='display-mode'){
+      const input=$('display-mode');
+      if(input&&!input.disabled){
+        const modes=['bim','resistant','analytical'];
+        input.value=modes[(modes.indexOf(input.value)+1)%modes.length];
+        input.dispatchEvent(new Event('change'));
+      }
+    }
     else if(id==='sap-only'){
       const desired=!app.showSAPOnly;
       this.syncControl('show-sap-only',desired);
@@ -1047,17 +1021,17 @@ export class StructuralXRControls {
 
     }
     else if(id==='case:+'||id==='case:-'){
-      const cases=[{name:''},...(app.results?.cases||[])];
+      const cases=loadChoices(app.results,app.sapVisuals?.view);
       if(cases.length>1){
-        const i=cases.findIndex(c=>c.name===app.caseName);
-        const next=cases[rotateIndex(Math.max(0,i),id==='case:+'?1:-1,cases.length)].name;
+        const i=cases.findIndex(c=>c.value===(app.loadSelection??app.caseName));
+        const next=cases[rotateIndex(Math.max(0,i),id==='case:+'?1:-1,cases.length)].value;
         $('case-select').value=next;$('case-select').dispatchEvent(new Event('change'));
       }
     }
     else if(id==='view:next'){
       const teaching=Boolean(app.teachingAnalysis?.active);
-      const choices=teaching?[...$('analysis-view').options].map(o=>o.value):
-        ['deformation','forces','reactions','modes','buckling'];
+      const choices=[...($('analysis-view')?.options??[])].filter(o=>!o.disabled).map(o=>o.value);
+      if(!choices.length)return;
       const active=teaching?$('analysis-view').value:
         (app.sapVisuals?.view||'deformation');
       const next=choices[(choices.indexOf(active)+1)%choices.length];
@@ -1080,9 +1054,6 @@ export class StructuralXRControls {
           const selected=rotateIndex(app.sapVisuals.modeIndex,step,n);
           $('mode-select').value=String(selected);$('mode-select').dispatchEvent(new Event('change'));
         }
-      }else{
-        const p=nextUniquePattern(app.results?.loads,app.pattern,step);
-        app.setPattern(p);$('pattern-select').value=p;
       }
     }
     else if(id==='reaction-values'){
@@ -1097,10 +1068,6 @@ export class StructuralXRControls {
       this.notice=app.sapVisuals?.showCharacteristics?
         'Valores característicos activados.':
         'Valores característicos ocultos.';
-    }
-    else if(id==='pattern:+'||id==='pattern:-'){
-      const p=nextUniquePattern(app.results?.loads,app.pattern,id==='pattern:+'?1:-1);
-      app.setPattern(p);$('pattern-select').value=p;
     }
     else if(id==='shape-amp:+'||id==='shape-amp:-'){
       // Same slider as the desktop panel; 0.1 m steps stay on its 0.02 m grid.

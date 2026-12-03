@@ -5,7 +5,7 @@ import {VIEW_CONTROLS,isControlActive} from '../src/view-controls.mjs';
 import {fitPerspectiveToBounds} from '../src/camera-framing.mjs';
 
 test('each results view only enables the controls that change it',()=>{
-  assert.ok(isControlActive('deformation','pattern')&&isControlActive('deformation','amplification'));
+  assert.ok(!isControlActive('deformation','pattern')&&isControlActive('deformation','amplification'));
   assert.ok(!isControlActive('forces','pattern')&&isControlActive('forces','component'));
   for(const view of ['modes','buckling']){
     assert.ok(isControlActive(view,'mode'));
@@ -15,7 +15,7 @@ test('each results view only enables the controls that change it',()=>{
   // Buckling keeps the loads: it draws the reference loads of the case.
   assert.ok(isControlActive('buckling','loads')&&!isControlActive('buckling','pattern'));
   assert.deepEqual(Object.keys(VIEW_CONTROLS),['deformation','forces','reactions','modes','buckling']);
-  assert.equal(isControlActive('unknown','pattern'),true);
+  assert.equal(isControlActive('unknown','pattern'),false);
 });
 
 test('a slender model fills the view instead of its bounding sphere',()=>{
@@ -61,7 +61,7 @@ test('Quest results menu freezes inactive controls and offers the shape amplitud
   assert.deepEqual(elements.get('modal-amplitude').events,['input']);
   app.sapVisuals.view='deformation';
   hits=ids();
-  for(const active of ['case:+','pattern:+','amp-slider','amp:+'])assert.ok(hits.has(active),active);
+  for(const active of ['amp-slider','amp:+'])assert.ok(hits.has(active),active);
   assert.ok(!hits.has('shape-amp:+'));
   delete globalThis.document;
 });
