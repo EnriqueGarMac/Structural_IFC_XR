@@ -628,7 +628,7 @@ app.renderer.domElement.addEventListener('pointermove',event=>{
       result.bars.find(b=>b.id===hit.id);
     forceReadout.textContent=hit.kind==='node'?
       'Nodo '+hit.id+' · Ux '+(entry.ux_m*1000).toFixed(3)+' mm'+
-      '\nUz '+(entry.uz_m*1000).toFixed(3)+' mm · |u| '+(entry.magnitude_m*1000).toFixed(3)+' mm':
+      '\nUz '+(entry.uz_m*1000).toFixed(3)+' mm'+(app.trussExperience.energeticsVisual?'':' · |u| '+(entry.magnitude_m*1000).toFixed(3)+' mm'):
       'Barra '+hit.id+' · N '+entry.axial_kN.toFixed(3)+' kN'+
       '\nσ '+entry.stress_MPa.toFixed(3)+' MPa · ε '+entry.strain.toExponential(3);
     const stage=$('stage').getBoundingClientRect();

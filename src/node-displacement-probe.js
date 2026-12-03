@@ -120,13 +120,14 @@ export class NodeDisplacementProbe {
     this.xrTooltip.visible=false;
     this.app.scene.add(this.xrTooltip);
   }
+  formatLabel(data){return displacementLabel(data,data.caseName);}
   inspectXRRay(raycaster){
     const data=this.pick(raycaster);
     if(!data){this.hideXRHover();return null;}
     this.showHover(data);
     this.ensureXRTooltip();
     if(this.xrTooltip){
-      const text=displacementLabel(data,data.caseName);
+      const text=this.formatLabel(data);
       if(text!==this.xrTooltipText){
         const sprite=this.makeLabel(text);
         this.xrTooltip.material.map?.dispose();

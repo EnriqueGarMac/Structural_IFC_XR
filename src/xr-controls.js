@@ -993,6 +993,7 @@ export class StructuralXRControls {
       txt('u_x(U03) = '+fmt(p.answers.x,6)+' mm',38,735,24);
       txt('Explora la deformada real, axiles y reacciones.',38,803,21);
       txt('El guion contiene ejercicios para completar en casa.',38,845,20);
+      if(this.guidedNodeInspectionActive()){const probe=this.energyNodeProbe,data=probe?.dataFor(probe.pinnedId);if(data)txt('Nodo '+data.id+' · Ux '+(data.ux*1000).toFixed(3)+' mm · Uz '+(data.uz*1000).toFixed(3)+' mm',38,889,20,'#8ce9da');}
       btn('large-export','GUION PDF Y TABLAS · CORREO',38,947,692,90,true);
     }
   }
@@ -1098,7 +1099,7 @@ export class StructuralXRControls {
       if(this.guidedNodeInspectionActive()){
         const probe=this.energyNodeProbe,data=probe?.dataFor(probe.pinnedId);
         txt(data?'Nodo '+data.id+' · Ux '+(data.ux*1000).toFixed(3)+' mm · Uz '+(data.uz*1000).toFixed(3)+' mm':'Apunta a un nudo para consultar su desplazamiento.',38,755,20,'#8ce9da');
-        if(data)txt('|u| = '+(data.magnitude*1000).toFixed(3)+' mm · sin amplificar',38,795,20,'#f5d899');
+
       }
       btn('guide-next',g.stage==='realReview'?'INICIAR ESTADO VIRTUAL':g.stage==='complete'?'CONTINUAR A LA PARTE II':g.objectiveIndex===0?'SIGUIENTE · CASTIGLIANO':'FINALIZAR PARTE I',38,925,692,90,true);
     }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {EnergeticsGuided} from '../src/energetics-guided.mjs';
-import {EnergeticsNodeProbe} from '../src/energetics-node-probe.js';
+import {EnergeticsNodeProbe,energeticsDisplacementLabel} from '../src/energetics-node-probe.js';
 test('displacement inspection is only enabled on the validated real deformed state',()=>{
  const g=new EnergeticsGuided();g.deformed=true;
  assert.equal(g.canInspectNodes,false);
@@ -25,4 +25,10 @@ test('probe picks displayed node and returns physical rather than amplified disp
  probe.pin(data);assert.equal(probe.highlight.visible,true);
  assert.ok(probe.highlight.position.distanceTo(point)<1e-10);
  enabled=false;probe.clear();assert.equal(probe.highlight.visible,false);probe.dispose();
+});
+
+test('energy node tooltip displays only physical X and Z components',()=>{
+ const s=energeticsDisplacementLabel({id:'C',ux:.001,uz:-.002,uy:0,magnitude:Math.hypot(.001,.002)});
+ assert.equal(s,'Nodo C\nUx 1,000 mm\nUz -2,000 mm');
+ assert.doesNotMatch(s,/Uy|\|u\|/);
 });
