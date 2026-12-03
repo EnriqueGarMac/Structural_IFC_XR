@@ -140,14 +140,27 @@ export function evaluateEnergeticsPart1(answers){
   const resultX=solveEnergetics(ENERGETICS_SMALL,ENERGETICS_SMALL.objectives[0]);
   const resultZ=solveEnergetics(ENERGETICS_SMALL,ENERGETICS_SMALL.objectives[1]);
   const manual=resultX.real.bars;
+  const reactions=resultX.real.reactions;
+  const getReaction=(node,axis)=>{
+    const row=reactions.find(r=>r.nodeId===node);
+    return row?.[axis==='x'?'rx_kN':'rz_kN']??NaN;
+  };
   const checks={
     equivalence:answers.loadEquivalent==='6-12-6',
+    reactions:['A','E'].every(node=>['x','z'].every(axis=>
+      numericClose(answers['R'+node+axis],getReaction(node,axis),
+        {rel:.02,abs:.05}))),
     axial:manual.every(b=>numericClose(answers['N'+b.id],b.axial_kN,
       {rel:.02,abs:.045})),
     virtualX:resultX.bars.every(b=>numericClose(answers['nx'+b.id],b.n,
       {rel:.025,abs:.025})),
+    contributions:resultX.bars.every(b=>numericClose(answers['cx'+b.id],
+      b.contribution_m*1000,{rel:.035,abs:.015})),
+    derivative:resultZ.bars.every(b=>numericClose(answers['nd'+b.id],-b.n,
+      {rel:.025,abs:.025})),
     deltaX:numericClose(answers.deltaX,resultX.ptv_mm),
     deltaZ:numericClose(answers.deltaZ,resultZ.castigliano_mm),
+    derivativeDown:numericClose(answers.castDown,-resultZ.castigliano_mm),
     castigliano:answers.derivation?.trim().length>=100,
     energy:numericClose(answers.energy,resultZ.energy_J,{rel:.025,abs:.03})
   };
