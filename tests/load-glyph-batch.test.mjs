@@ -45,14 +45,16 @@ test('load arrows preserve signed vertical direction and individual colours',()=
   batch.addArrow(new THREE.Vector3(0,0,1),
     new THREE.Vector3(2,2,3),1,0x33ff44,.28,.12);
   batch.build(group);
-  const cone=group.children.find(child=>child.isInstancedMesh);
-  assert.equal(cone.count,2);
-  for(const [index,tip] of [new THREE.Vector3(1,2,1),
-    new THREE.Vector3(2,2,4)].entries()){
+  const heads=group.children.filter(child=>child.isInstancedMesh);
+  assert.equal(heads.reduce((n,mesh)=>n+mesh.count,0),2);
+  const tips=[];
+  for(const mesh of heads)for(let i=0;i<mesh.count;i++){
     const transform=new THREE.Matrix4();
-    cone.getMatrixAt(index,transform);
-    assert.ok(samePoint(new THREE.Vector3(0,.5,0).applyMatrix4(transform),tip));
+    mesh.getMatrixAt(i,transform);
+    tips.push(new THREE.Vector3(0,.5,0).applyMatrix4(transform));
   }
+  assert.ok(tips.some(p=>samePoint(p,new THREE.Vector3(1,2,1))));
+  assert.ok(tips.some(p=>samePoint(p,new THREE.Vector3(2,2,4))));
   assert.ok(shadowsDisabled(group));
 });
 
@@ -78,13 +80,16 @@ test('distributed force lines retain their endpoints and per-vertex colours',()=
   const colours=[1,0,0,0,1,0,0,1,0,0,0,1];
   assert.equal(batch.addLineSegments(positions,colours),true);
   const metrics=batch.build(group);
-  assert.deepEqual(metrics,{arrows:0,lines:2,drawObjects:1,batches:1});
-  const line=objects(group)[0];
-  assert.equal(line.isLineSegments,true);
-  const pos=line.geometry.getAttribute('position');
-  const col=line.geometry.getAttribute('color');
-  for(let i=0;i<positions.length;i++)assert.equal(pos.array[i],positions[i]);
-  for(let i=0;i<colours.length;i++)assert.equal(col.array[i],colours[i]);
+  assert.equal(metrics.arrows,0);
+  assert.equal(metrics.lines,2);
+  assert.ok(metrics.drawObjects<=2,'small spatial groups may be independently culled');
+  const pieces=objects(group).filter(obj=>obj.isLineSegments);
+  const assembledPositions=pieces.flatMap(line=>
+    Array.from(line.geometry.getAttribute('position').array));
+  const assembledColours=pieces.flatMap(line=>
+    Array.from(line.geometry.getAttribute('color').array));
+  assert.deepEqual(assembledPositions,positions);
+  assert.deepEqual(assembledColours,colours);
   assert.ok(shadowsDisabled(group));
 });
 
