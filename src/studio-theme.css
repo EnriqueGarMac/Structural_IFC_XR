@@ -747,11 +747,21 @@ body.vr-spectator-watching .footer-metrics{visibility:hidden}
   .topbar:has(#vr-spectator-open){flex-wrap:wrap;gap:4px;padding-block:6px}
 }
 
-/* PC room invitations: independent presenter and spectator QR codes. */
-.vr-spectator-panel:has([data-qr-group]:not([hidden])){width:min(580px,calc(100vw - 28px))}
-.vr-room-qr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.vr-room-qr-grid>div{display:grid;gap:8px;align-content:start;text-align:center;padding:10px;border:1px solid #477785;border-radius:10px}
-.vr-room-qr-grid canvas{display:block;width:100%;height:auto;max-width:250px;aspect-ratio:1;margin:auto;image-rendering:pixelated;background:#fff}
-@media(max-width:420px){.vr-room-qr-grid{grid-template-columns:1fr}}
+/* PC invitations: large, vertically separated codes and a single-code scan mode. */
+.vr-spectator-panel:has([data-qr-group]:not([hidden])){width:min(650px,calc(100vw - 28px))}
+.vr-room-qr-grid{display:grid;grid-template-columns:1fr;gap:40px;margin:12px 0}
+.vr-room-qr-grid>div{display:grid;gap:12px;justify-items:center;text-align:center;padding:20px 14px;border:1px solid #477785;border-radius:12px;background:#0f2230}
+.vr-room-qr-grid strong{font-size:16px;letter-spacing:.04em}
+.vr-room-qr-grid canvas{display:block;width:min(420px,100%);height:auto;max-width:none;aspect-ratio:1;margin:auto;image-rendering:pixelated;background:#fff;cursor:zoom-in}
+.vr-spectator-panel .vr-qr-expand{background:#246d72;border-color:#95d8d1;font-size:14px;padding:12px 20px}
+.vr-qr-dialog{position:fixed;inset:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;border:0;border-radius:0;padding:16px;background:#fff;color:#102633;overflow:auto}
+.vr-qr-dialog[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.vr-qr-dialog::backdrop{background:#fff}
+.vr-qr-dialog header{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:16px;text-align:center}
+.vr-qr-dialog h2{margin:0;font-size:clamp(18px,2.4vw,30px);letter-spacing:.03em}
+.vr-qr-dialog button{font:inherit;font-weight:650;font-size:14px;padding:12px 18px;border:1px solid #477785;border-radius:8px;background:#183946;color:#fff;cursor:pointer}
+.vr-qr-dialog canvas{display:block;width:min(780px,calc(100vw - 32px),calc(100dvh - 180px));height:auto;aspect-ratio:1;image-rendering:pixelated;background:#fff;flex:none}
+.vr-qr-dialog p{margin:0;font-size:clamp(12px,1.5vw,17px);text-align:center}
+@media(max-height:360px){.vr-qr-dialog[open]{justify-content:flex-start}.vr-qr-dialog canvas{width:min(85vw,200px)}}
 
 .vr-spectator-panel.has-room [data-action=host],.vr-spectator-panel.has-room [data-action=direct],.vr-spectator-panel.has-room [data-action=join],.vr-spectator-panel.has-room [data-action=present],.vr-spectator-panel.has-room [data-manual-label],.vr-spectator-panel.has-room [data-room-label]{display:none}
