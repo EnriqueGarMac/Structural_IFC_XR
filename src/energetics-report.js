@@ -107,7 +107,7 @@ export async function sendEnergeticsMail(record,large,{code,kind='report'}={}){
  else if(kind==='tables'){if(!large?.tablesReady)throw Error('Completa los estados real, virtual y paramétrico antes de enviar.');files.axials=csvBlob(large.csv());}
  else {
   if(!large?.done||!large.tablesReady||!smallTablesReady(ENERGETICS_SMALL,record))throw Error('Completa las dos partes de la práctica para enviar el guion final.');
-  files.axials=csvBlob(large.csv());files.nodes=csvBlob(large.nodalCSV());files.small=csvBlob(smallPracticeCSV(ENERGETICS_SMALL,record));
+  files.axials=csvBlob(large.axialCSV());files.nodes=csvBlob(large.nodalCSV());
   const other=Object.values(files).reduce((n,b)=>n+(b?.size??0),0);
   files.pdf=await fitMailPDF(options=>buildPracticePDF(record,large,options),other);
  }
@@ -129,10 +129,10 @@ export function setupEnergeticsReport(app){
   for(const id of ['energy-pdf-download','energy-csv-download','energy-nodes-download','energy-share','energy-mail','energy-mail-tables'])$(id).disabled=true;
   try{
    pdf=await buildPracticePDF(current,large,{interim:!large?.done});
-   if(large?.tablesReady)csv=new Blob([large.csv()],{type:'text/csv;charset=utf-8'});
+   if(large?.tablesReady)csv=new Blob([large.done?large.axialCSV():large.csv()],{type:'text/csv;charset=utf-8'});
    if(large?.done)nodes=new Blob([large.nodalCSV()],{type:'text/csv;charset=utf-8'});
    $('energy-pdf-download').disabled=false;$('energy-csv-download').disabled=!csv;$('energy-nodes-download').disabled=!nodes;$('energy-mail').disabled=!current.email||current.email.endsWith('.invalid')||!large?.done||mailAlreadySent(current,'report');$('energy-mail-tables').disabled=!current.email||current.email.endsWith('.invalid')||!large?.tablesReady||mailAlreadySent(current,'tables');
-   const files=[new File([pdf],'StrucVerse_guion.pdf',{type:'application/pdf'}),...(csv?[new File([csv],'StrucVerse_axiles.csv',{type:'text/csv'})]:[]),...(nodes?[new File([nodes],'StrucVerse_nudos.csv',{type:'text/csv'})]:[])];
+   const files=[new File([pdf],'StrucVerse_guion.pdf',{type:'application/pdf'}),...(csv?[new File([csv],(app.xrControls.largePractice?.done?'Axiles_Celosía.csv':'Celosia_Calculo_PTV_Castigliano.csv'),{type:'text/csv'})]:[]),...(nodes?[new File([nodes],'Desplazamientos_Celosía.csv',{type:'text/csv'})]:[])];
    $('energy-share').disabled=!navigator.canShare?.({files});
    status.textContent=current.email?'Documento preparado. Puedes enviar los archivos directamente o descargarlos.':'Documento preparado. Sin correo registrado: descarga local.';
   }catch(e){status.textContent='No se pudo generar el PDF: '+e.message;}
@@ -141,8 +141,8 @@ export function setupEnergeticsReport(app){
  app.updatePracticeReportButton=()=>{$('energy-report-open').hidden=!app.xrControls.practiceRecord;};
  $('energy-report-open').addEventListener('click',()=>app.openEnergeticsReport());
  $('energy-pdf-download').addEventListener('click',()=>{if(pdf)download(pdf,'StrucVerse_guion.pdf');});
- $('energy-csv-download').addEventListener('click',()=>{if(csv)download(csv,'StrucVerse_axiles.csv');});
- $('energy-nodes-download').addEventListener('click',()=>{if(nodes)download(nodes,'StrucVerse_nudos.csv');});
+ $('energy-csv-download').addEventListener('click',()=>{if(csv)download(csv,(app.xrControls.largePractice?.done?'Axiles_Celosía.csv':'Celosia_Calculo_PTV_Castigliano.csv'));});
+ $('energy-nodes-download').addEventListener('click',()=>{if(nodes)download(nodes,'Desplazamientos_Celosía.csv');});
  const sendFromDialog=async kind=>{
   if(!current?.email)return;
   if(mailAlreadySent(current,kind)){status.textContent='Este correo ya se ha enviado correctamente.';return;}
@@ -170,6 +170,6 @@ export function setupEnergeticsReport(app){
  });
  $('energy-mail').addEventListener('click',()=>sendFromDialog('report'));
  $('energy-mail-tables').addEventListener('click',()=>sendFromDialog('tables'));
- $('energy-share').addEventListener('click',async()=>{if(!pdf)return;try{await navigator.share({title:'StrucVerse · Guion de prácticas',files:[new File([pdf],'StrucVerse_guion.pdf',{type:'application/pdf'}),...(csv?[new File([csv],'StrucVerse_axiles.csv',{type:'text/csv'})]:[]),...(nodes?[new File([nodes],'StrucVerse_nudos.csv',{type:'text/csv'})]:[])]});}catch(e){if(e.name!=='AbortError')status.textContent='No se pudieron compartir los archivos. Descárgalos y adjúntalos al correo.';}});
+ $('energy-share').addEventListener('click',async()=>{if(!pdf)return;try{await navigator.share({title:'StrucVerse · Guion de prácticas',files:[new File([pdf],'StrucVerse_guion.pdf',{type:'application/pdf'}),...(csv?[new File([csv],(app.xrControls.largePractice?.done?'Axiles_Celosía.csv':'Celosia_Calculo_PTV_Castigliano.csv'),{type:'text/csv'})]:[]),...(nodes?[new File([nodes],'Desplazamientos_Celosía.csv',{type:'text/csv'})]:[])]});}catch(e){if(e.name!=='AbortError')status.textContent='No se pudieron compartir los archivos. Descárgalos y adjúntalos al correo.';}});
  $('energy-report-close').addEventListener('click',()=>report.close());
 }
