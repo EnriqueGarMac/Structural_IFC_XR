@@ -765,3 +765,8 @@ body.vr-spectator-watching .footer-metrics{visibility:hidden}
 @media(max-height:360px){.vr-qr-dialog[open]{justify-content:flex-start}.vr-qr-dialog canvas{width:min(85vw,200px)}}
 
 .vr-spectator-panel.has-room [data-action=host],.vr-spectator-panel.has-room [data-action=direct],.vr-spectator-panel.has-room [data-action=join],.vr-spectator-panel.has-room [data-action=present],.vr-spectator-panel.has-room [data-manual-label],.vr-spectator-panel.has-room [data-room-label]{display:none}
+
+/* Never show the default house while waiting for the first remote scene. */
+body.vr-spectator-watching #stage:has(.vr-view-pending) #canvas-wrap{visibility:hidden}
+body.vr-spectator-watching #stage:has(.vr-view-pending){background:#102633}
+.vr-spectator-overlay.vr-view-pending [data-follow],.vr-spectator-overlay.vr-view-pending [data-free]{display:none}
