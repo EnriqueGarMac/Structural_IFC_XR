@@ -54,6 +54,26 @@ export function captureStudentView(app){
   renderer.setClearColor(oldColor,oldAlpha);renderer.autoClear=oldAuto;renderer.xr.enabled=oldXR;target.dispose();
  }
 }
+// Render the same menu drawing routine at twice its native resolution on
+// temporary canvases. No change to live XR texture size or controller hit areas.
+export function captureReportPanels(menu){
+ const native=()=>({panel:menu.canvas?.toDataURL('image/png')??null,
+   controls:menu.practicePanel?.visible?menu.practiceCanvas?.toDataURL('image/png')??null:null});
+ if(!menu.ctx||!menu.canvas?.width||typeof document==='undefined')return native();
+ const live={ctx:menu.ctx,practiceCtx:menu.practiceCtx,hits:menu.hits,practiceHits:menu.practiceHits,dirty:menu.dirty};
+ try{
+  const make=source=>{
+   const canvas=document.createElement('canvas');canvas.width=2*source.width;canvas.height=2*source.height;
+   const ctx=canvas.getContext('2d');ctx.scale(2,2);return {canvas,ctx};
+  };
+  const main=make(menu.canvas),other=menu.practiceCanvas?make(menu.practiceCanvas):null;
+  menu.ctx=main.ctx;if(other)menu.practiceCtx=other.ctx;
+  menu.repaint();
+  return {panel:main.canvas.toDataURL('image/png'),
+    controls:other&&menu.practicePanel?.visible?other.canvas.toDataURL('image/png'):null};
+ }catch{return native();}
+ finally{Object.assign(menu,live);}
+}
 // Retain the actual validated stages and a separate deformation snapshot.
 export function capturePracticeEvidence(menu,label){
  const record=menu.practiceRecord;if(!record)return;
@@ -70,9 +90,7 @@ export function capturePracticeEvidence(menu,label){
   const entry={label:key,part,stage,method,model:modelCapture(menu.app),amplification:menu.app.trussExperience?.deformationAmplification};
   // Full-resolution, direct screenshots of the rendered menu surfaces, not an
   // oblique view of the menus from the headset.
-  try{entry.panel=menu.canvas?.toDataURL('image/png')??null;
-    if(menu.practicePanel?.visible)entry.controls=menu.practiceCanvas?.toDataURL('image/png')??null;
-  }catch{}
+  try{Object.assign(entry,captureReportPanels(menu));}catch{}
   const evidence=record.evidence??=[];
   const old=evidence.findIndex(v=>v.label===key);
   if(old>=0)evidence[old]=entry;else if(evidence.length<20)evidence.push(entry);
