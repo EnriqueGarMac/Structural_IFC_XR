@@ -89,3 +89,27 @@ test('teacher shortcut fills and validates exactly one stage at a time through b
  assert.equal(g.parameter.P0,10);assert.ok(g.visualState().guidedDeformed);
  assert.ok(g.next());assert.equal(g.stage,'complete');
 });
+
+test('manual PTV and Castigliano accept either direction and preserve global displacement',()=>{
+ for(const sv of [-1,1])for(const sp of [-1,1]){
+  const g=new EnergeticsGuided();
+  assert.ok(g.completeCurrentStage());assert.ok(g.completeCurrentStage());assert.ok(g.next());
+  g.virtualLoads={C:{fx:sv,fz:0}};
+  assert.ok(g.verify());assert.equal(g.virtualSign,sv);
+  assert.equal(g.visualLoads().find(l=>l.nodeId==='C').fx_kN,sv);
+  assert.ok(g.completeCurrentStage());
+  const sol=g.solution;
+  for(const b of sol.bars)assert.ok(Math.abs(g.virtualAxials[b.id]-sv*b.n)<1e-10);
+  assert.ok(g.completeCurrentStage());assert.ok(g.next());
+  g.selectNode('C');g.chooseParameter('z',sp);
+  assert.ok(g.verify());assert.equal(g.parameter.P0,-10/sp);
+  assert.ok(g.completeCurrentStage());
+  for(const b of g.solution.bars){
+   const a=g.castAxials['a:'+b.id],slope=g.castAxials['b:'+b.id];
+   assert.ok(Math.abs(slope-sp*b.n)<1e-10);
+   assert.ok(Math.abs(a+slope*g.parameter.P0-b.N_kN)<1e-10);
+  }
+  assert.ok(g.completeCurrentStage());assert.ok(g.next());
+  assert.equal(g.stage,'complete');
+ }
+});
