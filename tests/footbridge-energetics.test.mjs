@@ -18,7 +18,7 @@ test('wrong auxiliary load can be calculated but does not advance; teacher compl
  assert.ok(Math.abs(W-U)<1e-8);
 });
 test('group requires full names and a Gmail address',()=>{assert.equal(validGroup(['Ana Pérez'],'ana@gmail.com','B'),true);assert.equal(validGroup(['Ana Pérez'],'ana@example.org','B'),false);assert.equal(validGroup(['Ana'],'a@gmail.com','B'),false);});
-test('export is locked until all three states are correct, including teacher mode',()=>{const p=new FootbridgePractice();p.teacherPass();assert.equal(p.tablesReady,false);assert.equal(p.csv(),'');p.teacherPass();p.teacherPass();assert.equal(p.tablesReady,false);p.teacherPass();p.teacherPass();assert.equal(p.tablesReady,true);const rows=p.csv().split('\r\n');assert.equal(rows.length,42);assert.ok(rows.slice(1).every(row=>row.split(';').length===14&&row.split(';').every(v=>v!=='')));assert.ok(!p.csv().includes('Ux_mm'));});
+test('export is locked until all three states are correct, including teacher mode',()=>{const p=new FootbridgePractice();p.teacherPass();assert.equal(p.tablesReady,false);assert.equal(p.csv(),'');p.teacherPass();p.teacherPass();assert.equal(p.tablesReady,false);p.teacherPass();p.teacherPass();assert.equal(p.tablesReady,true);const rows=p.csv().split('\r\n');assert.equal(rows.length,42);assert.ok(rows.slice(1).every(row=>row.split(';').length===7&&row.split(';').every(v=>v!=='')));assert.ok(!p.csv().includes('Ux_mm'));});
 
 test('course group is required',()=>{for(const group of ['A','B','C'])assert.equal(validGroup(['Ana Pérez'],'ana@gmail.com',group),true);for(const group of ['',undefined,'D'])assert.equal(validGroup(['Ana Pérez'],'ana@gmail.com',group),false);});
 
@@ -28,5 +28,19 @@ test('Castigliano axial force is affine in P and equals the actual axial force a
   assert.ok(Math.abs(r.NP0-(r.a+r.b*p.param.P0))<1e-10);
   assert.ok(Math.abs(r.NP0-r.N)<1e-8);
  }
- assert.match(p.csv(),/P0_kN;N_P0_kN/);
+ assert.match(p.csv(),/N real \[kN\];N virtual \[kN\];dN\/dP \[-\]/);
+ assert.match(p.axialCSV(),/Barra;L \[m\];A \[m2\];E \[kN\/m2\];N real \[kN\]/);
+ assert.match(p.nodalCSV(),/Nudo;Fx \[kN\];Fz \[kN\];Ux \[mm\];Uz \[mm\]/);
+});
+
+test('exported auxiliary columns retain the correct global signs for either chosen direction',()=>{
+ for(const sign of [-1,1]){
+  const p=new FootbridgePractice();p.teacherPass();p.next();p.selectNode('L05');p.choose('z',sign);p.calculate();p.next();p.selectNode('U03');p.choose('x',sign);p.calculate();
+  const rows=p.csv().split('\r\n').slice(1).map(l=>l.split(';').slice(1).map(Number));
+  assert.ok(rows.every(r=>r.every(Number.isFinite)));
+  const z=rows.reduce((s,[L,A,E,N,n])=>s+N*n*L/(E*A),0)*1000;
+  const x=rows.reduce((s,[L,A,E,N,n,b])=>s+N*b*L/(E*A),0)*1000;
+  assert.ok(Math.abs(z-p.expected('z'))<1e-6);assert.ok(Math.abs(x-p.expected('x'))<1e-6);
+  assert.ok(!p.csv().includes(','));
+ }
 });
