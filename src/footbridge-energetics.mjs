@@ -14,6 +14,7 @@ export function makeFootbridge(){
 }
 export const FOOTBRIDGE=makeFootbridge();
 const clone=ls=>ls.map(l=>({...l}));
+const csvTable=(headers,rows)=>'\ufeff'+[headers,...rows].map(row=>row.map(v=>typeof v==='number'?String(Number(v.toPrecision(11))):String(v??'')).join(';')).join('\r\n');
 export const HOMEWORK=[
  'Parte I. Calcula la energía de deformación axial de las barras 2 y 5 y la energía total de las seis barras. Expresa los resultados en J.',
  'Parte II. Calcula la variación de longitud de las barras B09 y B10 en el estado real. Expresa el resultado en mm e indica si cada barra se alarga o se acorta.',
@@ -80,6 +81,22 @@ export class FootbridgePractice{
  }
  visualParameter(){if(this.stage==='parameter'&&this.node&&this.direction){const {axis,sign}=this.direction;return {nodeId:this.node,axis,sign,original:FOOTBRIDGE.loads.find(l=>l.nodeId===this.node)?.[axis==='x'?'fx_kN':'fz_kN']??0};}return this.stage==='parameterReview'?this.param:null;}
  rows(){if(!this.real)return [];return this.real.bars.map((b,i)=>{const src=FOOTBRIDGE.bars[i];return {id:b.id,i:src.i,j:src.j,L:b.length_m,A:src.A_m2,E:src.E_kN_m2,N:b.axial_kN,n:this.virtual?.correct?this.virtual.result.bars[i].axial_kN:null,a:this.param?.correct?this.coefficients[i].a:null,b:this.param?.correct?this.coefficients[i].b:null,NP0:this.param?.correct?this.coefficients[i].a+this.coefficients[i].b*this.param.P0:null};});}
- nodalCSV(){if(!this.done)return '';const fmt=v=>String(Number(v.toPrecision(11))).replace('.',',');return '\ufeff'+['Nudo;Fx_kN;Fz_kN;Ux_mm;Uz_mm',...this.real.displacements.map(d=>{const l=FOOTBRIDGE.loads.find(l=>l.nodeId===d.nodeId);return [d.nodeId,fmt(l?.fx_kN??0),fmt(l?.fz_kN??0),fmt(d.ux_m*1000),fmt(d.uz_m*1000)].join(';');})].join('\r\n');}
- csv(){if(!this.tablesReady)return '';const fmt=v=>v==null?'':typeof v==='number'?String(Number(v.toPrecision(11))).replace('.',','):v;return '\ufeff'+['Barra;Nudo_i;Nudo_j;L_m;A_m2;E_kN_m2;N_kN;n_kN;a_kN;b;sentido_virtual;sentido_P;P0_kN;N_P0_kN',...this.rows().map(r=>[r.id,r.i,r.j,r.L,r.A,r.E,r.N,r.n,r.a,r.b,this.virtual?.sign,this.param?.sign,this.param?.P0,r.NP0].map(fmt).join(';'))].join('\r\n');}
+ nodalCSV(){
+  if(!this.done)return '';
+  return csvTable(['Nudo','Fx [kN]','Fz [kN]','Ux [mm]','Uz [mm]'],this.real.displacements.map(d=>{
+   const l=FOOTBRIDGE.loads.find(l=>l.nodeId===d.nodeId);
+   return [d.nodeId,l?.fx_kN??0,l?.fz_kN??0,d.ux_m*1000,d.uz_m*1000];
+  }));
+ }
+ csv(){
+  if(!this.tablesReady)return '';
+  // Normalize both auxiliary states to positive global axes so that the
+  // seven columns suffice even when the student chose a negative direction.
+  return csvTable(['Barra','L [m]','A [m2]','E [kN/m2]','N real [kN]','N virtual [kN]','dN/dP [-]'],
+   this.rows().map(r=>[r.id,r.L,r.A,r.E,r.N,r.n*this.virtual.sign,r.b*this.param.sign]));
+ }
+ axialCSV(){
+  if(!this.done)return '';
+  return csvTable(['Barra','L [m]','A [m2]','E [kN/m2]','N real [kN]'],this.rows().map(r=>[r.id,r.L,r.A,r.E,r.N]));
+ }
 }
