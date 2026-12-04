@@ -157,7 +157,7 @@ export class StructuralXRControls {
   stop(){
     for(const {model,rayTip} of this.controllers){model.visible=false;rayTip.visible=false;}
     this.teacherPassword='';this.teacherError='';
-    this.session=null;this.keyboardHover=null;this.roomScan.reset();this.bridgeScan=false;this.clearScanOverlay();this.panel.visible=false;this.reticle.visible=false;
+    this.session=null;this.spectatorPaintedPage=null;this.keyboardHover=null;this.roomScan.reset();this.bridgeScan=false;this.clearScanOverlay();this.panel.visible=false;this.reticle.visible=false;
     this.app.sapVisuals?.hideXRHover();
     this.app.reactionVisuals?.hideXRHover();
     this.energyNodeProbe?.clear();
@@ -913,6 +913,7 @@ export class StructuralXRControls {
       if(this.practicePanel.visible)this.repaintPracticeControls();
       else this.practiceHits=[];
     }
+    this.spectatorPaintedPage=this.page;
     this.texture.needsUpdate=true;this.dirty=false;
   }
   paintPracticeGroup(btn,txt){
@@ -1089,7 +1090,7 @@ export class StructuralXRControls {
     const status=msg=>{if(this.practiceRecord!==record)return;const p=kind==='small'?guide:large;if(p)p.feedback=msg;this.dirty=true;};
     this.mailBusy=true;status('Enviando correo…');
     try{await sendEnergeticsMail(record,large,{code:this.mailCode,kind});status('Correo enviado. Revisa también el correo no deseado.');if(this.practiceRecord===record&&(kind==='small'||kind==='tables')){this.page='energy-mail-sent';this.dirty=true;}}
-    catch(e){status(e.message);if(e.status===401)this.mailCode='';}
+    catch(e){this.spectatorPrivateFeedback=e.message;status(e.message);if(e.status===401)this.mailCode='';}
     finally{if(this.practiceRecord===record){this.mailBusy=false;this.dirty=true;}}
   }
   paintGuidedStage(btn,txt){

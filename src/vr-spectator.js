@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {makePresenterKey,roomLinks,parseRoomInvite,renderRoomQR} from './vr-room-qr.mjs';
 import {connectRelay} from './vr-relay.mjs';
+import {MenuCapture,MenuMirror,cleanMenuImages,cleanMenuPose} from './vr-menu-mirror.js';
 import {ENERGETICS_SMALL,ENERGETICS_LARGE} from './energetics-practice.mjs';
 import {FOOTBRIDGE} from './footbridge-energetics.mjs';
 import {trussGeometry} from './truss-experience.js';
@@ -44,13 +45,15 @@ export function cleanSceneState(raw){
     preview:raw.preview!==false,axialLabels:raw.axialLabels===true,
     palette:['classic','contrast','nature','violet'].includes(raw.palette)?raw.palette:'classic',
     node:nodes.has(raw.node)?raw.node:null,bar:bars.has(raw.bar)?raw.bar:null,
-    view:VIEWS.has(raw.view)?raw.view:null,reactionValues:raw.reactionValues===true};
+    view:VIEWS.has(raw.view)?raw.view:null,reactionValues:raw.reactionValues===true,
+    ...(raw.menuImages!==undefined?{menuImages:cleanMenuImages(raw.menuImages)}:{})};
 }
 export function cleanPose(raw){
   if(!vec(raw?.p,3,1e5)||!vec(raw.q,4,1.001)||!finite(raw.fov,150)||raw.fov<10)return null;
   const length=Math.hypot(...raw.q);
   if(length<.99||length>1.01)return null;
-  return {p:raw.p.slice(),q:raw.q.map(x=>x/length),fov:raw.fov};
+  return {p:raw.p.slice(),q:raw.q.map(x=>x/length),fov:raw.fov,
+    ...(raw.menuPose!==undefined?{menuPose:cleanMenuPose(raw.menuPose)}:{})};
 }
 export function captureScene(app){
   const t=app.trussExperience;
@@ -120,7 +123,7 @@ export function setupVRSpectator(app){
   panel.className='vr-spectator-panel';panel.hidden=true;
   panel.setAttribute('aria-label','Compartir vista de realidad virtual');
   panel.innerHTML='<strong>Vista compartida · Cloudflare · Métodos energéticos</strong>'+
-    '<p>Crea una sala desde el PC y escanea los QR con las gafas y los móviles. Solo se comparte la escena estructural y la cámara.</p>'+
+    '<p>Crea una sala desde el PC y escanea los QR con las gafas y los móviles. Se comparten la escena, la cámara, los menús docentes y el puntero. No se transmiten pantallas privadas ni vídeo.</p>'+
     '<button type="button" data-action="host">Crear sala desde PC</button>'+
     '<button type="button" data-action="direct">Crear sala desde gafas (sin PC)</button>'+
     '<div data-qr-group hidden class="vr-room-qr-grid"><div><strong>QR 1 · SOLO GAFAS VR</strong><button type="button" data-action="large-source" class="vr-qr-expand">Ampliar QR de gafas</button><canvas data-qr-source aria-label="QR de vinculación de las gafas"></canvas><button type="button" data-action="copy-source">Copiar enlace VR</button></div><div><strong>QR 2 · SOLO MÓVILES</strong><button type="button" data-action="large-viewer" class="vr-qr-expand">Ampliar QR de espectadores</button><canvas data-qr-viewer aria-label="QR para espectadores"></canvas><button type="button" data-action="copy-viewer">Copiar enlace móvil</button></div></div>'+
@@ -169,6 +172,7 @@ export function setupVRSpectator(app){
   let hostLink=null,presenterLink=null,viewerLink=null,sourceKey=null,hostToken=null,localPreview=false,qrRoom=null;
   let connectedViewers=0,presenterOnline=false,latestFrame=null,latestState=null,needFull=true;
   let qrReady=false;
+  const menuCapture=new MenuCapture();let menuMirror=null;
   let lastSend=-Infinity,lastState='',lastFull=-Infinity,sequence=0;
   let incomingState=null,incomingPose=null,lastIncoming=0,lastSeq=-1,follow=true,hasPose=false;
   let originalFov=app.camera.fov,lastFrame=0;
@@ -200,7 +204,7 @@ export function setupVRSpectator(app){
     }
   }
   function reset(){
-    generation++;joining=false;closeQR();qrReady=false;
+    generation++;joining=false;closeQR();qrReady=false;menuCapture.clear();menuMirror?.clear();
     hostLink?.close();presenterLink?.close();viewerLink?.close();hostLink=presenterLink=viewerLink=null;
     sourceKey=hostToken=null;qrRoom=null;connectedViewers=0;presenterOnline=false;latestFrame=latestState=null;needFull=true;
     if(localPreview){overlay.hidden=true;document.body.classList.remove('vr-spectator-watching');app.controls.enabled=true;app.camera.fov=originalFov;app.camera.updateProjectionMatrix();app.resize();}
@@ -213,7 +217,7 @@ export function setupVRSpectator(app){
   }
   function leaveViewer(){
     if(role==='coordinator'&&localPreview){
-      localPreview=false;overlay.hidden=true;overlay.classList.remove('vr-view-pending');document.body.classList.remove('vr-spectator-watching');
+      localPreview=false;menuMirror?.clear();overlay.hidden=true;overlay.classList.remove('vr-view-pending');document.body.classList.remove('vr-spectator-watching');
       app.controls.enabled=true;app.camera.fov=originalFov;app.camera.updateProjectionMatrix();
       app.recenterCamera();app.resize();showPanel(true);return;
     }
@@ -222,7 +226,7 @@ export function setupVRSpectator(app){
     const url=new URL(location.href);url.hash='';history.replaceState(null,'',url.href);location.reload();
   }
   function setFollow(value){
-    follow=value;hasPose=false;
+    follow=value;hasPose=false;if(!follow)menuMirror?.hide();
     app.controls.enabled=!follow;
     overlay.querySelector('[data-follow]').setAttribute('aria-pressed',String(follow));
     overlay.querySelector('[data-free]').setAttribute('aria-pressed',String(!follow));
@@ -238,6 +242,7 @@ export function setupVRSpectator(app){
   function enterViewer(){
     showPanel(false);overlay.hidden=false;
     document.body.classList.add('vr-spectator-watching');
+    menuMirror??=new MenuMirror(app);menuMirror.clear();
     originalFov=app.camera.fov;setFollow(true);overlay.classList.add('vr-view-pending');watchStatus('Conectando al servidor Cloudflare…');app.resize();
   }
   function fail(msg){
@@ -258,7 +263,7 @@ export function setupVRSpectator(app){
           const msg=phase==='failed'?detail:('Cloudflare · '+(detail||'Conectando…'));
           if(wireRole==='host'||wireRole==='presenter')status(msg);
           if(role==='viewer'||localPreview){
-            incomingPose=null;lastIncoming=0;hasPose=false;overlay.classList.add('vr-view-pending');watchStatus(msg);
+            incomingPose=null;lastIncoming=0;hasPose=false;menuMirror?.hide();overlay.classList.add('vr-view-pending');watchStatus(msg);
           }
           if(phase==='failed'&&role!=='viewer'){reset();showPanel(true);status(msg);}
         },
@@ -277,7 +282,7 @@ export function setupVRSpectator(app){
             connectedViewers=msg.viewers;presenterOnline=msg.presenter;
             if(wireRole==='host')showHost();
             if((role==='viewer'||localPreview)&&!msg.presenter){
-              incomingPose=null;lastIncoming=0;hasPose=false;overlay.classList.add('vr-view-pending');watchStatus('Conectado · esperando gafas');
+              incomingPose=null;lastIncoming=0;hasPose=false;menuMirror?.hide();overlay.classList.add('vr-view-pending');watchStatus('Conectado · esperando gafas');
             }
           }else if(msg.type==='resync'&&wireRole==='presenter')needFull=true;
           else if(msg.type==='frame'&&wireRole!=='presenter'){
@@ -304,17 +309,18 @@ export function setupVRSpectator(app){
   }
   function receiveView(packet){
             if(packet?.v!==1||!Number.isSafeInteger(packet.seq)||packet.seq<=lastSeq)return;
-            if(packet.wait===true){lastSeq=packet.seq;lastIncoming=0;incomingPose=null;hasPose=false;overlay.classList.add('vr-view-pending');watchStatus('Esperando que el compañero abra la práctica de métodos energéticos');return;}
+            if(packet.wait===true){lastSeq=packet.seq;lastIncoming=0;incomingPose=null;hasPose=false;menuMirror?.clear();overlay.classList.add('vr-view-pending');watchStatus('Esperando que el compañero abra la práctica de métodos energéticos');return;}
             const pose=cleanPose(packet.pose);
             if(!pose)return;
             const state=packet.state===undefined?incomingState:cleanSceneState(packet.state);
             if(!state)return;
             if(packet.state!==undefined){
-              const changed=JSON.stringify(state)!==JSON.stringify(incomingState);
-              if(changed){
-                try{applyScene(app,state,incomingState);}catch{fail('No se pudo reproducir el modelo');return;}
-                incomingState=state;
+              const {menuImages,...structural}=state;
+              const {menuImages:oldMenu,...oldStructural}=incomingState??{};
+              if(JSON.stringify(structural)!==JSON.stringify(oldStructural)){
+                try{applyScene(app,structural,incomingState);}catch{fail('No se pudo reproducir el modelo');return;}
               }
+              incomingState=state;
             }
             lastSeq=packet.seq;lastIncoming=performance.now();incomingPose=pose;overlay.classList.remove('vr-view-pending');
   }
@@ -326,27 +332,36 @@ export function setupVRSpectator(app){
     if(presenterLink.buffered>32768){needFull=true;return;}
     const state=captureScene(app),pose=state&&capturePose(app);
     if(!state||!pose){
+      menuCapture.clear();
       if(time-lastFull>1000){
         lastFull=time;lastState='';needFull=true;
         presenterLink.send({type:'frame',packet:{v:1,seq:++sequence,wait:true}});
       }
       return;
     }
+    const menu=menuCapture.sample(app,performance.now());
+    state.menuImages=menu.images;pose.menuPose=menu.pose;
     const key=JSON.stringify(state),full=needFull||key!==lastState||time-lastFull>2000;
     const packet={v:1,seq:++sequence,pose};
     if(full)packet.state=state;
+    // Stay below the deployed Worker's 32 KiB JSON message limit even if the model grows.
+    if(JSON.stringify({type:'frame',packet}).length>32000&&packet.state){
+      packet.state={...state,menuImages:[]};packet.pose={...pose,menuPose:null};
+      needFull=true;
+    }
     if(presenterLink.send({type:'frame',packet})){
-      if(full){lastState=key;lastFull=time;needFull=false;}
+      if(full){lastState=JSON.stringify(packet.state);lastFull=time;needFull=false;}
     }else needFull=true;
   }
   function viewerFrame(time){
     if(role!=='viewer'&&!localPreview)return;
     if(lastIncoming&&performance.now()-lastIncoming>3000){
-      watchStatus('Señal interrumpida · esperando reconexión');incomingPose=null;hasPose=false;lastIncoming=0;overlay.classList.add('vr-view-pending');
+      watchStatus('Señal interrumpida · esperando reconexión');incomingPose=null;hasPose=false;lastIncoming=0;menuMirror?.hide();overlay.classList.add('vr-view-pending');
     }
-    if(!incomingPose)return;
+    if(!incomingPose){menuMirror?.hide();return;}
     watchStatus(follow?'En directo · siguiendo las gafas':'En directo · exploración libre');
-    if(!follow)return;
+    if(!follow){menuMirror?.hide();return;}
+    menuMirror?.update(incomingPose.menuPose,incomingState?.menuImages);
     const dt=Math.max(0,Math.min(100,time-lastFrame||16));lastFrame=time;
     app.contentRoot.updateWorldMatrix(true,false);
     app.contentRoot.localToWorld(targetPos.fromArray(incomingPose.p));
