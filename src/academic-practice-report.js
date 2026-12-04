@@ -153,11 +153,12 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.92,s
    const i=ENERGETICS_SMALL.nodes.find(n=>n.id===b.i),j=ENERGETICS_SMALL.nodes.find(n=>n.id===b.j);
    return [b.id+' ('+b.i+'–'+b.j+')',fmt(Math.hypot(j.x-i.x,j.z-i.z)),fmt(p.realAxials?.[b.id]),fmt(p.virtualAxials?.[b.id],5),fmt(p.castAxials?.['a:'+b.id]),fmt(p.castAxials?.['b:'+b.id],5)];
   }),[230,130,180,165,185,170]);
+  if(validatedAxials(ENERGETICS_SMALL,p.virtualAxials))paragraph(bi('PTV: fuerza auxiliar de 1 kN en C, sentido ','PVW: 1 kN auxiliary force at C, direction ')+((p.virtualSign??1)>0?'+X':'−X')+'.',{size:24,gap:8});
   if(p.parameter)paragraph(bi('Castigliano: carga P en ','Castigliano: load P at ')+p.parameter.nodeId+' · '+(p.parameter.sign>0?'+':'−')+p.parameter.axis.toUpperCase()+' · P₀ = '+fmt(p.parameter.P0)+' kN.',{size:24,gap:8});
   if(finite(p.displacements?.x)||finite(p.displacements?.z))formula('uₓ(C) = '+fmt(p.displacements?.x,5)+' mm     ·     u_z(C) = '+fmt(p.displacements?.z,5)+' mm');
   if(!interim){
    const model=ENERGETICS_SMALL,real=solveTruss2D(model,model.loads);
-   const ptv=model.objectives[0],auxLoads=unitLoad(ptv.node,ptv.axis,1);
+   const ptv=model.objectives[0],auxLoads=unitLoad(ptv.node,ptv.axis,p.virtualSign??1);
    if(validatedAxials(model,p.realAxials))await stateFigure(model,real,model.loads,bi('Estado real: cargas nodales equivalentes y esfuerzos axiles obtenidos por rigidez. El color y el grosor indican signo y magnitud.','Actual load case: equivalent nodal loads and axial forces obtained by stiffness analysis. Colour and thickness indicate sign and magnitude.'),{showAxials:true});
    if(validatedAxials(model,p.virtualAxials))await stateFigure(model,solveTruss2D(model,auxLoads),auxLoads,bi('Estado virtual del PTV: fuerza unitaria para uₓ(C) y axiles auxiliares (kN bajo 1 kN).','PVW virtual load case: unit load for uₓ(C) and auxiliary axial forces (kN under 1 kN).'),{showAxials:true});
    if(p.parameter&&model.bars.every(b=>finite(p.castAxials?.['a:'+b.id])&&finite(p.castAxials?.['b:'+b.id])))await stateFigure(model,real,model.loads,bi('Estado paramétrico de Castigliano: la fuerza P sustituye solo la componente seleccionada; se mantienen las demás cargas. Los coeficientes a y b figuran en la tabla.','Castigliano parametric load case: P replaces only the selected component; all other loads remain. Coefficients a and b are given in the table.'),{parameter:p.parameter});

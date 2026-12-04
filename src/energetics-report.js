@@ -11,7 +11,7 @@ const $=id=>document.getElementById(id);
 export function newPracticeRecord(names,email,teacher=false,group=''){return {group,names:names.map(n=>n.trim()).filter(Boolean),email:email.trim(),started:new Date().toISOString(),teacher,part1:{},evidence:[],deformedViews:{}};}
 export function recordPart1(record,g){
  if(!record||!g)return;
- record.part1={stage:g.stage,realLoads:structuredClone(g.realLoads),realAxials:{...g.realAxials},virtualAxials:record.part1.virtualAxials??{},castAxials:{...g.castAxials},displacements:{...g.displacements},parameter:g.parameter?{...g.parameter}:null};
+ record.part1={stage:g.stage,realLoads:structuredClone(g.realLoads),realAxials:{...g.realAxials},virtualAxials:record.part1.virtualAxials??{},virtualSign:g.virtualSign??1,castAxials:{...g.castAxials},displacements:{...g.displacements},parameter:g.parameter?{...g.parameter}:null};
  if(!g.isCastigliano)record.part1.virtualAxials={...g.virtualAxials};
 }
 // Use the current solved analytical state for a print-friendly elevation.
