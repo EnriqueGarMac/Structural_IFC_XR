@@ -3,7 +3,7 @@ import {XR_MENU_PHYSICAL_WIDTH,XR_MENU_PHYSICAL_HEIGHT} from './xr-menu-layout.m
 
 // Only these instructional pages may be captured. Registration, mail codes,
 // passwords and unknown future pages must never be copied into a room.
-const PUBLIC_PAGES=new Set(['main','teaching','ptv','truss','results','layers','placement']);
+const PUBLIC_PAGES=new Set(['main','teaching','ptv','truss','results','layers','placement','energy-mail-sent']);
 export const shareableMenuPage=page=>PUBLIC_PAGES.has(page);
 export const MAX_MENU_IMAGE=11500;
 const imagePattern=/^data:image\/(?:webp|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
