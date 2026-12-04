@@ -589,7 +589,10 @@ export class StructuralXRControls {
         txt('Revisa el correo no deseado si no lo encuentras.',38,465,19);
         txt('Abre las tablas CSV en Excel y calculad en el PC',38,550,22);
         txt('los desplazamientos mediante PTV y Castigliano.',38,595,22);
-        txt('Expresad los resultados en mm y comprobad el signo.',38,660,20);
+        const p=this.largePractice;
+        if(p?.virtual&&p?.param){txt('Sentido PTV: '+(p.virtual.sign>0?'+Z':'−Z')+' · Castigliano: '+(p.param.sign>0?'+X':'−X'),38,657,22,'#f5d899');
+        txt('Multiplicad cada sumatorio por su signo auxiliar.',38,700,20);}
+        else txt('Expresad los resultados en mm y comprobad el signo.',38,660,20);
         txt('Cuando terminéis, continuad desde aquí.',38,760,25,'#f5d899');
       }
       btn('mail-sent-close',final?'VOLVER AL GUION':'CONTINUAR PRÁCTICA',38,960,692,85,true);
@@ -1021,7 +1024,8 @@ export class StructuralXRControls {
     }else if(p.stage==='answerZ'||p.stage==='answerX'){
       const z=p.stage==='answerZ';
       txt(z?'Introduce u_z(L05) por PTV':'Introduce u_x(U03) por Castigliano',38,608,22);
-      txt('Resultado en mm; signo global según +'+(z?'Z':'X'),38,644,20);
+      const s=z?p.virtual.sign:p.param.sign;
+      txt('En mm y eje global: multiplica el sumatorio por '+(s===-1?'−1':'+1'),38,644,20);
       txt('RESPUESTA: '+(p.value||'—'),385,690,27,'#f5d899','center');
       const keys=['1','2','3','4','5','6','7','8','9','-','0','.'];keys.forEach((k,i)=>btn('large-key:'+k,k,38+(i%4)*176,716+Math.floor(i/4)*63,164,56));
       btn('large-clear','BORRAR',38,908,335,48);btn('large-backspace','⌫',395,908,335,48);
@@ -1126,7 +1130,7 @@ export class StructuralXRControls {
     txt(headings[g.stage],38,563,23,'#8ce9da');
     if(g.stage==='castLoad'){
       txt('Selecciona el nudo y la dirección de la carga P.',38,603,21);
-      txt('Conserva las otras cargas y el sentido de la existente.',38,637,20);
+      txt('Conserva las otras cargas. Puedes elegir + o −.',38,637,20);
       txt(g.node?'Nudo seleccionado: '+g.node:'Apunta a un nudo con el mando derecho.',38,688,24,'#f5d899');
       const directions=[['x:1','+X →'],['x:-1','−X ←'],['z:1','+Z ↑'],['z:-1','−Z ↓']];
       directions.forEach(([key,label],i)=>btn('guide-P:'+key,label,38+(i%2)*357,731+Math.floor(i/2)*67,335,58,
@@ -1148,7 +1152,7 @@ export class StructuralXRControls {
     }else if(g.loading){
       const virtual=g.stage==='virtualLoad';
       txt(virtual?'Objetivo: u'+g.objective.axis+'(C) · '+g.objective.method:'Sustituye las cargas por fuerzas nodales equivalentes.',38,600,19);
-      txt('Señala un nudo con el mando derecho.',38,628,19);
+      txt(virtual?'Fuerza de ±1 kN. Señala un nudo con el mando.':'Señala un nudo con el mando derecho.',38,628,19);
       txt('NUDO',80,665,18);txt('Fx (kN)',270,665,18);txt('Fz (kN)',530,665,18);
       const map=g.loadMap;
       ENERGETICS_SMALL.nodes.forEach((n,i)=>{
@@ -1172,7 +1176,7 @@ export class StructuralXRControls {
       txt('Objetivo: u'+g.objective.axis+'(C) · '+g.objective.method,38,626,23);
       txt(g.isCastigliano?'Evalúa ∂U/∂P = Σ Nᵢ(P) bᵢ Lᵢ / (Eᵢ Aᵢ)':'Σ Nᵢ nᵢ Lᵢ / (Eᵢ Aᵢ) · signo según los ejes',38,671,20);
       txt(g.isCastigliano?'P = '+g.parameter.P0+' kN · expresa u según +'+g.objective.axis.toUpperCase()+' (mm)':'Resultado en mm',38,720,22);
-      if(g.isCastigliano&&g.parameter.sign===-1)txt('P apunta en sentido negativo: cambia el signo de ∂U/∂P.',38,864,19,'#f5d899');
+      if(g.isCastigliano?g.parameter.sign===-1:g.virtualSign===-1)txt('Sentido auxiliar negativo: invierte el signo del sumatorio.',38,864,19,'#f5d899');
       btn('guide-field:delta',String(g.displacements[g.objective.axis]??'Introducir desplazamiento'),38,752,692,75,true);
       txt('Realizad este cálculo a mano con los axiles validados.',38,930,19,'#d7e9ef');
       btn('guide-verify','VERIFICAR DESPLAZAMIENTO',38,983,692,66,true);
