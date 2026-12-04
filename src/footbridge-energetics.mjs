@@ -29,7 +29,7 @@ export const HOMEWORK_EN=[
 export const PRACTICE_GROUPS=['A','B','C'];
 export function validGroup(names,email,group){const ns=names.map(n=>n.trim()).filter(Boolean);return PRACTICE_GROUPS.includes(group)&&ns.length>0&&ns.every(n=>n.split(/\s+/).length>=2)&&/^[a-z0-9._%+-]+@gmail\.com$/i.test(email.trim());}
 export class FootbridgePractice{
- constructor(){this.stage='real';this.node=null;this.direction=null;this.real=null;this.virtual=null;this.param=null;this.coefficients=null;this.answers={};this.feedback='';this.value='';this.page=0;this.view='deformation';this.amp=1;this.inspect=true;this.history=[];}
+ constructor(){this.stage='real';this.node=null;this.direction=null;this.real=null;this.virtual=null;this.param=null;this.coefficients=null;this.answers={};this.feedback='';this.value='';this.page=0;this.view='deformation';this.amp=1;this.inspect=true;this.history=[];this.tablesSent=false;this.reportSent=false;}
  get choosing(){return ['virtual','parameter'].includes(this.stage);}
  get done(){return this.stage==='complete';}
  get tablesReady(){return Boolean(this.real&&this.virtual?.correct&&this.param?.correct&&this.coefficients?.length===FOOTBRIDGE.bars.length&&this.rows().every(r=>[r.L,r.A,r.E,r.N,r.n,r.a,r.b,r.NP0].every(Number.isFinite)));}

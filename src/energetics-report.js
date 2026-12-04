@@ -100,22 +100,29 @@ export function capturePracticeEvidence(menu,label){
  }catch{record.captureError=true;}
 }
 const csvBlob=s=>s?new Blob([s],{type:'text/csv;charset=utf-8'}):null;
-export async function sendEnergeticsMail(record,large,{code,kind='report'}={}){
+export const hasPracticeEmail=record=>Boolean(record?.email&&!record.email.endsWith('.invalid'));
+export const needsPartIITables=(record,large)=>hasPracticeEmail(record)&&!record.teacher&&!large?.tablesSent;
+export async function sendEnergeticsMail(record,large,{code,kind='report',send=sendPracticeAttachments,buildPDF=buildPracticePDF}={}){
  if(!record?.email||record.email.endsWith('.invalid'))throw Error('No hay correo registrado.');
  const files={};
  if(kind==='small'){const ptvOnly=!record.part1?.parameter;if(!smallTablesReady(ENERGETICS_SMALL,record,{ptvOnly}))throw Error('Completa los axiles del método antes de enviar.');files.small=csvBlob(smallPracticeCSV(ENERGETICS_SMALL,record,{ptvOnly}));}
  else if(kind==='tables'){if(!large?.tablesReady)throw Error('Completa los estados real, virtual y paramétrico antes de enviar.');files.axials=csvBlob(large.csv());}
  else {
   if(!large?.done||!large.tablesReady||!smallTablesReady(ENERGETICS_SMALL,record))throw Error('Completa las dos partes de la práctica para enviar el guion final.');
+  if(!large.tablesSent)throw Error('Envía primero el correo 1 con los axiles para Excel.');
   files.axials=csvBlob(large.csv());files.nodes=csvBlob(large.nodalCSV());files.small=csvBlob(smallPracticeCSV(ENERGETICS_SMALL,record));
   const other=Object.values(files).reduce((n,b)=>n+(b?.size??0),0);
   for(const [quality,scale] of [[.88,2],[.82,1.5],[.74,1.5],[.74,1.25],[.64,1.25]]){
-   files.pdf=await buildPracticePDF(record,large,{quality,scale});
+   files.pdf=await buildPDF(record,large,{quality,scale});
    if(files.pdf.size+other<=MAIL_MAX_BYTES)break;
   }
   if(files.pdf.size+other>MAIL_MAX_BYTES)throw Error('El guion de alta resolución supera el límite de correo. Descárgalo localmente desde el navegador y adjúntalo al correo.');
  }
- return sendPracticeAttachments({email:record.email,code,files});
+ const accepted=await send({email:record.email,code,files});
+ if(accepted!==true)throw Error('No se confirmó el envío del correo.');
+ if(kind==='tables')large.tablesSent=true;
+ if(kind==='report')large.reportSent=true;
+ return true;
 }
 export function setupEnergeticsReport(app){
  const form=$('energy-registration'),dialog=$('energy-registration-dialog'),error=$('energy-register-error');
@@ -135,7 +142,7 @@ export function setupEnergeticsReport(app){
    pdf=await buildPracticePDF(current,large,{interim:!large?.done});
    if(large?.tablesReady)csv=new Blob([large.csv()],{type:'text/csv;charset=utf-8'});
    if(large?.done)nodes=new Blob([large.nodalCSV()],{type:'text/csv;charset=utf-8'});
-   $('energy-pdf-download').disabled=false;$('energy-csv-download').disabled=!csv;$('energy-nodes-download').disabled=!nodes;$('energy-mail').disabled=!current.email||current.email.endsWith('.invalid')||!large?.done;$('energy-mail-tables').disabled=!current.email||current.email.endsWith('.invalid')||!large?.tablesReady;
+   $('energy-pdf-download').disabled=false;$('energy-csv-download').disabled=!csv;$('energy-nodes-download').disabled=!nodes;$('energy-mail').disabled=!hasPracticeEmail(current)||!large?.done||!large?.tablesSent;$('energy-mail-tables').disabled=!current.email||current.email.endsWith('.invalid')||!large?.tablesReady;
    const files=[new File([pdf],'StrucVerse_guion.pdf',{type:'application/pdf'}),...(csv?[new File([csv],'StrucVerse_axiles.csv',{type:'text/csv'})]:[]),...(nodes?[new File([nodes],'StrucVerse_nudos.csv',{type:'text/csv'})]:[])];
    $('energy-share').disabled=!navigator.canShare?.({files});
    status.textContent=current.email?'Documento preparado. Puedes enviar los archivos directamente o descargarlos.':'Documento preparado. Sin correo registrado: descarga local.';
@@ -153,9 +160,9 @@ export function setupEnergeticsReport(app){
   if(!code){status.textContent='Introduce el código de clase para enviar.';return;}
   const buttons=[$('energy-mail'),$('energy-mail-tables')];buttons.forEach(b=>b.disabled=true);
   status.textContent='Enviando…';
-  try{await sendEnergeticsMail(current,app.xrControls.largePractice,{code,kind});app.xrControls.mailCode=code;status.textContent=kind==='tables'?'Tablas enviadas. Abre Gmail en el PC (revisa también el correo no deseado), importa el CSV en Excel y calcula los desplazamientos antes de volver a StrucVerse.':'Correo enviado correctamente. Si no lo encuentras en tu bandeja de entrada, revisa la carpeta de correo no deseado.';$('energy-class-code').value='';if(kind==='tables')window.alert(translate(status.textContent));}
+  try{await sendEnergeticsMail(current,app.xrControls.largePractice,{code,kind});app.xrControls.mailCode=code;app.xrControls.dirty=true;status.textContent=kind==='tables'?'Correo 1/2 enviado. Abre Gmail en el PC, importa el CSV en Excel y calcula ambos desplazamientos.':'Correo 2/2 enviado: guion PDF y resultados finales. Revisa también el correo no deseado.';$('energy-class-code').value='';if(kind==='tables')window.alert(translate(status.textContent));}
   catch(e){status.textContent=e.message;if(e.status===401){app.xrControls.mailCode='';$('energy-class-code').value='';}}
-  finally{buttons[0].disabled=!app.xrControls.largePractice?.done;buttons[1].disabled=!app.xrControls.largePractice?.tablesReady;}
+  finally{buttons[0].disabled=!app.xrControls.largePractice?.done||!app.xrControls.largePractice?.tablesSent;buttons[1].disabled=!app.xrControls.largePractice?.tablesReady;}
  };
  $('energy-mail-test').addEventListener('click',async()=>{
   if(!app.teacherMode?.enabled||!current?.email||current.email.endsWith('.invalid'))return;
