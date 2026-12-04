@@ -131,7 +131,7 @@ export function setupVRSpectator(app){
     '<p>Crea una sala desde el PC y escanea los QR con las gafas y los móviles. Solo se comparte la escena estructural y la cámara.</p>'+
     '<button type="button" data-action="host">Crear sala desde PC</button>'+
     '<button type="button" data-action="direct">Crear sala desde gafas (sin PC)</button>'+
-    '<div data-qr-group hidden class="vr-room-qr-grid"><div><strong>Vincular gafas VR</strong><canvas data-qr-source aria-label="QR de vinculación de las gafas"></canvas><button type="button" data-action="copy-source">Copiar enlace VR</button></div><div><strong>Espectadores</strong><canvas data-qr-viewer aria-label="QR para espectadores"></canvas><button type="button" data-action="copy-viewer">Copiar enlace móvil</button></div></div>'+
+    '<div data-qr-group hidden class="vr-room-qr-grid"><div><strong>QR 1 · SOLO GAFAS VR</strong><button type="button" data-action="large-source" class="vr-qr-expand">Ampliar QR de gafas</button><canvas data-qr-source aria-label="QR de vinculación de las gafas"></canvas><button type="button" data-action="copy-source">Copiar enlace VR</button></div><div><strong>QR 2 · SOLO MÓVILES</strong><button type="button" data-action="large-viewer" class="vr-qr-expand">Ampliar QR de espectadores</button><canvas data-qr-viewer aria-label="QR para espectadores"></canvas><button type="button" data-action="copy-viewer">Copiar enlace móvil</button></div></div>'+
     '<label data-source-row hidden>Enlace privado de las gafas <input data-source readonly></label>'+
     '<button type="button" data-action="preview" hidden>Ver desde este PC</button>'+
     '<label data-room-label>Código de sala <input data-room autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="SV-…"></label>'+
@@ -144,6 +144,20 @@ export function setupVRSpectator(app){
     '<button type="button" data-action="hide">Ocultar</button>'+
     '<p data-status role="status" aria-live="polite"></p>';
   document.body.append(panel);
+  // A modal with an opaque backdrop hides every other QR from the scanner.
+  const qrDialog=document.createElement('dialog');
+  qrDialog.className='vr-qr-dialog';
+  qrDialog.setAttribute('aria-labelledby','vr-qr-title');
+  qrDialog.innerHTML='<header><h2 id="vr-qr-title"></h2><button type="button" data-qr-close autofocus>Volver a la sala · Esc</button></header>'+
+    '<canvas aria-label="Código QR de invitación ampliado"></canvas><p data-qr-hint></p>';
+  document.body.append(qrDialog);
+  qrDialog.querySelector('[data-qr-close]').addEventListener('click',()=>qrDialog.close());
+  function closeQR(){
+    if(qrDialog.open)qrDialog.close();
+  }
+  qrDialog.addEventListener('close',()=>{
+    const canvas=qrDialog.querySelector('canvas');canvas.width=canvas.height=1;
+  });
   const overlay=document.createElement('div');
   overlay.className='vr-spectator-overlay';overlay.hidden=true;
   overlay.innerHTML='<strong>Vista del compañero · En directo</strong>'+
@@ -161,6 +175,7 @@ export function setupVRSpectator(app){
   const watchStatus=msg=>{const el=overlay.querySelector('[data-watch-status]');if(el.textContent!==msg)el.textContent=msg;};
   let peer=null,role=null,room=null,generation=0,connection=null,joining=false;
   let source=null,sourceKey=null,sourceSeq=-1,relayState=null,relayPose=null,relaySeq=0,localPreview=false,qrRoom=null;
+  let qrReady=false;
   let peers=new Set(),lastSend=-Infinity,lastState='',lastFull=-Infinity,sequence=0;
   let incomingState=null,incomingPose=null,lastIncoming=0,lastSeq=-1,follow=true,hasPose=false;
   let originalFov=app.camera.fov,lastFrame=0;
@@ -174,15 +189,25 @@ export function setupVRSpectator(app){
     if(role==='coordinator'){
       const links=roomLinks(location.href,room,sourceKey);
       find('[data-source]').value=links.presenter;find('[data-source-row]').hidden=false;
-      find('[data-qr-group]').hidden=false;action('preview').hidden=false;
-      if(qrRoom!==room){qrRoom=room;const current=generation;
-        Promise.all([renderRoomQR(find('[data-qr-source]'),links.presenter),renderRoomQR(find('[data-qr-viewer]'),links.viewer)])
-          .catch(()=>{if(current===generation){find('[data-qr-group]').hidden=true;qrRoom=null;status('No se pudieron generar los QR. Usa los enlaces de invitación.');}});
+      find('[data-qr-group]').hidden=!qrReady;action('preview').hidden=false;
+      if(qrRoom!==room){qrRoom=room;qrReady=false;const current=generation;
+        const canvases=[document.createElement('canvas'),document.createElement('canvas')];
+        Promise.all([renderRoomQR(canvases[0],links.presenter),renderRoomQR(canvases[1],links.viewer)])
+          .then(()=>{
+            if(current!==generation)return;
+            for(const [i,name] of ['source','viewer'].entries()){
+              const dest=find('[data-qr-'+name+']'),src=canvases[i];
+              dest.width=src.width;dest.height=src.height;
+              dest.getContext('2d').drawImage(src,0,0);
+            }
+            qrReady=true;find('[data-qr-group]').hidden=false;
+          })
+          .catch(()=>{if(current===generation){find('[data-qr-group]').hidden=true;qrRoom=null;qrReady=false;status('No se pudieron generar los QR. Usa los enlaces de invitación.');}});
       }
     }
   }
   function reset(){
-    generation++;joining=false;
+    generation++;joining=false;closeQR();qrReady=false;
     source?.close();source=null;sourceKey=null;sourceSeq=-1;relayState=null;relayPose=null;relaySeq=0;qrRoom=null;
     if(localPreview){overlay.hidden=true;document.body.classList.remove('vr-spectator-watching');app.controls.enabled=true;app.camera.fov=originalFov;app.camera.updateProjectionMatrix();app.resize();}
     localPreview=false;
@@ -402,6 +427,24 @@ export function setupVRSpectator(app){
       app.camera.fov=incomingPose.fov;app.camera.updateProjectionMatrix();
     }
     hasPose=true;
+  }
+  function enlargeQR(kind){
+    if(role!=='coordinator'||!qrReady||qrDialog.open)return;
+    const sourceCanvas=find('[data-qr-'+kind+']');
+    const canvas=qrDialog.querySelector('canvas');
+    canvas.width=sourceCanvas.width;canvas.height=sourceCanvas.height;
+    canvas.getContext('2d').drawImage(sourceCanvas,0,0);
+    const isVR=kind==='source';
+    qrDialog.querySelector('h2').textContent=isVR?'QR 1 · SOLO GAFAS VR':'QR 2 · SOLO MÓVILES';
+    qrDialog.querySelector('[data-qr-hint]').textContent=isVR?
+      'Escanea este código desde las Meta Quest y abre el enlace.':
+      'Escanea este código con la cámara del móvil.';
+    qrDialog.showModal();
+  }
+  for(const kind of ['source','viewer']){
+    action('large-'+kind).addEventListener('click',()=>enlargeQR(kind));
+    const canvas=find('[data-qr-'+kind+']');
+    canvas.addEventListener('click',()=>enlargeQR(kind));
   }
   button.addEventListener('click',()=>showPanel(panel.hidden));
   action('hide').addEventListener('click',()=>showPanel(false));
