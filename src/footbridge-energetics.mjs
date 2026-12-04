@@ -90,10 +90,10 @@ export class FootbridgePractice{
  }
  csv(){
   if(!this.tablesReady)return '';
-  // Normalize both auxiliary states to positive global axes so that the
-  // seven columns suffice even when the student chose a negative direction.
+  // Preserve the actual chosen auxiliary directions in the seven columns.
+  // Students convert the conjugate displacement to the global axis using the displayed sign.
   return csvTable(['Barra','L [m]','A [m2]','E [kN/m2]','N real [kN]','N virtual [kN]','dN/dP [-]'],
-   this.rows().map(r=>[r.id,r.L,r.A,r.E,r.N,r.n*this.virtual.sign,r.b*this.param.sign]));
+   this.rows().map(r=>[r.id,r.L,r.A,r.E,r.N,r.n,r.b]));
  }
  axialCSV(){
   if(!this.done)return '';
