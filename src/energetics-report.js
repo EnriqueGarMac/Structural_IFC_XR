@@ -89,9 +89,8 @@ export function capturePracticeEvidence(menu,label){
  try{
   menu.repaint();
   const entry={label:key,part,stage,method,model:modelCapture(menu.app),amplification:menu.app.trussExperience?.deformationAmplification};
-  // Full-resolution, direct screenshots of the rendered menu surfaces, not an
-  // oblique view of the menus from the headset.
-  try{Object.assign(entry,captureReportPanels(menu));}catch{}
+  // The academic PDF is generated from structural data, not menu images.
+  // Avoid allocating high-resolution copies of the live Quest panels.
   const evidence=record.evidence??=[];
   const old=evidence.findIndex(v=>v.label===key);
   if(old>=0)evidence[old]=entry;else if(evidence.length<20)evidence.push(entry);
