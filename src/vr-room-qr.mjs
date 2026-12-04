@@ -33,7 +33,7 @@ export async function renderRoomQR(canvas,value){
   if(typeof factory!=='function')throw Error('QR library unavailable');
   const qr=factory(0,'M');
   qr.addData(value,'Byte');qr.make();
-  const count=qr.getModuleCount(),quiet=4,scale=Math.max(3,Math.floor(260/(count+quiet*2)));
+  const count=qr.getModuleCount(),quiet=4,scale=Math.max(3,Math.floor(1200/(count+quiet*2)));
   canvas.width=canvas.height=(count+quiet*2)*scale;
   const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
   ctx.fillStyle='#000';
