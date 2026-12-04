@@ -770,3 +770,12 @@ body.vr-spectator-watching .footer-metrics{visibility:hidden}
 body.vr-spectator-watching #stage:has(.vr-view-pending) #canvas-wrap{visibility:hidden}
 body.vr-spectator-watching #stage:has(.vr-view-pending){background:#102633}
 .vr-spectator-overlay.vr-view-pending [data-follow],.vr-spectator-overlay.vr-view-pending [data-free]{display:none}
+
+/* Compact spectator controls: keep the live viewport unobstructed. */
+.vr-spectator-overlay{top:auto;left:auto;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));width:max-content;max-width:calc(100% - 16px);margin:0;padding:4px;gap:4px;border-radius:9px;background:#102633e8}
+.vr-spectator-overlay [data-watch-toggle]{justify-self:end;padding:6px 9px;min-height:32px;font-size:12px}
+.vr-spectator-overlay:not(.vr-watch-expanded):not(.vr-view-pending) [data-watch-status],.vr-spectator-overlay:not(.vr-watch-expanded):not(.vr-view-pending) [data-watch-actions]{display:none}
+.vr-spectator-overlay.vr-watch-expanded,.vr-spectator-overlay.vr-view-pending{padding:8px;max-width:min(330px,calc(100% - 16px))}
+.vr-spectator-overlay [data-watch-actions]{gap:4px}
+.vr-spectator-overlay [data-watch-actions] button{padding:7px 9px;font-size:12px}
+@media (max-width:700px){.vr-spectator-overlay{right:6px;bottom:max(6px,env(safe-area-inset-bottom))}}
