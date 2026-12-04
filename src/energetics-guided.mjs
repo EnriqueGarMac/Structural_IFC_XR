@@ -39,7 +39,7 @@ export class EnergeticsGuided{
   constructor(){this.reset();}
   reset(){
     this.stage='loads';this.objectiveIndex=0;this.realLoads={};this.realAxials={};
-    this.virtualLoads={};this.virtualAxials={};this.displacements={};this.parameter=null;this.castAxials={};
+    this.virtualLoads={};this.virtualAxials={};this.virtualSign=1;this.displacements={};this.parameter=null;this.castAxials={};
     this.node=null;this.field=null;this.expression='';this.calcError='';this.feedback='';
     this.calculator=false;this.view='real';this.diagram=false;this.deformed=false;this.amplification=3;this.inspectNodes=true;this.attempts=0;
   }
@@ -117,11 +117,12 @@ export class EnergeticsGuided{
       ok=sol.bars.every(b=>close(this.realAxials[b.id],b.N_kN));
       if(ok){this.stage='realReview';this.view='real';this.diagram=true;}
     }else if(this.stage==='virtualLoad'){
-      ok=this.matchesLoads(this.virtualLoads,[{nodeId:o.node,fx_kN:o.axis==='x'?1:0,fz_kN:o.axis==='z'?1:0}]);
-      if(ok)this.stage='virtualAxials';
+      const sign=Math.sign(this.virtualLoads[o.node]?.[o.axis==='x'?'fx':'fz']??0);
+      ok=Boolean(sign)&&this.matchesLoads(this.virtualLoads,[{nodeId:o.node,fx_kN:o.axis==='x'?sign:0,fz_kN:o.axis==='z'?sign:0}]);
+      if(ok){this.virtualSign=sign;this.stage='virtualAxials';}
     }else if(this.stage==='castLoad'){
       const p=this.parameter;
-      ok=Boolean(p&&p.nodeId===o.node&&p.axis===o.axis&&p.P0>=0);
+      ok=Boolean(p&&p.nodeId===o.node&&p.axis===o.axis&&[-1,1].includes(p.sign));
       if(ok)this.stage='castAxials';
     }else if(this.stage==='castAxials'){
       const p=this.parameter;
@@ -131,7 +132,7 @@ export class EnergeticsGuided{
       });
       if(ok)this.stage='displacement';
     }else if(this.stage==='virtualAxials'){
-      ok=sol.bars.every(b=>close(this.virtualAxials[b.id],b.n,.025,.025));
+      ok=sol.bars.every(b=>close(this.virtualAxials[b.id],this.virtualSign*b.n,.025,.025));
       if(ok)this.stage='displacement';
     }else if(this.stage==='displacement'){
       ok=close(this.displacements[o.axis],this.isCastigliano?sol.castigliano_mm:sol.ptv_mm,.015,.025);
@@ -156,7 +157,7 @@ export class EnergeticsGuided{
         this.virtualLoads={[o.node]:{fx:o.axis==='x'?1:0,fz:o.axis==='z'?1:0}};
         break;
       case 'virtualAxials':
-        this.virtualAxials=Object.fromEntries(sol.bars.map(b=>[b.id,b.n]));
+        this.virtualAxials=Object.fromEntries(sol.bars.map(b=>[b.id,this.virtualSign*b.n]));
         break;
       case 'castLoad':{
         const component=o.axis==='x'?'fx_kN':'fz_kN';
@@ -196,7 +197,7 @@ export class EnergeticsGuided{
     if(this.stage==='loads')return cloneLoads(this.enteredLoads);
     if(this.stage==='virtualLoad')return cloneLoads(this.enteredLoads);
     if(['virtualAxials','displacement'].includes(this.stage)||this.review&&this.view==='virtual'){
-      return [{nodeId:this.objective.node,fx_kN:this.objective.axis==='x'?1:0,fz_kN:this.objective.axis==='z'?1:0}];
+      return [{nodeId:this.objective.node,fx_kN:this.objective.axis==='x'?this.virtualSign:0,fz_kN:this.objective.axis==='z'?this.virtualSign:0}];
     }
     return cloneLoads(model.loads);
   }
