@@ -155,9 +155,9 @@ export function setupVRSpectator(app){
   });
   const overlay=document.createElement('div');
   overlay.className='vr-spectator-overlay';overlay.hidden=true;
-  overlay.innerHTML='<strong>Vista del compañero · En directo</strong>'+
+  overlay.innerHTML='<button type="button" data-watch-toggle aria-expanded="false" aria-label="Mostrar controles del espectador">Vista VR ▾</button>'+
     '<span data-watch-status role="status" aria-live="polite">Conectando…</span>'+
-    '<div><button type="button" data-follow aria-pressed="true">Seguir vista VR</button>'+
+    '<div data-watch-actions><button type="button" data-follow aria-pressed="true">Seguir vista VR</button>'+
     '<button type="button" data-free aria-pressed="false">Exploración libre</button>'+
     '<button type="button" data-exit>Salir</button></div>';
   $('stage').append(overlay);
@@ -167,6 +167,14 @@ export function setupVRSpectator(app){
     panel.classList.toggle('has-room',active);
     for(const a of ['host','direct','join','present'])action(a).disabled=active;
   }
+  const watchToggle=overlay.querySelector('[data-watch-toggle]');
+  function expandWatch(open){
+    overlay.classList.toggle('vr-watch-expanded',open);
+    watchToggle.setAttribute('aria-expanded',String(open));
+    watchToggle.setAttribute('aria-label',open?'Ocultar controles del espectador':'Mostrar controles del espectador');
+    watchToggle.textContent=open?'Ocultar ▴':'Vista VR ▾';
+  }
+  watchToggle.addEventListener('click',()=>expandWatch(!overlay.classList.contains('vr-watch-expanded')));
   const watchStatus=msg=>{const el=overlay.querySelector('[data-watch-status]');if(el.textContent!==msg)el.textContent=msg;};
   let role=null,room=null,generation=0,joining=false;
   let hostLink=null,presenterLink=null,viewerLink=null,sourceKey=null,hostToken=null,localPreview=false,qrRoom=null;
@@ -243,10 +251,10 @@ export function setupVRSpectator(app){
     showPanel(false);overlay.hidden=false;
     document.body.classList.add('vr-spectator-watching');
     menuMirror??=new MenuMirror(app);menuMirror.clear();
-    originalFov=app.camera.fov;setFollow(true);overlay.classList.add('vr-view-pending');watchStatus('Conectando al servidor Cloudflare…');app.resize();
+    originalFov=app.camera.fov;setFollow(true);expandWatch(false);overlay.classList.add('vr-view-pending');watchStatus('Conectando al servidor Cloudflare…');app.resize();
   }
   function fail(msg){
-    if(role==='viewer'||localPreview)watchStatus(msg+' · Sal y vuelve a entrar.');
+    if(role==='viewer'||localPreview){watchStatus(msg+' · Sal y vuelve a entrar.');expandWatch(true);}
     else status(msg);
   }
   function start(kind,code,key=null){
@@ -419,8 +427,8 @@ export function setupVRSpectator(app){
     catch{find('[data-invite]').select();status('Selecciona y copia el enlace manualmente.');}
   });
   action('stop').addEventListener('click',()=>{hostLink?.close(true);reset();const url=new URL(location.href);if(parseRoomInvite(url.hash)?.role==='presenter'){url.hash='';history.replaceState(null,'',url.href);}status('Sala cerrada.');});
-  overlay.querySelector('[data-follow]').addEventListener('click',()=>setFollow(true));
-  overlay.querySelector('[data-free]').addEventListener('click',()=>setFollow(false));
+  overlay.querySelector('[data-follow]').addEventListener('click',()=>{setFollow(true);expandWatch(false);});
+  overlay.querySelector('[data-free]').addEventListener('click',()=>{setFollow(false);expandWatch(false);});
   overlay.querySelector('[data-exit]').addEventListener('click',leaveViewer);
   window.addEventListener('pagehide',reset);
   app.vrSpectator={get watching(){return role==='viewer'||localPreview;},get following(){return (role==='viewer'||localPreview)&&follow;},
