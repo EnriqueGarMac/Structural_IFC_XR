@@ -134,9 +134,9 @@ export function setupVRSpectator(app){
     '<div data-qr-group hidden class="vr-room-qr-grid"><div><strong>Vincular gafas VR</strong><canvas data-qr-source aria-label="QR de vinculación de las gafas"></canvas><button type="button" data-action="copy-source">Copiar enlace VR</button></div><div><strong>Espectadores</strong><canvas data-qr-viewer aria-label="QR para espectadores"></canvas><button type="button" data-action="copy-viewer">Copiar enlace móvil</button></div></div>'+
     '<label data-source-row hidden>Enlace privado de las gafas <input data-source readonly></label>'+
     '<button type="button" data-action="preview" hidden>Ver desde este PC</button>'+
-    '<label>Código de sala <input data-room autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="SV-…"></label>'+
+    '<label data-room-label>Código de sala <input data-room autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="SV-…"></label>'+
     '<button type="button" data-action="join">Unirme como espectador</button>'+
-    '<label>Vinculación manual de gafas <input data-manual-source autocomplete="off" placeholder="Enlace VR completo"></label>'+
+    '<label data-manual-label>Vinculación manual de gafas <input data-manual-source autocomplete="off" placeholder="Enlace VR completo"></label>'+
     '<button type="button" data-action="present">Compartir mi vista VR</button>'+
     '<label data-invite-row hidden>Enlace para el grupo <input data-invite readonly></label>'+
     '<button type="button" data-action="copy" hidden>Copiar enlace</button>'+
@@ -154,6 +154,10 @@ export function setupVRSpectator(app){
   $('stage').append(overlay);
   const find=s=>panel.querySelector(s),action=a=>find('[data-action="'+a+'"]');
   const status=msg=>find('[data-status]').textContent=msg;
+  function setRoomControls(active){
+    panel.classList.toggle('has-room',active);
+    for(const a of ['host','direct','join','present'])action(a).disabled=active;
+  }
   const watchStatus=msg=>{const el=overlay.querySelector('[data-watch-status]');if(el.textContent!==msg)el.textContent=msg;};
   let peer=null,role=null,room=null,generation=0,connection=null,joining=false;
   let source=null,sourceKey=null,sourceSeq=-1,relayState=null,relayPose=null,relaySeq=0,localPreview=false,qrRoom=null;
@@ -186,7 +190,7 @@ export function setupVRSpectator(app){
     connection?.close();connection=null;peer?.destroy();peer=null;
     role=null;room=null;lastState='';lastSend=-Infinity;lastFull=-Infinity;sequence=0;
     incomingState=null;incomingPose=null;lastIncoming=0;lastSeq=-1;hasPose=false;
-    for(const a of ['host','direct','join','present'])action(a).disabled=false;
+    setRoomControls(false);
     find('[data-qr-group]').hidden=true;find('[data-source-row]').hidden=true;action('preview').hidden=true;
     find('[data-invite-row]').hidden=true;action('copy').hidden=true;action('stop').hidden=true;
   }
@@ -217,16 +221,16 @@ export function setupVRSpectator(app){
   function enterViewer(){
     showPanel(false);overlay.hidden=false;
     document.body.classList.add('vr-spectator-watching');
-    originalFov=app.camera.fov;setFollow(true);app.resize();
+    originalFov=app.camera.fov;setFollow(true);watchStatus('Conectado · esperando la práctica de las gafas');app.resize();
   }
   function fail(msg){
-    if(role==='viewer')watchStatus(msg+' · Sal y vuelve a entrar.');
+    if(role==='viewer'||localPreview)watchStatus(msg+' · Sal y vuelve a entrar.');
     else status(msg);
   }
   async function start(kind,code,key=null){
     if(joining||role)return;
     joining=true;const epoch=++generation;
-    for(const a of ['host','direct','join','present'])action(a).disabled=true;
+    setRoomControls(true);
     status('Conectando…');
     if(kind==='viewer'){role='viewer';enterViewer();}
     try{
@@ -278,7 +282,7 @@ export function setupVRSpectator(app){
           connection.on('open',()=>{
             if(epoch!==generation)return;
             clearTimeout(deadline);joining=false;peers.add(connection);connection.needsScene=true;
-            action('stop').hidden=false;status('Conectado al PC. Abre la práctica y entra en VR.');
+            action('stop').hidden=false;status('Conectado al PC. Pulsa Ocultar, abre la práctica y entra en VR.');
           });
           const lost=()=>{if(epoch===generation){clearTimeout(deadline);reset();status('Vinculación cerrada o rechazada. Escanea el QR de nuevo.');}};
           connection.on('close',lost);connection.on('error',lost);
@@ -424,7 +428,7 @@ export function setupVRSpectator(app){
     try{await navigator.clipboard.writeText(find('[data-invite]').value);status('Enlace copiado. Compártelo con tu grupo.');}
     catch{find('[data-invite]').select();status('Selecciona y copia el enlace manualmente.');}
   });
-  action('stop').addEventListener('click',()=>{reset();status('Sala cerrada.');});
+  action('stop').addEventListener('click',()=>{reset();const url=new URL(location.href);if(parseRoomInvite(url.hash)?.role==='presenter'){url.hash='';history.replaceState(null,'',url.href);}status('Sala cerrada.');});
   overlay.querySelector('[data-follow]').addEventListener('click',()=>setFollow(true));
   overlay.querySelector('[data-free]').addEventListener('click',()=>setFollow(false));
   overlay.querySelector('[data-exit]').addEventListener('click',leaveViewer);
