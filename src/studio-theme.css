@@ -753,3 +753,5 @@ body.vr-spectator-watching .footer-metrics{visibility:hidden}
 .vr-room-qr-grid>div{display:grid;gap:8px;align-content:start;text-align:center;padding:10px;border:1px solid #477785;border-radius:10px}
 .vr-room-qr-grid canvas{display:block;width:100%;height:auto;max-width:250px;aspect-ratio:1;margin:auto;image-rendering:pixelated;background:#fff}
 @media(max-width:420px){.vr-room-qr-grid{grid-template-columns:1fr}}
+
+.vr-spectator-panel.has-room [data-action=host],.vr-spectator-panel.has-room [data-action=direct],.vr-spectator-panel.has-room [data-action=join],.vr-spectator-panel.has-room [data-action=present],.vr-spectator-panel.has-room [data-manual-label],.vr-spectator-panel.has-room [data-room-label]{display:none}
