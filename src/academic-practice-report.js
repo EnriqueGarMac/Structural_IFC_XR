@@ -4,6 +4,8 @@ import {ENERGETICS_SMALL} from './energetics-practice.mjs';
 import {paintEnergyDiagram,paintFootbridgePlan} from './energetics-xr-view.mjs';
 import {paintFootbridgeContext} from './footbridge-context.js';
 import {jpegPagesToPDF} from './practice-pdf.mjs';
+import {solvedStateImage} from './practice-state-figure.mjs';
+import {solveTruss2D} from './truss-solver.mjs';
 
 export const REPORT_FONT='"Arial Narrow", "Liberation Sans Narrow", Arial, sans-serif';
 const W=1240,H=1754,M=90,CW=W-2*M,TOP=170,BOTTOM=H-113;
@@ -19,7 +21,8 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.92,s
  const en=getLanguage()==='en',bi=(es,english)=>en?english:es;
  const fmt=(n,d=3)=>finite(n)?Number(n.toFixed(d)).toLocaleString(languageLocale(),{maximumFractionDigits:d,useGrouping:false}):'—';
  const logo=await loadImage(logoURL).catch(()=>null);
- const pages=[];let canvas,c,y;
+ const pages=[];let canvas,c,y,figureNumber=0;
+ const numbered=caption=>bi('Figura ','Figure ')+(++figureNumber)+'. '+caption;
  const font=(size=26,bold=false)=>{c.font=(bold?'bold ':'')+size+'px '+REPORT_FONT;};
  const encode=()=>decode(canvas.toDataURL('image/jpeg',quality));
  function page(){
@@ -97,18 +100,19 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.92,s
  async function diagram(model,caption,height){
   const frame=document.createElement('canvas');frame.width=1060;frame.height=height;
   paintEnergyDiagram(frame.getContext('2d'),model,{x:0,y:0,w:1060,h:height,academic:true});
-  await figure(frame.toDataURL('image/png'),caption,height);
+  await figure(frame.toDataURL('image/png'),numbered(caption),height);
  }
- async function deformation(part,number){
-  const entry=record.deformedViews?.[part];
-  const legacy=record.evidence?.filter(e=>part==='I'?e.label.startsWith('I · ')&&e.label.endsWith('displacement'):e.label==='II · answerX').at(-1);
-  const selected=entry??legacy;
-  if(!selected)return;
-  const amp=selected.amplification;
-  const caption=bi('Figura '+number+'. Configuración deformada del estado real. ','Figure '+number+'. Deformed configuration under actual loads. ')+
-   (finite(amp)?bi('Factor gráfico de amplificación: ','Graphical amplification factor: ')+fmt(amp,1)+'.':bi('Desplazamientos amplificados para facilitar su visualización.','Displacements magnified for clarity.'));
-  await figure(selected.model??selected.panel??selected.view,caption,part==='I'?550:390);
+ async function stateFigure(model,result,loads,caption,options={}){
+  const url=solvedStateImage(model,result,loads,{language:en?'en':'es',...options});
+  await figure(url,numbered(caption),model.nodes.length>10?340:500);
  }
+ async function deformation(model,result){
+  const maxU=result.maxDisplacement_m;
+  const amp=maxU>1e-12?.13*model.height_m/maxU:0;
+  await stateFigure(model,result,[],bi('Configuración deformada del estado real (turquesa) y geometría original (gris discontinuo). Factor gráfico de amplificación: ','Deformed shape under actual loads (teal) and original geometry (dashed grey). Graphical amplification factor: ')+fmt(amp,1)+'.',{amplification:amp});
+ }
+ const validatedAxials=(model,values)=>model.bars.every(b=>finite(values?.[b.id]));
+ const unitLoad=(node,axis,sign)=>[{nodeId:node,fx_kN:axis==='x'?sign:0,fz_kN:axis==='z'?sign:0}];
  const p=record.part1??{};
  page();
  paragraph(bi('ESTRUCTURAS I','STRUCTURES I'),{size:25,bold:true,color:RED,gap:5});
@@ -134,7 +138,7 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.92,s
  sub(bi('Enunciado','Problem statement'));
  paragraph(bi('Se considera una celosía plana de acero compuesta por seis barras biarticuladas que conectan los cinco nudos A, B, C, D y E. La distancia horizontal entre las alineaciones de nudos es de 5 m y la altura total es de 8 m, dividida en dos tramos de 4 m. Los apoyos A y E son articulaciones exteriores que impiden las traslaciones horizontal y vertical. Todas las barras tienen sección constante A = 10 cm² y módulo de Young E = 210 GPa.','Consider a planar steel truss consisting of six pin-jointed members connecting nodes A, B, C, D and E. The horizontal distance between node alignments is 5 m and the total height is 8 m, divided into two 4 m segments. The external pin supports at A and E restrain both horizontal and vertical translations. All members have constant area A = 10 cm² and Young’s modulus E = 210 GPa.'));
  paragraph(bi('Sobre la alineación AC actúa una carga horizontal uniforme de 3 kN/m dirigida hacia +X, que debe sustituirse por fuerzas nodales equivalentes. En C actúa una fuerza vertical descendente de 10 kN y en D una fuerza de 10√2 kN inclinada 45° hacia abajo y hacia la izquierda. Se desprecia el peso propio.','A uniform horizontal load of 3 kN/m acts on AC in the +X direction and must be replaced by equivalent nodal forces. A downward vertical force of 10 kN acts at C, and a force of 10√2 kN inclined 45° downwards and to the left acts at D. Self-weight is neglected.'));
- await diagram(ENERGETICS_SMALL,bi('Figura 1. Geometría, apoyos y acciones del problema.','Figure 1. Problem geometry, supports and loads.'),435);
+ await diagram(ENERGETICS_SMALL,bi('Geometría, apoyos y acciones del problema.','Problem geometry, supports and loads.'),435);
  sub(bi('Se pide','Required'));
  task('a','Obtener las cargas nodales equivalentes, determinar las reacciones y calcular los esfuerzos axiles de las seis barras en el estado real mediante equilibrio.','Obtain the equivalent nodal loads, determine reactions and calculate the actual axial forces of the six members using equilibrium.');
  task('b','Plantear el estado virtual adecuado, calcular sus axiles y determinar mediante PTV el desplazamiento horizontal uₓ(C).','Define the appropriate virtual load case, calculate its axial forces and determine the horizontal displacement uₓ(C) using PVW.');
@@ -151,7 +155,14 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.92,s
   }),[230,130,180,165,185,170]);
   if(p.parameter)paragraph(bi('Castigliano: carga P en ','Castigliano: load P at ')+p.parameter.nodeId+' · '+(p.parameter.sign>0?'+':'−')+p.parameter.axis.toUpperCase()+' · P₀ = '+fmt(p.parameter.P0)+' kN.',{size:24,gap:8});
   if(finite(p.displacements?.x)||finite(p.displacements?.z))formula('uₓ(C) = '+fmt(p.displacements?.x,5)+' mm     ·     u_z(C) = '+fmt(p.displacements?.z,5)+' mm');
-  if(!interim)await deformation('I','2');
+  if(!interim){
+   const model=ENERGETICS_SMALL,real=solveTruss2D(model,model.loads);
+   const ptv=model.objectives[0],auxLoads=unitLoad(ptv.node,ptv.axis,1);
+   if(validatedAxials(model,p.realAxials))await stateFigure(model,real,model.loads,bi('Estado real: cargas nodales equivalentes y esfuerzos axiles obtenidos por rigidez. El color y el grosor indican signo y magnitud.','Actual load case: equivalent nodal loads and axial forces obtained by stiffness analysis. Colour and thickness indicate sign and magnitude.'),{showAxials:true});
+   if(validatedAxials(model,p.virtualAxials))await stateFigure(model,solveTruss2D(model,auxLoads),auxLoads,bi('Estado virtual del PTV: fuerza unitaria para uₓ(C) y axiles auxiliares (kN bajo 1 kN).','PVW virtual load case: unit load for uₓ(C) and auxiliary axial forces (kN under 1 kN).'),{showAxials:true});
+   if(p.parameter&&model.bars.every(b=>finite(p.castAxials?.['a:'+b.id])&&finite(p.castAxials?.['b:'+b.id])))await stateFigure(model,real,model.loads,bi('Estado paramétrico de Castigliano: la fuerza P sustituye solo la componente seleccionada; se mantienen las demás cargas. Los coeficientes a y b figuran en la tabla.','Castigliano parametric load case: P replaces only the selected component; all other loads remain. Coefficients a and b are given in the table.'),{parameter:p.parameter});
+   if(finite(p.displacements?.x)&&finite(p.displacements?.z))await deformation(model,real);
+  }
  }
  heading(bi('3. Parte II. Análisis de una pasarela peatonal','3. Part II. Analysis of a pedestrian footbridge'),{major:true});
  sub(bi('Enunciado','Problem statement'));
@@ -176,10 +187,10 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.92,s
   font(21);c.fillStyle=GRAY;c.fillText(bi(frames[k][2],frames[k][3]),xx+5,yy+288,cellW-10);
  }
  y=start+gridH;
- paragraph(bi('Figura 3. Secuencia de transformación de la sobrecarga superficial en fuerzas nodales. La componente longitudinal se distribuye con el mismo criterio tributario.','Figure 3. Sequence transforming the area imposed load into nodal forces. The longitudinal component is distributed using the same tributary-width criterion.'),{size:22,color:GRAY,gap:12});
+ paragraph(numbered(bi('Secuencia de transformación de la sobrecarga superficial en fuerzas nodales. La componente longitudinal se distribuye con el mismo criterio tributario.','Sequence transforming the area imposed load into nodal forces. The longitudinal component is distributed using the same tributary-width criterion.')),{size:22,color:GRAY,gap:12});
  const plan=document.createElement('canvas');plan.width=1600;plan.height=460;
  paintFootbridgePlan(plan.getContext('2d'),FOOTBRIDGE);
- await figure(plan.toDataURL('image/png'),bi('Figura 4. Alzado de la celosía lateral. Geometría, apoyos y numeración de los 22 nudos y las 41 barras.','Figure 4. Side truss elevation. Geometry, supports and identification of all 22 nodes and 41 members.'),305);
+ await figure(plan.toDataURL('image/png'),numbered(bi('Alzado de la celosía lateral. Geometría, apoyos y numeración de los 22 nudos y las 41 barras.','Side truss elevation. Geometry, supports and identification of all 22 nodes and 41 members.')),305);
  sub(bi('Se pide','Required'));
  task('a','Determinar la carga lineal sobre cada celosía y obtener las componentes nodales equivalentes en los nudos extremos e interiores. Establecer los apoyos y calcular los axiles reales mediante el modelo matricial.','Determine the line load on each truss and equivalent nodal force components at end and interior nodes. Establish the supports and calculate actual axial forces using the matrix model.');
  task('b','Definir una fuerza virtual unitaria que permita determinar el desplazamiento vertical u_z(L05). Obtener los axiles virtuales correspondientes.','Define a unit virtual force for determining vertical displacement u_z(L05). Obtain the corresponding virtual axial forces.');
@@ -199,22 +210,9 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.92,s
    paragraph(bi('Los factores sᵥ y sₚ (±1) convierten el sentido auxiliar al eje global positivo. En P = P₀, Nᵢ(P₀) coincide con el axil real Nᵢ. Los desplazamientos de las expresiones se obtienen en m; multiplicar por 1000 para expresarlos en mm.','Factors sᵥ and sₚ (±1) convert the auxiliary direction to the positive global axis. At P = P₀, Nᵢ(P₀) equals the actual axial force Nᵢ. The expressions give displacements in m; multiply by 1000 to obtain mm.'),{size:23,gap:8});
   }
   if(!interim){
-   const stages=[['virtual',bi('PTV · Estado virtual','PVW · Virtual load case')],['parameter',bi('Castigliano · Estado paramétrico','Castigliano · Parametric load case')]];
-   const captures=stages.map(([stage,title])=>{
-    const entry=(record.evidence??[]).findLast(e=>(e.part??e.label?.split(' · ')[0])==='II'&&(e.stage??e.label?.split(' · ').at(-1))===stage);
-    return {entry,title,stage};
-   }).filter(({entry})=>entry&&(entry.view||entry.model||entry.panel));
-   for(const {entry,title} of captures){
-    const url=entry.model??entry.panel??entry.view;
-    const source=entry.model?bi('Alzado del estado calculado','Elevation of the calculated load case'):
-      entry.panel?bi('Captura directa del panel','Direct application panel capture'):bi('Vista virtual del estudiante','Student virtual viewpoint');
-    const height=entry.model?382:entry.panel?690:400;
-    ensure(height+85);
-    font(26,true);c.fillStyle=INK;c.textAlign='center';c.fillText(title,M+CW/2,y+28,CW);c.textAlign='left';y+=36;
-    if(await picture(url,M,y,CW,height)){
-      y+=height+6;font(21);c.fillStyle=GRAY;c.textAlign='center';c.fillText(source,M+CW/2,y+25,CW);c.textAlign='left';y+=36;
-    }
-   }
+   await stateFigure(FOOTBRIDGE,large.real,FOOTBRIDGE.loads,bi('Estado real: cargas nodales y axiles. Extremos: Fx = +1,125 kN, Fz = −11,25 kN; interiores: Fx = +2,25 kN, Fz = −22,5 kN. El grosor es proporcional a la magnitud relativa del axil.','Actual load case: nodal loads and axial forces. Ends: Fx = +1.125 kN, Fz = −11.25 kN; interior: Fx = +2.25 kN, Fz = −22.5 kN. Thickness encodes relative axial-force magnitude.'),{showAxials:true});
+   if(large.virtual?.correct)await stateFigure(FOOTBRIDGE,large.virtual.result,unitLoad(large.virtual.node,large.virtual.axis,large.virtual.sign),bi('Estado virtual del PTV: fuerza unitaria y distribución de axiles auxiliares.','PVW virtual load case: unit force and auxiliary axial-force distribution.'),{showAxials:true});
+   if(large.param?.correct)await stateFigure(FOOTBRIDGE,large.real,FOOTBRIDGE.loads,bi('Estado paramétrico de Castigliano: ubicación y sentido de P; se conservan las restantes cargas reales.','Castigliano parametric load case: position and direction of P; remaining actual loads are retained.'),{parameter:large.param});
   }
   const rows=large.rows();
   // Keep the 41-member calculation table intact, with its own heading.
@@ -223,49 +221,11 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.92,s
   table([bi('Barra','Member'),bi('Nudos','Nodes'),'L (m)','A (cm²)','N (kN)','n (—)','a (kN)','b (—)','N(P₀) (kN)'],rows.map(r=>[r.id,r.i+'–'+r.j,fmt(r.L),fmt(r.A*1e4),fmt(r.N),fmt(r.n,5),fmt(r.a),fmt(r.b,5),fmt(r.NP0)]),[88,154,90,100,124,111,125,106,162],{rowHeight:30,keepTogether:true});
   if(large.done){
    formula('u_z(L05) = '+fmt(large.answers.z,5)+' mm     ·     uₓ(U03) = '+fmt(large.answers.x,5)+' mm');
-   if(!interim)await deformation('II','5');
+   if(!interim)await deformation(FOOTBRIDGE,large.real);
   }
  }
  if(!interim){
-  const captions={
-   loads:['Cargas nodales equivalentes','Equivalent nodal loads'],
-   realAxials:['Axiles del estado real','Actual axial forces'],
-   virtualLoad:['Definición de la carga virtual','Definition of the virtual load'],
-   virtualAxials:['Axiles del estado virtual','Virtual axial forces'],
-   castLoad:['Definición de la carga P','Definition of load P'],
-   castAxials:['Coeficientes de Castigliano','Castigliano coefficients'],
-   displacement:['Desplazamiento validado','Validated displacement'],
-   real:['Estado real','Actual load case'],
-   virtual:['Estado virtual','Virtual load case'],
-   parameter:['Estado paramétrico','Parametric load case'],
-   answerZ:['Desplazamiento vertical por PTV','Vertical displacement using PVW'],
-   answerX:['Desplazamiento horizontal por Castigliano','Horizontal displacement using Castigliano']
-  };
-  const evidence=(record.evidence??[]).filter(entry=>{const stage=entry.stage??entry.label?.split(' · ').at(-1),part=entry.part??entry.label?.split(' · ')[0];return captions[stage]&&!(large?.real&&part==='II'&&['virtual','parameter'].includes(stage))&&(entry.view||entry.model||entry.panel);});
-  if(evidence.length){
-   heading(bi('4. Registro gráfico de la práctica','4. Graphical record of the exercise'),{major:true,keep:160});
-   paragraph(bi('Capturas directas de los paneles de StrucVerse tras cada validación, sin perspectiva ni fondo de realidad virtual. Las vistas del modelo se generan a partir de los estados calculados.','Direct captures of the StrucVerse panels after each validation, without perspective distortion or a virtual reality background. Model views are drawn from the calculated states.'),{size:24});
-   for(const entry of evidence){
-    const stage=entry.stage??entry.label.split(' · ').at(-1),part=entry.part??entry.label.split(' · ')[0],method=entry.method;
-    const title=bi('Parte ','Part ')+part+' · '+bi(...captions[stage])+(stage==='displacement'&&method?' ('+(method==='PTV'?bi('PTV','PVW'):method)+')':'');
-    const main=entry.panel??entry.model??entry.view;
-    const pair=Boolean(entry.panel&&entry.controls);
-    const height=pair?710:entry.panel?850:entry.model?410:400;
-    const cap=wrap(title,CW,24,true).length*32+12;
-    ensure(height+cap+44);
-    paragraph(title,{size:24,bold:true,gap:6});
-    const yy=y;
-    if(pair){
-     const cell=(CW-20)/2;
-     await picture(main,M,yy,cell,height);
-     await picture(entry.controls,M+cell+20,yy,cell,height);
-    }else await picture(main,M,yy,CW,height);
-    y=yy+height+6;font(21);c.fillStyle=GRAY;c.textAlign='center';
-    c.fillText(entry.panel?bi('Paneles de la aplicación tras la validación','Application panels after validation'):entry.model?bi('Alzado del estado calculado','Elevation of the calculated load case'):bi('Vista virtual del estudiante','Student virtual viewpoint'),M+CW/2,y+23,CW);
-    c.textAlign='left';y+=34;
-   }
-  }
-  heading(bi('5. Ejercicios complementarios y entrega','5. Additional exercises and submission'),{major:true});
+  heading(bi('4. Ejercicios complementarios y entrega','4. Additional exercises and submission'),{major:true});
   paragraph(bi('Resolver las siguientes cuestiones a partir de las tablas de resultados incluidas en el guion y los archivos CSV adjuntos. No es necesario volver a utilizar la aplicación. Para cargas estáticas aplicadas gradualmente, el principio de conservación de la energía exige que el trabajo de las fuerzas exteriores sea igual a la energía de deformación almacenada.','Answer the following questions using the result tables in the handout and the attached CSV files. There is no need to reopen the app. For gradually applied static loads, the principle of conservation of energy requires the work of external forces to equal the stored strain energy.'));
   formula('U = Σ Nᵢ² Lᵢ / (2 Eᵢ Aᵢ) = ½ Σ (Fₓ uₓ + F_z u_z)');
   formula('ΔLᵢ = Nᵢ Lᵢ / (Eᵢ Aᵢ)');
