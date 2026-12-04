@@ -33,14 +33,15 @@ test('Castigliano axial force is affine in P and equals the actual axial force a
  assert.match(p.nodalCSV(),/Nudo;Fx \[kN\];Fz \[kN\];Ux \[mm\];Uz \[mm\]/);
 });
 
-test('exported auxiliary columns retain the correct global signs for either chosen direction',()=>{
+test('exported auxiliary columns retain the chosen signs for either direction',()=>{
  for(const sign of [-1,1]){
   const p=new FootbridgePractice();p.teacherPass();p.next();p.selectNode('L05');p.choose('z',sign);p.calculate();p.next();p.selectNode('U03');p.choose('x',sign);p.calculate();
   const rows=p.csv().split('\r\n').slice(1).map(l=>l.split(';').slice(1).map(Number));
   assert.ok(rows.every(r=>r.every(Number.isFinite)));
   const z=rows.reduce((s,[L,A,E,N,n])=>s+N*n*L/(E*A),0)*1000;
   const x=rows.reduce((s,[L,A,E,N,n,b])=>s+N*b*L/(E*A),0)*1000;
-  assert.ok(Math.abs(z-p.expected('z'))<1e-6);assert.ok(Math.abs(x-p.expected('x'))<1e-6);
+  assert.ok(Math.abs(sign*z-p.expected('z'))<1e-6);assert.ok(Math.abs(sign*x-p.expected('x'))<1e-6);
+  assert.ok(Math.abs(rows[0][4]-p.rows()[0].n)<1e-9);assert.ok(Math.abs(rows[0][5]-p.rows()[0].b)<1e-9);
   assert.ok(!p.csv().includes(','));
  }
 });
