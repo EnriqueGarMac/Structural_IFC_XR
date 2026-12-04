@@ -15,21 +15,17 @@ const finite=v=>Number.isFinite(v);
 // The result pages are composed as flowing blocks. No blank cover page and
 // no fixed per-stage screenshot pages. Headings and their opening text stay
 // together; table headers repeat only when the table genuinely needs a break.
-export async function buildPracticePDF(record,large,{interim=false,quality=.91,scale=1,logoURL=(import.meta.env?.BASE_URL??'./')+'etsie-logo.jpg'}={}){
+export async function buildPracticePDF(record,large,{interim=false,quality=.92,scale=2,logoURL=(import.meta.env?.BASE_URL??'./')+'etsie-logo.jpg'}={}){
  const en=getLanguage()==='en',bi=(es,english)=>en?english:es;
  const fmt=(n,d=3)=>finite(n)?Number(n.toFixed(d)).toLocaleString(languageLocale(),{maximumFractionDigits:d,useGrouping:false}):'—';
  const logo=await loadImage(logoURL).catch(()=>null);
  const pages=[];let canvas,c,y;
  const font=(size=26,bold=false)=>{c.font=(bold?'bold ':'')+size+'px '+REPORT_FONT;};
- const encode=()=>{
-  if(scale===1)return decode(canvas.toDataURL('image/jpeg',quality));
-  const smaller=document.createElement('canvas');smaller.width=Math.round(W*scale);smaller.height=Math.round(H*scale);
-  smaller.getContext('2d').drawImage(canvas,0,0,smaller.width,smaller.height);
-  return decode(smaller.toDataURL('image/jpeg',quality));
- };
+ const encode=()=>decode(canvas.toDataURL('image/jpeg',quality));
  function page(){
   if(canvas)pages.push(encode());
-  canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;c=keepCanvasTextLiteral(canvas.getContext('2d'));
+  canvas=document.createElement('canvas');canvas.width=Math.round(W*scale);canvas.height=Math.round(H*scale);c=keepCanvasTextLiteral(canvas.getContext('2d'));
+  c.scale(canvas.width/W,canvas.height/H);
   c.fillStyle='#fff';c.fillRect(0,0,W,H);c.textBaseline='alphabetic';c.textAlign='left';
   if(logo){const s=Math.min(465/logo.width,94/logo.height);c.drawImage(logo,M,26,logo.width*s,logo.height*s);}
   else{font(27,true);c.fillStyle=GRAY;c.fillText('ETSIE · UNIVERSIDAD DE GRANADA',M,65);}
@@ -111,7 +107,7 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.91,s
   const amp=selected.amplification;
   const caption=bi('Figura '+number+'. Configuración deformada del estado real. ','Figure '+number+'. Deformed configuration under actual loads. ')+
    (finite(amp)?bi('Factor gráfico de amplificación: ','Graphical amplification factor: ')+fmt(amp,1)+'.':bi('Desplazamientos amplificados para facilitar su visualización.','Displacements magnified for clarity.'));
-  await figure(selected.model??selected.view??selected.panel,caption,330);
+  await figure(selected.model??selected.panel??selected.view,caption,part==='I'?550:390);
  }
  const p=record.part1??{};
  page();
@@ -208,17 +204,16 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.91,s
     const entry=(record.evidence??[]).findLast(e=>(e.part??e.label?.split(' · ')[0])==='II'&&(e.stage??e.label?.split(' · ').at(-1))===stage);
     return {entry,title,stage};
    }).filter(({entry})=>entry&&(entry.view||entry.model||entry.panel));
-   if(captures.length){
-    const cellW=(CW-22)/2,cellH=350;ensure(cellH+20);const yy=y;
-    for(const [k,{entry,title}] of captures.entries()){
-     const xx=M+k*(cellW+22);
-     const url=entry.view||entry.model||entry.panel;
-     if(await picture(url,xx,yy,cellW,290)){
-      font(22,true);c.fillStyle=INK;c.fillText(title,xx,yy+316,cellW);
-      font(20);c.fillStyle=GRAY;c.fillText(entry.view?bi('Vista virtual del estudiante','Student virtual viewpoint'):entry.model?bi('Vista del modelo','Model view'):bi('Panel de la aplicación','Application panel'),xx,yy+340,cellW);
-     }
+   for(const {entry,title} of captures){
+    const url=entry.model??entry.panel??entry.view;
+    const source=entry.model?bi('Alzado del estado calculado','Elevation of the calculated load case'):
+      entry.panel?bi('Captura directa del panel','Direct application panel capture'):bi('Vista virtual del estudiante','Student virtual viewpoint');
+    const height=entry.model?382:entry.panel?690:400;
+    ensure(height+85);
+    font(26,true);c.fillStyle=INK;c.textAlign='center';c.fillText(title,M+CW/2,y+28,CW);c.textAlign='left';y+=36;
+    if(await picture(url,M,y,CW,height)){
+      y+=height+6;font(21);c.fillStyle=GRAY;c.textAlign='center';c.fillText(source,M+CW/2,y+25,CW);c.textAlign='left';y+=36;
     }
-    y=yy+cellH;
    }
   }
   const rows=large.rows();
@@ -248,20 +243,26 @@ export async function buildPracticePDF(record,large,{interim=false,quality=.91,s
   };
   const evidence=(record.evidence??[]).filter(entry=>{const stage=entry.stage??entry.label?.split(' · ').at(-1),part=entry.part??entry.label?.split(' · ')[0];return captions[stage]&&!(large?.real&&part==='II'&&['virtual','parameter'].includes(stage))&&(entry.view||entry.model||entry.panel);});
   if(evidence.length){
-   heading(bi('4. Registro gráfico de la práctica','4. Graphical record of the exercise'),{major:true,keep:440});
-   paragraph(bi('Capturas automáticas de los estados validados en StrucVerse. Se muestra la perspectiva virtual cuando está disponible y, en su defecto, la vista del modelo o del panel de la aplicación.','Automatic captures of the validated stages in StrucVerse. The virtual viewpoint is shown when available; otherwise, the model or application panel is shown.'),{size:24});
-   const cellW=(CW-22)/2,cellH=395;
-   for(let j=0;j<evidence.length;j+=2){
-    ensure(cellH);const rowY=y;
-    for(const [k,entry] of evidence.slice(j,j+2).entries()){
-     const stage=entry.stage??entry.label.split(' · ').at(-1),part=entry.part??entry.label.split(' · ')[0],method=entry.method;
-     const xx=M+k*(cellW+22),image=entry.view||entry.model||entry.panel;
-     if(!await picture(image,xx,rowY,cellW,330))continue;
-     const title=bi('Parte ','Part ')+part+' · '+bi(...captions[stage])+(stage==='displacement'&&method?' ('+(method==='PTV'?bi('PTV','PVW'):method)+')':'');
-     font(22,true);c.fillStyle=INK;c.fillText(title,xx,rowY+354,cellW);
-     font(20);c.fillStyle=GRAY;c.fillText(entry.view?bi('Vista virtual del estudiante','Student virtual viewpoint'):entry.model?bi('Vista del modelo','Model view'):bi('Panel de la aplicación','Application panel'),xx,rowY+378,cellW);
-    }
-    y=rowY+cellH;
+   heading(bi('4. Registro gráfico de la práctica','4. Graphical record of the exercise'),{major:true,keep:160});
+   paragraph(bi('Capturas directas de los paneles de StrucVerse tras cada validación, sin perspectiva ni fondo de realidad virtual. Las vistas del modelo se generan a partir de los estados calculados.','Direct captures of the StrucVerse panels after each validation, without perspective distortion or a virtual reality background. Model views are drawn from the calculated states.'),{size:24});
+   for(const entry of evidence){
+    const stage=entry.stage??entry.label.split(' · ').at(-1),part=entry.part??entry.label.split(' · ')[0],method=entry.method;
+    const title=bi('Parte ','Part ')+part+' · '+bi(...captions[stage])+(stage==='displacement'&&method?' ('+(method==='PTV'?bi('PTV','PVW'):method)+')':'');
+    const main=entry.panel??entry.model??entry.view;
+    const pair=Boolean(entry.panel&&entry.controls);
+    const height=pair?710:entry.panel?850:entry.model?410:400;
+    const cap=wrap(title,CW,24,true).length*32+12;
+    ensure(height+cap+44);
+    paragraph(title,{size:24,bold:true,gap:6});
+    const yy=y;
+    if(pair){
+     const cell=(CW-20)/2;
+     await picture(main,M,yy,cell,height);
+     await picture(entry.controls,M+cell+20,yy,cell,height);
+    }else await picture(main,M,yy,CW,height);
+    y=yy+height+6;font(21);c.fillStyle=GRAY;c.textAlign='center';
+    c.fillText(entry.panel?bi('Paneles de la aplicación tras la validación','Application panels after validation'):entry.model?bi('Alzado del estado calculado','Elevation of the calculated load case'):bi('Vista virtual del estudiante','Student virtual viewpoint'),M+CW/2,y+23,CW);
+    c.textAlign='left';y+=34;
    }
   }
   heading(bi('5. Ejercicios complementarios y entrega','5. Additional exercises and submission'),{major:true});
