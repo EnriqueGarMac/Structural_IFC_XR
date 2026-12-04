@@ -208,7 +208,11 @@ export class TrussExperience {
     const ev=this.energeticsVisual;
     const maxU=result.maxDisplacement_m;
     // Visual deformation only. Physical displacements remain unscaled.
-    const amp=this.previewOnly&&!ev?.guidedDeformed?0:
+    const guidedDeformed=Boolean(ev?.guidedDeformed);
+    // In a small VR model the physical displacement is sub-pixel. Use a
+    // clearly visible relative deformation only after successful validation.
+    const amp=this.previewOnly&&!guidedDeformed?0:guidedDeformed&&maxU>1e-12?
+      Math.min(1e6,.32/maxU)*this.ampFactor:
       (maxU>1e-12?Math.min(1200,.23/maxU):1)*this.ampFactor;
     this.deformationAmplification=amp;
     const moved=node=>{
@@ -230,19 +234,21 @@ export class TrussExperience {
         const t=Math.abs(this.mode==='stress'?bar.stress_MPa:bar.strain)/maxBar;
         color=new THREE.Color(color).lerp(new THREE.Color(0xa8b6ba),.45*(1-t)).getHex();
       }
-      if(this.previewOnly)color=COLORS.base;
+      if(this.previewOnly)color=guidedDeformed?0x55e4d7:COLORS.base;
       const section=this.model.bars.find(b=>b.id===bar.id);
       const area=section?.A_m2??this.model.A_m2??.006;
       const radius=Math.min(.18,Math.max(.025,Math.sqrt(area/Math.PI)*.9))*(ev?.thickness??1);
       const mesh=cylinderBetween(moved(na),moved(nb),bar.id===this.selectedBarId?radius*1.32:radius,
         bar.id===this.selectedBarId?COLORS.selected:color);
       mesh.userData={trussBarId:bar.id};
+      if(guidedDeformed){mesh.material.emissive.setHex(0x16786c);mesh.material.emissiveIntensity=.65;mesh.name='Deformada amplificada · '+bar.id;}
       // Reference configuration: a faint ghost behind the calculated deformation.
       // Keep it non-pickable so interaction always targets the deformed member.
       if((!this.previewOnly||ev?.guidedDeformed)&&ev?.bars!==false&&ev?.reference!==false&&this.ampFactor>0 && maxU>1e-12){
         const reference=cylinderBetween(na,nb,radius*.82,COLORS.base);
         reference.material.transparent=true;
-        reference.material.opacity=.14;
+        reference.material.opacity=guidedDeformed?.78:.14;
+        if(guidedDeformed){reference.material.color.setHex(0xb9c4cb);reference.material.emissive.setHex(0x53656e);reference.material.emissiveIntensity=.65;reference.name='Geometría original · referencia';}
         reference.material.depthWrite=false;
         reference.renderOrder=-1;
         this.root.add(reference);
@@ -307,6 +313,7 @@ export class TrussExperience {
     if(ev?.guidedAxes)drawGuidedAxes(this.root,this.model);
     if(ev?.guidedDiagram)drawGuidedAxials(this.root,result,this.nodeMap,this.palette,{labels:ev.labels!==false});
     if(ev?.loads!==false&&ev?.guided){
+      if(ev.originalLoads&&this.model.originalLoads)drawOriginalEnergyLoads(this.root,this.model,{labels:ev.labels});
       // Loads remain global-direction forces, but their points of application
       // must follow the exact displayed (possibly amplified) node positions.
       const displayedNodes=amp===0?this.nodeMap:new Map(this.model.nodes.map(node=>[node.id,{...node,...moved(node)}]));
