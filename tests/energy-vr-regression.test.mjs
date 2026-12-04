@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {EnergeticsGuided} from '../src/energetics-guided.mjs';
+import {ENERGETICS_SMALL} from '../src/energetics-practice.mjs';
+import {TrussExperience} from '../src/truss-experience.js';
+import {StructuralXRControls} from '../src/xr-controls.js';
+import {FootbridgePractice} from '../src/footbridge-energetics.mjs';
+test('manual VR model shows the given loads before equivalent loads are entered',()=>{
+ const g=new EnergeticsGuided(),lesson=new TrussExperience({contentRoot:new THREE.Group()});
+ lesson.active=true;lesson.previewOnly=true;lesson.ampFactor=0;
+ lesson.setModel(ENERGETICS_SMALL,{loads:g.visualLoads(),energeticsVisual:{...g.visualState(),loads:true}});
+ assert.equal(lesson.loads.length,0);
+ assert.equal(lesson.root.children.filter(x=>x.userData.energyLoadKind==='distributed').length,13);
+ assert.equal(lesson.root.children.filter(x=>x.userData.energyLoadKind==='point').length,2);
+ g.completeCurrentStage();lesson.energeticsVisual=g.visualState();lesson.loads=g.visualLoads();lesson.calculate();
+ assert.equal(lesson.root.children.filter(x=>x.userData.energyLoadKind).length,0);
+ assert.ok(lesson.root.getObjectByName('Cargas nodales introducidas').children.length>0);
+});
+test('validated PTV deformation is visibly amplified and keeps original reference',()=>{
+ const g=new EnergeticsGuided(),lesson=new TrussExperience({contentRoot:new THREE.Group()});
+ g.completeCurrentStage();g.completeCurrentStage();g.next();
+ g.completeCurrentStage();g.completeCurrentStage();g.completeCurrentStage();
+ assert.equal(g.stage,'objectiveReview');
+ lesson.active=true;lesson.previewOnly=true;lesson.ampFactor=g.amplification;
+ lesson.setModel(ENERGETICS_SMALL,{loads:g.visualLoads(),energeticsVisual:{...g.visualState(),loads:true,bars:true,reference:true}});
+ assert.ok(lesson.deformationAmplification*lesson.result.maxDisplacement_m>.5);
+ assert.equal(lesson.root.children.filter(x=>x.name.startsWith('Deformada amplificada')).length,6);
+ assert.equal(lesson.root.children.filter(x=>x.name==='Geometría original · referencia').length,6);
+});
+test('teacher shortcut and normal continuation both request the intermediate mail before advancing',()=>{
+ const p=new FootbridgePractice();
+ while(p.stage!=='parameterReview')assert.ok(p.teacherPass());
+ assert.ok(p.tablesReady);
+ const sent=[];
+ const ctx={app:{teacherMode:{enabled:true}},page:'ptv',ptvIntro:false,ptvQuiz:{part:2,done:false},largePractice:p,practiceRecord:{email:'grupo@gmail.com'},requestEnergyMail:k=>sent.push(k)};
+ ctx.command=StructuralXRControls.prototype.command.bind(ctx);
+ ctx.command('ptv-teacher-skip');
+ assert.equal(p.stage,'parameterReview');assert.deepEqual(sent,['tables']);
+ ctx.command('large-continue');
+ assert.equal(p.stage,'parameterReview');assert.deepEqual(sent,['tables','tables']);
+});

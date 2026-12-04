@@ -36,7 +36,16 @@ export function drawOriginalEnergyLoads(group,model,{labels=true}={}){
     const direction=new THREE.Vector3(a.fx,0,a.fz).normalize();
     const tip=new THREE.Vector3(a.x,0,a.z);
     const origin=tip.clone().addScaledVector(direction,-a.length);
-    const arrow=new THREE.ArrowHelper(direction,origin,a.length,0xef8659,.18,.09);
+    // Solid, unlit arrows remain visible on small Quest models. Offset the
+    // statement loads slightly from the entered equivalent nodal arrows.
+    const arrow=new THREE.Group(),head=Math.min(.21,a.length*.35),shaft=a.length-head;
+    const material=new THREE.MeshBasicMaterial({color:0xffcb65,depthTest:false,depthWrite:false,transparent:true});
+    const rod=new THREE.Mesh(new THREE.CylinderGeometry(.032,.032,shaft,8),material);
+    rod.position.y=shaft/2;rod.renderOrder=12000;
+    const cone=new THREE.Mesh(new THREE.ConeGeometry(.10,head,10),material.clone());
+    cone.position.y=shaft+head/2;cone.renderOrder=12000;
+    arrow.add(rod,cone);arrow.position.copy(origin);arrow.position.y=.12;
+    arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction);
     arrow.userData.energyLoadKind=a.kind;group.add(arrow);
     if(labels&&a.label){
       const offset=a.kind==='distributed'?new THREE.Vector3(-.72,0,.32):new THREE.Vector3(.55,0,.48);

@@ -200,7 +200,7 @@ export class EnergeticsGuided{
     }
     return cloneLoads(model.loads);
   }
-  visualState(){return {originalLoads:false,guided:true,guidedAxes:true,guidedSelectedNode:this.loading?this.node:null,
+  visualState(){return {originalLoads:this.stage==='loads',guided:true,guidedAxes:true,guidedSelectedNode:this.loading?this.node:null,
     guidedParameter:this.isCastigliano&&!this.review?this.parameter:null,
     guidedDiagram:this.review&&this.diagram,guidedDeformed:this.canDeform&&this.view==='real'&&this.deformed,
     guidedLoadLabels:true};}

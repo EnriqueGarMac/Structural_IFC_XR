@@ -1014,6 +1014,9 @@ export class StructuralXRControls {
       });
       btn('large-prev','‹',38,935,126,48,false,at>0);txt('Página '+(at+1)+' / '+pages,385,959,20,'#d7e9ef','center');btn('large-next-page','›',606,935,124,48,false,at+1<pages);
       const correct=real||(virtual?p.virtual.correct:p.param.correct);
+      if(!real&&!virtual&&correct&&p.tablesReady){
+        txt(registeredMail(this.practiceRecord)?(mailAlreadySent(this.practiceRecord,'tables')?'Tablas enviadas al grupo.':'Se enviarán las tablas al correo registrado.'):'SIN CORREO REGISTRADO · no se enviarán tablas.',38,913,18,'#f5d899');
+      }
       btn('large-continue',!correct?'REPETIR ELECCIÓN':real?'PREPARAR PTV':virtual?'PREPARAR CASTIGLIANO':this.mailBusy?'ENVIANDO TABLAS…':tablesGate(this.practiceRecord,p)?'ENVIAR TABLAS Y CALCULAR EN EXCEL':'CALCULAR EN EXCEL',38,990,692,60,true,!this.mailBusy);
     }else if(p.stage==='answerZ'||p.stage==='answerX'){
       const z=p.stage==='answerZ';
@@ -1194,10 +1197,15 @@ export class StructuralXRControls {
   syncGuidedVisual(){
     const g=this.energyGuide,lesson=this.app.trussExperience;
     if(!g||!lesson?.active||!lesson.energeticsVisual)return;
-    Object.assign(lesson.energeticsVisual,g.visualState());
+    const ev=lesson.energeticsVisual,visual=g.visualState();
+    // Restore visibility on a new exercise stage, or when activating a
+    // validated deformation. Preserve manual layer toggles otherwise.
+    if(ev.guidedStage!==g.stage){ev.loads=true;ev.nodes=true;ev.bars=true;}
+    if(visual.guidedDeformed&&!ev.guidedDeformed){ev.bars=true;ev.reference=true;ev.loads=true;}
+    Object.assign(ev,visual,{guidedStage:g.stage});
     lesson.selectedNode=g.loading?g.node:null;lesson.selectedBarId=null;
-    if(g.loading){lesson.energeticsVisual.loads=true;lesson.energeticsVisual.nodes=true;}
-    lesson.previewOnly=true;lesson.ampFactor=g.deformed?g.amplification:0;
+    if(g.loading){ev.loads=true;ev.nodes=true;}
+    lesson.previewOnly=true;lesson.mode=visual.guidedDeformed?'displacement':'axial';lesson.ampFactor=visual.guidedDeformed?g.amplification:0;
     lesson.loads=g.visualLoads();lesson.calculate();
     if(!g.canInspectNodes)this.energyNodeProbe?.clear();
     recordPart1(this.practiceRecord,g);
@@ -1361,7 +1369,14 @@ export class StructuralXRControls {
       if(this.ptvQuiz.part===1){
         if(this.energyGuide.review)this.command('guide-next');
         else {const stage=this.energyGuide.stage;if(this.energyGuide.completeCurrentStage()){this.syncGuidedVisual();this.captureEnergy('I · '+stage);}}
-      }else if(this.largePractice){const p=this.largePractice,stage=p.stage;if(p.teacherPass()){this.syncLargeVisual();if(!stage.endsWith('Review'))this.captureEnergy('II · '+stage);}}
+      }else if(this.largePractice){
+        const p=this.largePractice,stage=p.stage;
+        if(this.mailBusy)return;
+        // Teacher mode must use the exact same mail gate as the normal
+        // continuation button, otherwise the first email can be skipped.
+        if(stage==='parameterReview'){this.command('large-continue');return;}
+        if(p.teacherPass()){this.syncLargeVisual();if(!stage.endsWith('Review'))this.captureEnergy('II · '+stage);}
+      }
     }
     else if(id==='ptv-begin'){this.ptvIntro=false;}
     else if(id==='ptv-statement'){this.ptvIntro=true;if(this.energyGuide)this.energyGuide.calculator=false;}
@@ -1375,7 +1390,10 @@ export class StructuralXRControls {
       else if(id==='large-continue'){
         if(this.mailBusy)return;
         if(tablesGate(this.practiceRecord,p))this.requestEnergyMail('tables');
-        else if(p.next())this.syncLargeVisual();
+        else if(p.next()){
+          this.syncLargeVisual();
+          if(p.stage==='answerZ'&&!registeredMail(this.practiceRecord))p.feedback='Sin correo registrado. Las tablas no se han enviado.';
+        }
       }
       else if(id==='large-prev')p.page=Math.max(0,p.page-1);
       else if(id==='large-next-page')p.page=Math.min(Math.ceil(FOOTBRIDGE.bars.length/7)-1,p.page+1);
