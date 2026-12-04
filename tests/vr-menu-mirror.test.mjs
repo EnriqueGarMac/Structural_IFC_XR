@@ -6,8 +6,8 @@ import {cleanSceneState,cleanPose} from '../src/vr-spectator.js';
 import {ENERGETICS_SMALL} from '../src/energetics-practice.mjs';
 const image='data:image/webp;base64,AAAA';
 test('menu sharing is allowlisted; registration and credentials stay local',()=>{
- for(const page of ['ptv','results','layers','placement','teaching','main','truss'])assert.ok(shareableMenuPage(page));
- for(const page of ['energy-group','teacher-login','energy-mail-code','energy-mail-sent','unknown',null])assert.equal(shareableMenuPage(page),false);
+ for(const page of ['ptv','results','layers','placement','teaching','main','truss','energy-mail-sent'])assert.ok(shareableMenuPage(page));
+ for(const page of ['energy-group','teacher-login','energy-mail-code','unknown',null])assert.equal(shareableMenuPage(page),false);
  const capture=new MenuCapture();
  capture.page='ptv';capture.images=[{rev:1,image},null];
  const app={isXR:true,xrControls:{session:{},panel:{visible:true},page:'energy-group',spectatorPaintedPage:'energy-group'}};

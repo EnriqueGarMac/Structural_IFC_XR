@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import {validGroup} from './footbridge-energetics.mjs';
 import {ENERGETICS_SMALL} from './energetics-practice.mjs';
 import {solvedStateImage} from './practice-state-figure.mjs';
-import {MAIL_MAX_BYTES,smallPracticeCSV,smallTablesReady,sendPracticeAttachments} from './practice-mail.mjs';
+import {smallPracticeCSV,smallTablesReady,sendPracticeAttachments} from './practice-mail.mjs';
+import {fitMailPDF,markMailSent,mailAlreadySent} from './practice-mail-flow.mjs';
 const $=id=>document.getElementById(id);
 export function newPracticeRecord(names,email,teacher=false,group=''){return {group,names:names.map(n=>n.trim()).filter(Boolean),email:email.trim(),started:new Date().toISOString(),teacher,part1:{},evidence:[],deformedViews:{}};}
 export function recordPart1(record,g){
@@ -109,11 +110,7 @@ export async function sendEnergeticsMail(record,large,{code,kind='report'}={}){
   if(!large?.done||!large.tablesReady||!smallTablesReady(ENERGETICS_SMALL,record))throw Error('Completa las dos partes de la práctica para enviar el guion final.');
   files.axials=csvBlob(large.csv());files.nodes=csvBlob(large.nodalCSV());files.small=csvBlob(smallPracticeCSV(ENERGETICS_SMALL,record));
   const other=Object.values(files).reduce((n,b)=>n+(b?.size??0),0);
-  for(const [quality,scale] of [[.88,2],[.82,1.5],[.74,1.5],[.74,1.25],[.64,1.25]]){
-   files.pdf=await buildPracticePDF(record,large,{quality,scale});
-   if(files.pdf.size+other<=MAIL_MAX_BYTES)break;
-  }
-  if(files.pdf.size+other>MAIL_MAX_BYTES)throw Error('El guion de alta resolución supera el límite de correo. Descárgalo localmente desde el navegador y adjúntalo al correo.');
+  files.pdf=await fitMailPDF(options=>buildPracticePDF(record,large,options),other);
  }
  return sendPracticeAttachments({email:record.email,code,files});
 }
@@ -135,7 +132,7 @@ export function setupEnergeticsReport(app){
    pdf=await buildPracticePDF(current,large,{interim:!large?.done});
    if(large?.tablesReady)csv=new Blob([large.csv()],{type:'text/csv;charset=utf-8'});
    if(large?.done)nodes=new Blob([large.nodalCSV()],{type:'text/csv;charset=utf-8'});
-   $('energy-pdf-download').disabled=false;$('energy-csv-download').disabled=!csv;$('energy-nodes-download').disabled=!nodes;$('energy-mail').disabled=!current.email||current.email.endsWith('.invalid')||!large?.done;$('energy-mail-tables').disabled=!current.email||current.email.endsWith('.invalid')||!large?.tablesReady;
+   $('energy-pdf-download').disabled=false;$('energy-csv-download').disabled=!csv;$('energy-nodes-download').disabled=!nodes;$('energy-mail').disabled=!current.email||current.email.endsWith('.invalid')||!large?.done||mailAlreadySent(current,'report');$('energy-mail-tables').disabled=!current.email||current.email.endsWith('.invalid')||!large?.tablesReady||mailAlreadySent(current,'tables');
    const files=[new File([pdf],'StrucVerse_guion.pdf',{type:'application/pdf'}),...(csv?[new File([csv],'StrucVerse_axiles.csv',{type:'text/csv'})]:[]),...(nodes?[new File([nodes],'StrucVerse_nudos.csv',{type:'text/csv'})]:[])];
    $('energy-share').disabled=!navigator.canShare?.({files});
    status.textContent=current.email?'Documento preparado. Puedes enviar los archivos directamente o descargarlos.':'Documento preparado. Sin correo registrado: descarga local.';
@@ -149,13 +146,14 @@ export function setupEnergeticsReport(app){
  $('energy-nodes-download').addEventListener('click',()=>{if(nodes)download(nodes,'StrucVerse_nudos.csv');});
  const sendFromDialog=async kind=>{
   if(!current?.email)return;
+  if(mailAlreadySent(current,kind)){status.textContent='Este correo ya se ha enviado correctamente.';return;}
   const code=$('energy-class-code').value.trim()||app.xrControls.mailCode||'';
   if(!code){status.textContent='Introduce el código de clase para enviar.';return;}
   const buttons=[$('energy-mail'),$('energy-mail-tables')];buttons.forEach(b=>b.disabled=true);
   status.textContent='Enviando…';
-  try{await sendEnergeticsMail(current,app.xrControls.largePractice,{code,kind});app.xrControls.mailCode=code;status.textContent=kind==='tables'?'Tablas enviadas. Abre Gmail en el PC (revisa también el correo no deseado), importa el CSV en Excel y calcula los desplazamientos antes de volver a StrucVerse.':'Correo enviado correctamente. Si no lo encuentras en tu bandeja de entrada, revisa la carpeta de correo no deseado.';$('energy-class-code').value='';if(kind==='tables')window.alert(translate(status.textContent));}
+  try{await sendEnergeticsMail(current,app.xrControls.largePractice,{code,kind});app.xrControls.mailCode=code;markMailSent(current,kind);if(kind==='tables')app.xrControls.completeTablesMail?.();status.textContent=kind==='tables'?'Tablas enviadas. Abre Gmail en el PC (revisa también el correo no deseado), importa el CSV en Excel y calcula los desplazamientos antes de volver a StrucVerse.':'Correo enviado correctamente. Si no lo encuentras en tu bandeja de entrada, revisa la carpeta de correo no deseado.';$('energy-class-code').value='';if(kind==='tables')window.alert(translate(status.textContent));}
   catch(e){status.textContent=e.message;if(e.status===401){app.xrControls.mailCode='';$('energy-class-code').value='';}}
-  finally{buttons[0].disabled=!app.xrControls.largePractice?.done;buttons[1].disabled=!app.xrControls.largePractice?.tablesReady;}
+  finally{buttons[0].disabled=!app.xrControls.largePractice?.done||mailAlreadySent(current,'report');buttons[1].disabled=!app.xrControls.largePractice?.tablesReady||mailAlreadySent(current,'tables');}
  };
  $('energy-mail-test').addEventListener('click',async()=>{
   if(!app.teacherMode?.enabled||!current?.email||current.email.endsWith('.invalid'))return;
