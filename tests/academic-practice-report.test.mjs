@@ -14,7 +14,7 @@ test('academic report flows on A4, contains both statements and only requested d
  globalThis.document={documentElement:{},createElement(){
   const target={width:0,height:0};
   const c={font:'26px Arial',fillText(v,x,y){drawn.push({v:String(v),y,x});},measureText(v){return {width:String(v).length*(parseInt(this.font.match(/\d+px/)?.[0]??'26')*.45)};}};
-  for(const k of ['fillRect','drawImage','save','restore','beginPath','moveTo','lineTo','stroke','fill','arc','closePath','scale'])c[k]=()=>{};
+  for(const k of ['fillRect','drawImage','save','restore','beginPath','moveTo','lineTo','stroke','fill','arc','closePath','scale','setLineDash'])c[k]=()=>{};
   target.getContext=()=>c;target.toDataURL=(type)=>{if(target.width===2480&&target.height===3508)pages.push(drawn.length);return 'data:image/jpeg;base64,/9j/2Q==';};return target;
  }};
  try{
@@ -29,7 +29,9 @@ test('academic report flows on A4, contains both statements and only requested d
    assert.doesNotMatch(text,/IMIS-Lab|IMIS.lab|Clapeyron/i);
    assert.match(text,/enriquegm@ugr\.es/);
    assert.match(text,lang==='es'?/conservación de la energía/:/conservation of energy/);
-   assert.match(text,lang==='es'?/Registro gráfico de la práctica/:/Graphical record of the exercise/);
+   assert.doesNotMatch(text,/Registro gráfico de la práctica|Graphical record of the exercise|Capturas directas|Direct captures/);
+   assert.match(text,lang==='es'?/Tracción \(\+\)/:/Tension \(\+\)/);
+   assert.match(text,lang==='es'?/Configuración deformada del estado real/:/Deformed shape under actual loads/);
    assert.match(text,/U10/);assert.match(text,/B41/);
    assert.equal(HOMEWORK.length,4);assert.equal(HOMEWORK_EN.length,4);
    assert.match(text,lang==='es'?/Proyecto de Innovación Docente/:/Teaching Innovation Project/);
@@ -40,8 +42,8 @@ test('academic report flows on A4, contains both statements and only requested d
    assert.match(text,lang==='es'?/Se pide/:/Required/);
    assert.match(text,/Nᵢ\(P\) = aᵢ \+ bᵢ · P/);
    assert.match(text,/N\(P₀\) \(kN\)/);
-   assert.match(text,lang==='es'?/PTV · Estado virtual/:/PVW · Virtual load case/);
-   assert.match(text,lang==='es'?/Castigliano · Estado paramétrico/:/Castigliano · Parametric load case/);
+   assert.match(text,lang==='es'?/Estado virtual del PTV/:/PVW virtual load case/);
+   assert.match(text,lang==='es'?/Estado paramétrico de Castigliano/:/Castigliano parametric load case/);
    assert.match(text,/u_z\(L05\) =/);
    assert.match(text,/uₓ\(U03\) =/);
    assert.doesNotMatch(text,/ux \(mm\).*uz \(mm\)/i);
@@ -51,14 +53,14 @@ test('academic report flows on A4, contains both statements and only requested d
  }finally{setLanguage('es',{persist:false});globalThis.document=realDocument;globalThis.Image=realImage;}
 });
 
-test('validated stages retain direct application panels without oblique XR readback',()=>{
+test('validated stages no longer retain menu images or oblique XR readbacks',()=>{
  const record=newPracticeRecord(['Ana Pérez'],'ana@gmail.com',true,'B');
  const queue=[],menu={practiceRecord:record,app:{},energyGuide:{objective:{method:'PTV'},canDeform:false},repaint(){},canvas:{toDataURL:()=> 'data:image/jpeg;base64,/9j/2Q=='},queueStudentView:item=>queue.push(item)};
  capturePracticeEvidence(menu,'I · realAxials');
  capturePracticeEvidence(menu,'I · PTV · realAxials');
  assert.equal(record.evidence.length,1);
  assert.equal(record.evidence[0].stage,'realAxials');
- assert.ok(record.evidence[0].panel);
+ assert.equal(record.evidence[0].panel,undefined);
  assert.equal(queue.length,0);
  menu.energyGuide.canDeform=true;capturePracticeEvidence(menu,'I · displacement');
  assert.equal(record.evidence.length,2);
