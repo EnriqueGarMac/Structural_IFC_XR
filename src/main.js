@@ -11,6 +11,7 @@ import { StructuralScene } from './scene.js';
 import {setupPerformanceBenchmark} from './performance-benchmark-ui.js';
 import {setupQuestDesktopPreview} from './quest-desktop-preview-ui.js';
 import {setupTeacherMode} from './teacher-mode-ui.js';
+import {setupVRSpectator} from './vr-spectator.js';
 import {setupEnergeticsReport} from './energetics-report.js';
 import { readIFC } from './ifc-loader.js';
 import { demoGeometry, demoResults, buildingTeaching } from './demo.js';
@@ -561,6 +562,7 @@ inspectionButton.addEventListener('click',()=>{
   if(app.xrControls)app.xrControls.dirty=true;
 });
 app.renderer.domElement.addEventListener('pointermove',event=>{
+  if(app.vrSpectator?.watching)return;
   if(!app.isXR&&app.teachingAnalysis?.active&&
       ['forces','reactions'].includes($('analysis-view').value)){
     const rect=app.renderer.domElement.getBoundingClientRect();
@@ -689,6 +691,7 @@ app.renderer.domElement.addEventListener('pointerleave',()=>{
   app.nodeProbe?.hideXRHover();
 });
 app.renderer.domElement.addEventListener('pointerup',event=>{
+  if(app.vrSpectator?.watching)return;
   if(app.isXR||!app.pickStart||
     Math.hypot(app.pickStart.x-event.clientX,app.pickStart.y-event.clientY)>4)return;
   const rect=app.renderer.domElement.getBoundingClientRect();
@@ -893,3 +896,4 @@ for(const [name,buttonId,cardId] of [
     'Para usar realidad virtual o mixta, abre la aplicación en Quest Browser';
 })();
 showDemo('frame');
+setupVRSpectator(app);

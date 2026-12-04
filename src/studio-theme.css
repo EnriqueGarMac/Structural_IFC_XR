@@ -705,3 +705,44 @@ select:focus-visible,.offset-inputs input:focus-visible{border-color:#267a86}
 @media(max-width:700px){.teacher-mode-button{font-size:10px;padding:6px}.topbar:has(.teacher-mode-button) .top-status{display:none}}
 
 #energy-registration-dialog{max-height:calc(100vh - 60px);overflow:auto}#energy-register-error{color:#a5362d;min-height:20px}.energy-report-actions{display:grid;gap:8px}.teacher-mode-button[hidden]{display:none}
+
+/* Read-only companion view. Keep the existing single Three.js renderer. */
+.vr-spectator-panel{
+  position:fixed;top:64px;right:14px;z-index:2000;width:min(370px,calc(100vw - 28px));
+  padding:16px;display:grid;gap:10px;background:#102633;color:#e8f4f4;
+  border:1px solid #477785;border-radius:12px;box-shadow:0 12px 40px #0007;
+  max-height:calc(100dvh - 82px);overflow:auto;font-size:13px;
+}
+.vr-spectator-panel[hidden],.vr-spectator-panel [hidden],.vr-spectator-overlay[hidden]{display:none!important}
+.vr-spectator-panel p{margin:0;line-height:1.45;color:#bfd6d9}
+.vr-spectator-panel label{display:grid;gap:5px;font-size:12px}
+.vr-spectator-panel input{
+  width:100%;padding:9px;border:1px solid #477785;border-radius:7px;
+  background:#081924;color:#f2ffff;min-width:0;font:inherit;
+}
+.vr-spectator-panel button,.vr-spectator-overlay button{
+  border:1px solid #477785;border-radius:8px;padding:10px;
+  background:#183946;color:#e7f6f7;font-size:12px;font-weight:650;
+}
+.vr-spectator-panel button:disabled{opacity:.5;cursor:default}
+.vr-spectator-overlay{
+  position:absolute;z-index:10;left:12px;right:12px;top:max(12px,env(safe-area-inset-top));
+  display:grid;gap:8px;padding:12px;max-width:460px;margin:0 auto;
+  border:1px solid #477785;border-radius:12px;background:#102633eb;color:#e8f4f4;
+}
+.vr-spectator-overlay span{font-size:12px;color:#b9d1d6}
+.vr-spectator-overlay div{display:flex;flex-wrap:wrap;gap:6px}
+.vr-spectator-overlay button[aria-pressed=true]{background:#246d72;border-color:#95d8d1}
+body.vr-spectator-watching{overflow:hidden}
+body.vr-spectator-watching .app{height:100dvh;min-height:0;overflow:hidden}
+body.vr-spectator-watching #stage{
+  position:fixed!important;inset:0!important;z-index:1500;min-height:0;width:100vw;height:100dvh;
+}
+body.vr-spectator-watching #stage > :not(#canvas-wrap):not(.vr-spectator-overlay){display:none!important}
+body.vr-spectator-watching #stage #canvas-wrap{inset:0!important}
+body.vr-spectator-watching .panel,body.vr-spectator-watching .topbar,
+body.vr-spectator-watching .footer-metrics{visibility:hidden}
+@media(max-width:700px){
+  #vr-spectator-open{white-space:nowrap;letter-spacing:0;font-size:10px}
+  .topbar:has(#vr-spectator-open){flex-wrap:wrap;gap:4px;padding-block:6px}
+}
