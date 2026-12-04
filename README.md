@@ -79,7 +79,7 @@ Abre la URL habitual de StrucVerse y pulsa **Modo profesor** en la barra superio
 
 ### Compartir la vista VR durante la práctica de métodos energéticos
 
-1. En el PC, pulsa **Compartir VR → Crear sala desde PC**. Aparecen dos QR reales: **Vincular gafas VR** y **Espectadores**. Mantén abierta la pestaña del PC durante la práctica.
+1. En el PC, pulsa **Compartir VR → Crear sala desde PC**. Aparecen dos QR grandes, separados verticalmente: **QR 1 · SOLO GAFAS VR** y **QR 2 · SOLO MÓVILES**. Pulsa **Ampliar QR de gafas** o **Ampliar QR de espectadores** para mostrar únicamente el código elegido a pantalla completa. Pulsa **Volver a la sala** o Esc para regresar. Mantén abierta la pestaña del PC durante la práctica.
 2. En las Quest, utiliza el lector de QR del sistema (si está disponible) para abrir el enlace privado en Quest Browser. La aplicación se vincula automáticamente a la sala. Pulsa **Ocultar**, abre la práctica y activa VR mediante el botón correspondiente. Si no puedes escanear el QR, abre el enlace privado manualmente.
 3. Los otros tres integrantes escanean el QR de espectadores con la cámara del móvil. También pueden introducir el código de sala en **Compartir VR → Unirme como espectador**. No necesitan una cuenta de Meta.
 4. **Seguir vista VR** reproduce la posición y orientación del visor respecto a la celosía. **Exploración libre** permite orbitar y ampliar el modelo sin alterar el ejercicio. El anfitrión puede pulsar **Ver desde este PC** y regresar al panel sin cerrar la sala.
