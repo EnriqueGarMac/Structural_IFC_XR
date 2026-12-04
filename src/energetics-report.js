@@ -4,6 +4,7 @@ export {buildPracticePDF};
 import * as THREE from 'three';
 import {validGroup} from './footbridge-energetics.mjs';
 import {ENERGETICS_SMALL} from './energetics-practice.mjs';
+import {solvedStateImage} from './practice-state-figure.mjs';
 import {MAIL_MAX_BYTES,smallPracticeCSV,smallTablesReady,sendPracticeAttachments} from './practice-mail.mjs';
 const $=id=>document.getElementById(id);
 export function newPracticeRecord(names,email,teacher=false,group=''){return {group,names:names.map(n=>n.trim()).filter(Boolean),email:email.trim(),started:new Date().toISOString(),teacher,part1:{},evidence:[],deformedViews:{}};}
@@ -12,31 +13,15 @@ export function recordPart1(record,g){
  record.part1={stage:g.stage,realLoads:structuredClone(g.realLoads),realAxials:{...g.realAxials},virtualAxials:record.part1.virtualAxials??{},castAxials:{...g.castAxials},displacements:{...g.displacements},parameter:g.parameter?{...g.parameter}:null};
  if(!g.isCastigliano)record.part1.virtualAxials={...g.virtualAxials};
 }
-// Capture the actual rendered XR panel canvases, not fabricated UI images.
-// Also render the current structural model with a fixed orthographic camera;
-// this is a model snapshot (not the user's real-world passthrough camera).
+// Use the current solved analytical state for a print-friendly elevation.
+// Native XR panel canvases are retained separately as actual UI evidence.
 function modelCapture(app){
- const lesson=app.trussExperience;if(!lesson?.active)return null;
- const renderer=app.renderer;if(!renderer?.isWebGLRenderer)return null;
- const target=new THREE.WebGLRenderTarget(1000,460);
- const oldTarget=renderer.getRenderTarget(),oldXR=renderer.xr.enabled;
- const oldViewport=renderer.getViewport(new THREE.Vector4()),oldScissor=renderer.getScissor(new THREE.Vector4()),oldTest=renderer.getScissorTest();
- const oldColor=renderer.getClearColor(new THREE.Color()),oldAlpha=renderer.getClearAlpha(),oldAuto=renderer.autoClear;
- try{
-  const scene=new THREE.Scene();scene.background=new THREE.Color(0x102b39);
-  const group=lesson.root.clone(true);group.position.set(0,0,0);group.quaternion.identity();group.scale.setScalar(1);group.visible=true;
-  scene.add(group);scene.add(new THREE.HemisphereLight(0xffffff,0x829aa4,2));
-  const box=new THREE.Box3().setFromObject(group),center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3());
-  const aspect=1000/460,h=Math.max(size.z*1.35,size.x/aspect*1.2,1);
-  const camera=new THREE.OrthographicCamera(-h*aspect/2,h*aspect/2,h/2,-h/2,.01,1000);
-  camera.up.set(0,0,1);camera.position.copy(center).add(new THREE.Vector3(0,-Math.max(size.x,size.z,1)*2,0));camera.lookAt(center);camera.updateMatrixWorld(true);
-  renderer.xr.enabled=false;renderer.setRenderTarget(target);renderer.setViewport(0,0,1000,460);renderer.setScissorTest(false);renderer.autoClear=true;
-  renderer.render(scene,camera);
-  const raw=new Uint8Array(1000*460*4);renderer.readRenderTargetPixels(target,0,0,1000,460,raw);
-  const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=460;const ctx=canvas.getContext('2d'),im=ctx.createImageData(1000,460);
-  for(let y=0;y<460;y++)im.data.set(raw.subarray((459-y)*4000,(460-y)*4000),y*4000);
-  ctx.putImageData(im,0,0);return canvas.toDataURL('image/jpeg',.84);
- }catch{return null;}finally{renderer.setRenderTarget(oldTarget);renderer.setViewport(oldViewport);renderer.setScissor(oldScissor);renderer.setScissorTest(oldTest);renderer.setClearColor(oldColor,oldAlpha);renderer.autoClear=oldAuto;renderer.xr.enabled=oldXR;target.dispose();}
+ const lesson=app.trussExperience;if(!lesson?.active||!lesson.result)return null;
+ try{return solvedStateImage(lesson.model,lesson.result,lesson.loads,{
+   amplification:lesson.deformationAmplification??0,
+   parameter:lesson.energeticsVisual?.guidedParameter??null,
+   showAxials:!!lesson.energeticsVisual?.guidedDiagram
+ });}catch{return null;}
 }
 // Render a single eye's virtual view into a separate target. The compositor's
 // real-world passthrough layer is not available in standard WebXR.
@@ -69,6 +54,26 @@ export function captureStudentView(app){
   renderer.setClearColor(oldColor,oldAlpha);renderer.autoClear=oldAuto;renderer.xr.enabled=oldXR;target.dispose();
  }
 }
+// Render the same menu drawing routine at twice its native resolution on
+// temporary canvases. No change to live XR texture size or controller hit areas.
+export function captureReportPanels(menu){
+ const native=()=>({panel:menu.canvas?.toDataURL('image/png')??null,
+   controls:menu.practicePanel?.visible?menu.practiceCanvas?.toDataURL('image/png')??null:null});
+ if(!menu.ctx||!menu.canvas?.width||typeof document==='undefined')return native();
+ const live={ctx:menu.ctx,practiceCtx:menu.practiceCtx,hits:menu.hits,practiceHits:menu.practiceHits,dirty:menu.dirty};
+ try{
+  const make=source=>{
+   const canvas=document.createElement('canvas');canvas.width=2*source.width;canvas.height=2*source.height;
+   const ctx=canvas.getContext('2d');ctx.scale(2,2);return {canvas,ctx};
+  };
+  const main=make(menu.canvas),other=menu.practiceCanvas?make(menu.practiceCanvas):null;
+  menu.ctx=main.ctx;if(other)menu.practiceCtx=other.ctx;
+  menu.repaint();
+  return {panel:main.canvas.toDataURL('image/png'),
+    controls:other&&menu.practicePanel?.visible?other.canvas.toDataURL('image/png'):null};
+ }catch{return native();}
+ finally{Object.assign(menu,live);}
+}
 // Retain the actual validated stages and a separate deformation snapshot.
 export function capturePracticeEvidence(menu,label){
  const record=menu.practiceRecord;if(!record)return;
@@ -83,16 +88,15 @@ export function capturePracticeEvidence(menu,label){
  try{
   menu.repaint();
   const entry={label:key,part,stage,method,model:modelCapture(menu.app),amplification:menu.app.trussExperience?.deformationAmplification};
-  // This immediate panel image is a fallback if the XR compositor cannot
-  // be re-rendered. It is never described as a camera/passthrough image.
-  try{entry.panel=menu.canvas?.toDataURL('image/jpeg',.84)??null;}catch{}
+  // Full-resolution, direct screenshots of the rendered menu surfaces, not an
+  // oblique view of the menus from the headset.
+  try{Object.assign(entry,captureReportPanels(menu));}catch{}
   const evidence=record.evidence??=[];
   const old=evidence.findIndex(v=>v.label===key);
   if(old>=0)evidence[old]=entry;else if(evidence.length<20)evidence.push(entry);
   if(deformed)(record.deformedViews??={})[part]=entry;
-  // Always queue a first-person view after the normal renderer updates
-  // its XR cameras. The static model snapshot remains a synchronous fallback.
-  if(evidence.includes(entry)||deformed)menu.queueStudentView?.({record,entry});
+  // Keep only deliberate, legible captures; avoid expensive XR framebuffer
+  // readbacks and the unrelated headset viewing direction in the report.
  }catch{record.captureError=true;}
 }
 const csvBlob=s=>s?new Blob([s],{type:'text/csv;charset=utf-8'}):null;
@@ -105,10 +109,11 @@ export async function sendEnergeticsMail(record,large,{code,kind='report'}={}){
   if(!large?.done||!large.tablesReady||!smallTablesReady(ENERGETICS_SMALL,record))throw Error('Completa las dos partes de la práctica para enviar el guion final.');
   files.axials=csvBlob(large.csv());files.nodes=csvBlob(large.nodalCSV());files.small=csvBlob(smallPracticeCSV(ENERGETICS_SMALL,record));
   const other=Object.values(files).reduce((n,b)=>n+(b?.size??0),0);
-  for(const [quality,scale] of [[.78,.85],[.67,.68],[.55,.53],[.42,.42]]){
+  for(const [quality,scale] of [[.88,2],[.82,1.5],[.74,1.5],[.74,1.25],[.64,1.25]]){
    files.pdf=await buildPracticePDF(record,large,{quality,scale});
    if(files.pdf.size+other<=MAIL_MAX_BYTES)break;
   }
+  if(files.pdf.size+other>MAIL_MAX_BYTES)throw Error('El guion de alta resolución supera el límite de correo. Descárgalo localmente desde el navegador y adjúntalo al correo.');
  }
  return sendPracticeAttachments({email:record.email,code,files});
 }

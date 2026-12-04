@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {REPORT_FONT,buildPracticePDF} from '../src/academic-practice-report.js';
 import {FootbridgePractice,HOMEWORK,HOMEWORK_EN} from '../src/footbridge-energetics.mjs';
 import {EnergeticsGuided} from '../src/energetics-guided.mjs';
-import {recordPart1,capturePracticeEvidence,newPracticeRecord} from '../src/energetics-report.js';
+import {recordPart1,capturePracticeEvidence,captureReportPanels,newPracticeRecord} from '../src/energetics-report.js';
 import {setLanguage} from '../src/i18n.mjs';
 
 test('academic report flows on A4, contains both statements and only requested displacements',async()=>{
@@ -14,8 +14,8 @@ test('academic report flows on A4, contains both statements and only requested d
  globalThis.document={documentElement:{},createElement(){
   const target={width:0,height:0};
   const c={font:'26px Arial',fillText(v,x,y){drawn.push({v:String(v),y,x});},measureText(v){return {width:String(v).length*(parseInt(this.font.match(/\d+px/)?.[0]??'26')*.45)};}};
-  for(const k of ['fillRect','drawImage','save','restore','beginPath','moveTo','lineTo','stroke','fill','arc','closePath'])c[k]=()=>{};
-  target.getContext=()=>c;target.toDataURL=(type)=>{if(target.width===1240&&target.height===1754)pages.push(drawn.length);return 'data:image/jpeg;base64,/9j/2Q==';};return target;
+  for(const k of ['fillRect','drawImage','save','restore','beginPath','moveTo','lineTo','stroke','fill','arc','closePath','scale'])c[k]=()=>{};
+  target.getContext=()=>c;target.toDataURL=(type)=>{if(target.width===2480&&target.height===3508)pages.push(drawn.length);return 'data:image/jpeg;base64,/9j/2Q==';};return target;
  }};
  try{
   const g=new EnergeticsGuided(),record={group:'B',names:['Ana Pérez'],email:'ana@gmail.com',started:'2026-12-03',part1:{},evidence:[{label:'I · PTV · realAxials',part:'I',stage:'realAxials',method:'PTV',view:'data:image/jpeg;base64,/9j/2Q=='},{label:'II · virtual',part:'II',stage:'virtual',view:'data:image/jpeg;base64,/9j/2Q=='},{label:'II · parameter',part:'II',stage:'parameter',view:'data:image/jpeg;base64,/9j/2Q=='}],deformedViews:{I:{model:'data:image/jpeg;base64,/9j/2Q==',amplification:3},II:{model:'data:image/jpeg;base64,/9j/2Q==',amplification:5}}};
@@ -51,7 +51,7 @@ test('academic report flows on A4, contains both statements and only requested d
  }finally{setLanguage('es',{persist:false});globalThis.document=realDocument;globalThis.Image=realImage;}
 });
 
-test('validated stages retain actual application captures and queue first-person views',()=>{
+test('validated stages retain direct application panels without oblique XR readback',()=>{
  const record=newPracticeRecord(['Ana Pérez'],'ana@gmail.com',true,'B');
  const queue=[],menu={practiceRecord:record,app:{},energyGuide:{objective:{method:'PTV'},canDeform:false},repaint(){},canvas:{toDataURL:()=> 'data:image/jpeg;base64,/9j/2Q=='},queueStudentView:item=>queue.push(item)};
  capturePracticeEvidence(menu,'I · realAxials');
@@ -59,8 +59,16 @@ test('validated stages retain actual application captures and queue first-person
  assert.equal(record.evidence.length,1);
  assert.equal(record.evidence[0].stage,'realAxials');
  assert.ok(record.evidence[0].panel);
- assert.equal(queue.length,2);
+ assert.equal(queue.length,0);
  menu.energyGuide.canDeform=true;capturePracticeEvidence(menu,'I · displacement');
  assert.equal(record.evidence.length,2);
  assert.equal(record.deformedViews.I,record.evidence[1]);
+});
+
+test('report panels are repainted at double resolution and live contexts are restored',()=>{
+ const oldDocument=globalThis.document,liveCtx={},livePractice={},hits=[{id:'one'}],practiceHits=[{id:'two'}],scales=[];
+ globalThis.document={createElement(){const target={width:0,height:0,getContext(){return {scale(x,y){scales.push([x,y]);}}},toDataURL(){return this.width+'x'+this.height;}};return target;}};
+ const menu={ctx:liveCtx,practiceCtx:livePractice,canvas:{width:768,height:1100},practiceCanvas:{width:768,height:1100},practicePanel:{visible:true},hits,practiceHits,dirty:true,repaint(){assert.notEqual(this.ctx,liveCtx);this.hits=[];this.practiceHits=[];this.dirty=false;}};
+ try{assert.deepEqual(captureReportPanels(menu),{panel:'1536x2200',controls:'1536x2200'});assert.deepEqual(scales,[[2,2],[2,2]]);assert.equal(menu.ctx,liveCtx);assert.equal(menu.practiceCtx,livePractice);assert.equal(menu.hits,hits);assert.equal(menu.practiceHits,practiceHits);assert.equal(menu.dirty,true);}
+ finally{globalThis.document=oldDocument;}
 });
