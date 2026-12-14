@@ -343,10 +343,9 @@ $('ifc-input').addEventListener('change',async(e)=>{
   }catch(err){console.error(err);status('Error IFC');info(`Error importando IFC: ${err.message}`,true);}
   e.target.value='';
 });
-$('sap-input').addEventListener('change',async(e)=>{
-  const f=e.target.files?.[0];if(!f)return;
-  try{
-    const data=normalizeResults(JSON.parse(await f.text()));
+// Loads a results JSON (file input or a published teaching model) as the current model.
+function loadResultsJSON(raw,name){
+    const data=normalizeResults(raw);
     if(demoActive||sapGeometryActive||!app.parts.length){
       originalIFC=null;importedIFCName='';
       const geometry=makeSAPGeometry(data);
@@ -363,15 +362,20 @@ $('sap-input').addEventListener('change',async(e)=>{
         $(config.button).setAttribute('aria-pressed','false');
       }
       setModelLabel((data.areas.length?data.frames.length?'Modelo de barras y placas · ':'Modelo de placas · ':
-        'Modelo de barras · ')+f.name);
+        'Modelo de barras · ')+name);
       updateStats(0);
     }
     syntheticResults=false;
     if(originalIFC?.length)alignIFC(data,false);
-    setResults(data,f.name);
+    setResults(data,name);
     info('Resultados cargados: '+data.nodes.length+' nodos'+(data.areas.length?
       ', '+data.frames.length+' barras y '+data.areas.length+' placas.':' y '+data.frames.length+' barras.'));
-  }catch(err){console.error(err);info(`No se pudo leer el archivo de resultados: ${err.message}`,true);}
+    return data;
+}
+$('sap-input').addEventListener('change',async(e)=>{
+  const f=e.target.files?.[0];if(!f)return;
+  try{loadResultsJSON(JSON.parse(await f.text()),f.name);}
+  catch(err){console.error(err);info(`No se pudo leer el archivo de resultados: ${err.message}`,true);}
   e.target.value='';
 });
 $('analysis-view').addEventListener('change',e=>{
@@ -901,3 +905,27 @@ for(const [name,buttonId,cardId] of [
 })();
 showDemo('frame');
 setupVRSpectator(app);
+loadPublishedBucklingModel();
+
+// ?pandeo=A1 opens a buckling teaching model published in public/pandeo/
+// (one link, and one QR, per model) directly in the buckling view.
+async function loadPublishedBucklingModel(){
+  const id=new URLSearchParams(location.search).get('pandeo');
+  if(!id)return;
+  if(!/^[A-Za-z0-9_-]{1,40}$/.test(id)){info('Modelo de pandeo no válido en el enlace.',true);return;}
+  status('CARGANDO MODELO '+id);
+  try{
+    const response=await fetch('pandeo/'+encodeURIComponent(id)+'.json');
+    // The dev server answers a missing file with index.html, GitHub Pages with 404.
+    if(response.status===404||!/json/.test(response.headers.get('content-type')||''))
+      throw Error('no existe el modelo '+id);
+    if(!response.ok)throw Error('HTTP '+response.status);
+    const raw=await response.json();
+    const data=loadResultsJSON(raw,raw.teaching?.title||id);
+    if(data.bucklingModes.length){
+      $('analysis-view').value='buckling';
+      $('analysis-view').dispatchEvent(new Event('change'));
+    }
+    status('MODELO '+id+' CARGADO');
+  }catch(err){console.error(err);status('Error');info(`No se pudo abrir el modelo de pandeo ${id}: ${err.message}`,true);}
+}

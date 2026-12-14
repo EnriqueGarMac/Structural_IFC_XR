@@ -46,3 +46,11 @@ Para exportar desde SAP2000 a mano, añade a las tablas habituales `Element Stre
 (solo el caso estático con la carga del pandeo), `Groups 2 - Assignments`, `Case - Static 1 - Load Assigns`
 y `MatProp 03a - Steel Data`.
 
+
+## Enlaces directos y códigos QR
+
+Los modelos del piloto se publican con la web en `public/pandeo/<id>.json` (A1, L4, B5). El enlace
+`https://enriquegarmac.github.io/Structural_IFC_XR/?pandeo=A1` abre la aplicación con ese modelo cargado y en
+la vista «Modos de pandeo», sin pasar por «Cargar resultados»; así basta con escanear un QR desde las gafas.
+Para añadir un modelo, copia su `_XR.json` como `public/pandeo/<id>.json`. La hoja de QR se genera en
+sap2000-miscelanea con `tools/make_qr_sheet.py`.
