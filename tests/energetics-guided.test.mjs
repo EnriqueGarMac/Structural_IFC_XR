@@ -152,3 +152,21 @@ test('all correct forces entered using calculator keys pass; mistakes identify t
  g.realLoads.C.fz=-10;assert.ok(g.verify());
  assert.equal(g.stage,'realAxials');
 });
+
+test('revisiting Part I preserves the editable inputs and invalidates later answers',()=>{
+ const g=new EnergeticsGuided();
+ assert.equal(g.previous(),false);
+ g.completeCurrentStage();g.completeCurrentStage();
+ assert.equal(g.stage,'realReview');assert.ok(g.previous());assert.equal(g.stage,'realAxials');
+ assert.equal(Object.keys(g.realAxials).length,6);
+ assert.ok(g.previous());assert.equal(g.stage,'loads');
+ assert.equal(g.realLoads.C.fz,-10);assert.deepEqual(g.realAxials,{});
+ g.realLoads.C.fz=10;assert.equal(g.verify(),false);
+ g.realLoads.C.fz=-10;assert.ok(g.verify());assert.ok(g.completeCurrentStage());assert.ok(g.next());
+ assert.ok(g.completeCurrentStage());assert.ok(g.completeCurrentStage());assert.ok(g.completeCurrentStage());assert.ok(g.next());
+ assert.equal(g.stage,'castLoad');assert.ok(g.previous());assert.equal(g.stage,'displacement');
+ assert.equal(g.objectiveIndex,0);assert.equal(Object.keys(g.virtualAxials).length,6);
+ assert.ok(g.verify());assert.ok(g.next());assert.equal(g.stage,'castLoad');
+ assert.ok(g.completeCurrentStage());assert.ok(g.completeCurrentStage());assert.ok(g.completeCurrentStage());assert.ok(g.next());
+ assert.equal(g.stage,'complete');assert.ok(g.previous());assert.equal(g.stage,'displacement');assert.equal(g.objectiveIndex,1);assert.ok(g.verify());
+});
