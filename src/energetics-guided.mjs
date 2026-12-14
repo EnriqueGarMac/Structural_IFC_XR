@@ -154,6 +154,37 @@ export class EnergeticsGuided{
     if(ok){this.calculator=false;this.field=null;this.node=null;}
     return ok;
   }
+  // A read-only table of the just-validated values, not an alternate solver.
+  teacherSolution(stage){
+    const loads=stage==='loads'||stage==='virtualLoad';
+    if(loads){
+      const map=stage==='loads'?this.realLoads:this.virtualLoads;
+      return {title:stage==='loads'?'CARGAS NODALES REALES':'CARGA VIRTUAL · PTV',
+        headers:['Nudo','Fx (kN)','Fz (kN)'],
+        rows:model.nodes.map(n=>[n.id,map[n.id]?.fx??0,map[n.id]?.fz??0])};
+    }
+    if(stage==='realAxials'||stage==='virtualAxials'){
+      const real=stage==='realAxials',map=real?this.realAxials:this.virtualAxials;
+      return {title:real?'AXILES REALES':'AXILES VIRTUALES',
+        headers:['Barra · nudos',real?'N (kN)':'n (kN)'],
+        rows:model.bars.map(b=>[b.id+' · '+b.i+'–'+b.j,map[b.id]])};
+    }
+    if(stage==='castLoad'&&this.parameter){
+      const p=this.parameter;
+      return {title:'CASTIGLIANO · CARGA P',headers:['Nudo','Dirección','P₀ (kN)'],
+        rows:[[p.nodeId,(p.sign===1?'+':'−')+p.axis.toUpperCase(),p.P0]]};
+    }
+    if(stage==='castAxials'){
+      return {title:'CASTIGLIANO · N(P) = a + bP',headers:['Barra · nudos','a (kN)','b (—)'],
+        rows:model.bars.map(b=>[b.id+' · '+b.i+'–'+b.j,this.castAxials['a:'+b.id],this.castAxials['b:'+b.id]])};
+    }
+    if(stage==='displacement'){
+      const o=this.objective;
+      return {title:'DESPLAZAMIENTO · '+o.method.toUpperCase(),headers:['Nudo','Componente','u (mm)'],
+        rows:[[o.node,o.axis.toUpperCase(),this.displacements[o.axis]]]};
+    }
+    return null;
+  }
   // Fill the current exercise from the same reference solution used by
   // verify(). No alternative state transitions or fake solver results.
   completeCurrentStage(){
