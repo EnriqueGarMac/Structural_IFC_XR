@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {forceSectionMarker} from '../src/force-section-marker.mjs';
+import {SAPVisuals} from '../src/sap-visuals.js';
 import {
   FORCE_PALETTES,STRUCTURE_COLOURS,forceSignColour,forcePalette,
   structuralColour,nextPalette,cssForceGradient
@@ -75,4 +76,40 @@ test('node probe reads true unscaled displacement even when the geometry is ampl
   probe.hideXRHover();
   assert.equal(probe.highlight.visible,true);
   app.sapVisuals.view='forces';probe.refresh();assert.equal(probe.pickers.length,0);
+});
+
+test('XR force label survives ray misses and can be fixed, moved and cleared',()=>{
+  const scene=new THREE.Scene(),worldRoot=new THREE.Group(),contentRoot=new THREE.Group();
+  scene.add(worldRoot);worldRoot.add(contentRoot);
+  const app={scene,worldRoot,contentRoot,maxSize:10,isXR:true,clearGroup:g=>g.clear()};
+  const renderer=new SAPVisuals(app);
+  renderer.view='forces';
+  renderer.xrTooltip=new THREE.Sprite(new THREE.SpriteMaterial());
+  renderer.makeLabel=()=>new THREE.Sprite(new THREE.SpriteMaterial());
+  const a={frameId:'12',component:'M3',value:5,unit:'kNm',station:2,point:new THREE.Vector3(),
+    markerGeometry:{origin:[0,0,0],axis:[1,0,0],normal:[0,0,1],amplitude:.2}};
+  const b={...a,station:3,value:-10};
+  let hit=a;renderer.pickForce=()=>hit;
+  renderer.inspectXRRay(null);
+  assert.equal(renderer.xrTooltip.visible,true);
+  assert.equal(renderer.xrReadout,a);
+  hit=null;renderer.inspectXRRay(null);renderer.endXRHover();
+  assert.equal(renderer.xrTooltip.visible,true);
+  assert.equal(renderer.xrReadout,a);
+  renderer.pinSection(a);
+  hit=b;renderer.inspectXRRay(null);
+  assert.equal(renderer.xrReadout,a);
+  renderer.pinSection(b);
+  assert.equal(renderer.xrReadout,b);
+  worldRoot.position.set(1,2,3);worldRoot.scale.setScalar(2);
+  renderer.updateXRReadoutPosition();
+  assert.ok(renderer.xrTooltip.position.distanceTo(new THREE.Vector3(7,2.12,-1))<1e-8);
+  hit=null;renderer.inspectXRRay(null);
+  assert.equal(renderer.xrTooltip.visible,true);
+  renderer.clearPinnedSection();
+  assert.equal(renderer.xrTooltip.visible,false);
+  assert.equal(renderer.xrReadout,null);
+  hit=a;renderer.inspectXRRay(null);renderer.clear();
+  assert.equal(renderer.xrTooltip.visible,false);
+  assert.equal(renderer.xrPinned,false);
 });
