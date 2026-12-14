@@ -52,3 +52,15 @@ test('registration identifies the specific invalid field',()=>{
  assert.match(groupValidationError(['Ana Pérez'],'ana@ugr.es','B'),/@gmail.com/);
  assert.equal(groupValidationError(['Ana Pérez'],' ANA@gmail.com ','B'),'');
 });
+
+test('revisiting Part II preserves the editable answer and locks invalidated exports',()=>{
+ const p=new FootbridgePractice();assert.equal(p.previous(),false);
+ while(!p.done)assert.ok(p.teacherPass());
+ const x=p.answers.x,z=p.answers.z;
+ assert.ok(p.previous());assert.equal(p.stage,'answerX');assert.equal(Number(p.value),x);assert.equal(p.answers.z,z);assert.equal(p.nodalCSV(),'');
+ assert.ok(p.previous());assert.equal(p.stage,'answerZ');assert.equal(Number(p.value),z);
+ assert.ok(p.previous());assert.equal(p.stage,'parameter');assert.equal(p.node,'U03');assert.equal(p.direction.axis,'x');assert.equal(p.tablesReady,false);assert.equal(p.csv(),'');
+ assert.ok(p.previous());assert.equal(p.stage,'virtual');assert.equal(p.node,'L05');assert.equal(p.direction.axis,'z');
+ assert.ok(p.previous());assert.equal(p.stage,'real');assert.equal(p.real,null);
+ while(!p.done)assert.ok(p.teacherPass());assert.ok(p.tablesReady);
+});
