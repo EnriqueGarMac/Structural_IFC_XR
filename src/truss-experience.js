@@ -3,6 +3,7 @@ import {TRUSS_LESSON,defaultTrussLoads,normaliseTrussLoads,solveTruss2D} from '.
 import {resultColourHex,forceSignColour} from './visual-palettes.mjs';
 import {makeAxialLabel} from './teaching-axial-label.js';
 import {drawOriginalEnergyLoads,energyLabel} from './energetics-load-visuals.js';
+import {footbridgeNodeLabelSize} from './energetics-xr-view.mjs';
 import {drawGuidedAxes,drawGuidedLoads,drawGuidedAxials,drawGuidedSelection} from './energetics-guided-visuals.js';
 
 const V=(n)=>new THREE.Vector3(n.x,0,n.z);
@@ -78,6 +79,7 @@ export class TrussExperience {
     this.result=solveTruss2D(this.model,this.loads);
     this.pickNodes=[];
     this.pickBars=[];
+    this.energyNodeLabels=[];
     this.onChange=null;
   }
   activate(){
@@ -87,7 +89,7 @@ export class TrussExperience {
   }
   deactivate(){
     this.active=false;this.root.visible=false;
-    clearGroup(this.root);this.pickNodes=[];this.pickBars=[];
+    clearGroup(this.root);this.pickNodes=[];this.pickBars=[];this.energyNodeLabels=[];
     this.selectedBarId=null;this.energeticsVisual=null;this.previewOnly=false;
   }
   setModel(model,{loads=[],energeticsVisual=null}={}){
@@ -120,6 +122,14 @@ export class TrussExperience {
     const result=solveTruss2D(model,this.loads);
     this.model=model;this.nodeMap=new Map(model.nodes.map(n=>[n.id,n]));
     this.result=result;this.draw();
+  }
+  updateEnergyNodeLabelScale(){
+    for(const {sprite,marker,target,direction,ratio} of this.energyNodeLabels){
+      const size=footbridgeNodeLabelSize(this.app.targetMeters,target);
+      sprite.scale.set(size*ratio,size,1);
+      sprite.position.copy(marker.position);
+      sprite.position.z+=direction*(.32+size*.5);
+    }
   }
   getLoad(nodeId=this.selectedNode){
     return this.loads.find(l=>l.nodeId===nodeId)??{nodeId,fx_kN:0,fz_kN:0};
@@ -203,7 +213,7 @@ export class TrussExperience {
   }
   draw(){
     if(!this.active)return;
-    clearGroup(this.root);this.pickNodes=[];this.pickBars=[];
+    clearGroup(this.root);this.pickNodes=[];this.pickBars=[];this.energyNodeLabels=[];
     const result=this.result,disp=new Map(result.displacements.map(d=>[d.nodeId,d]));
     const ev=this.energeticsVisual;
     // Energetics nodes are permanent interaction targets, not a hideable layer.
@@ -287,10 +297,14 @@ export class TrussExperience {
       if(ev?.guided&&isSelected)drawGuidedSelection(this.root,{...p,id:node.id});
       if(ev?.labels){
         const target=objectiveNodes.has(node.id),small=this.model.nodes.length<=5;
-        const offset=small?new THREE.Vector3(.22,0,.32):new THREE.Vector3(0,0,node.z===0?-.52:.52);
-        const size=small?(target?.38:.30):(target?.60:.48);
+        const size=small?(target?.38:.30):footbridgeNodeLabelSize(this.app.targetMeters,target);
+        const direction=node.z===0?-1:1;
+        const offset=small?new THREE.Vector3(.22,0,.32):new THREE.Vector3(0,0,direction*(.32+size*.5));
         const sprite=energyLabel(node.id,marker.position.clone().add(offset),size,target?'#ff8a8a':'#ffffff');
-        if(sprite)this.root.add(sprite);
+        if(sprite){
+          this.root.add(sprite);
+          if(!small)this.energyNodeLabels.push({sprite,marker,target,direction,ratio:sprite.scale.x/sprite.scale.y});
+        }
       }
       // Transparent, slightly larger hit target improves Quest controller and mobile touch.
       const hitMesh=new THREE.Mesh(new THREE.SphereGeometry(this.model.id==='footbridge'?.55:.31,12,8),

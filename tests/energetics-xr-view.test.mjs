@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {ENERGETICS_SMALL,ENERGETICS_LARGE} from '../src/energetics-practice.mjs';
 import {FOOTBRIDGE} from '../src/footbridge-energetics.mjs';
-import {energyModelBounds,energyStickSize,energySize,ENERGY_INITIAL_SIZE,paintEnergyDiagram} from '../src/energetics-xr-view.mjs';
+import {energyModelBounds,energyStickSize,energySize,ENERGY_INITIAL_SIZE,paintEnergyDiagram,footbridgeNodeLabelSize} from '../src/energetics-xr-view.mjs';
 import {placeModelOnSurface,modelPlacementBounds} from '../src/ar-placement.mjs';
 test('small and large exercise share a physical tabletop scale and can shrink below 12 cm',()=>{
  assert.equal(ENERGY_INITIAL_SIZE,.55);
@@ -69,4 +69,14 @@ test('all node IDs are drawn exactly once, with only objective IDs in red',()=>{
    }
   }
  }
+});
+
+test('bridge labels grow in local and physical size as the model grows',()=>{
+ for(const objective of [false,true]){
+  const small=footbridgeNodeLabelSize(.55,objective),medium=footbridgeNodeLabelSize(2,objective),large=footbridgeNodeLabelSize(5,objective);
+  assert.ok(small<medium&&medium<large);
+  assert.ok(large*1.86<3);
+  assert.equal(footbridgeNodeLabelSize(10,objective),large);
+ }
+ assert.ok(footbridgeNodeLabelSize(2,true)>footbridgeNodeLabelSize(2,false));
 });

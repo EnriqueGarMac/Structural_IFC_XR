@@ -9,7 +9,7 @@ import {XRControllerModelFactory} from 'three/addons/webxr/XRControllerModelFact
 import {PERFORMANCE_DIAGNOSTICS} from './feature-flags.mjs';
 import {beginPanelGrab,updatePanelGrab,panelScaleAfterStick} from './xr-panel-grab.mjs';
 import {clamp,rotateIndex,snapModelSize,isValidHorizontalHit,
-  amplificationFromSliderX,sliderXFromAmplification} from './xr-logic.mjs';
+  amplificationFromSliderX,sliderXFromAmplification,vrModelYawDelta} from './xr-logic.mjs';
 import {nextXRIFCOpacity} from './ifc-opacity.mjs';
 import {formatAmplification} from './deformation-scale.mjs';
 import {bucklingSummary} from './results.mjs';
@@ -887,6 +887,7 @@ export class StructuralXRControls {
       txt('Grip: desplaza el modelo en el espacio',38,354,22,'#a0e1e9');
       txt(app.trussExperience?.active?'Joystick izquierdo: desplazarse':'Joystick izquierdo: rota la estructura',38,414,22,'#a0e1e9');
       txt('Joystick derecho: ajusta tamaño',38,474,22,'#a0e1e9');
+      txt('Mantén A: gira el modelo horizontalmente',38,520,20,'#a0e1e9');
       btn('reset-model','Recentrar modelo enfrente de ti',38,575,692,90,true);
       btn('results','Consultar cargas, esfuerzos y modos',38,709,692,90);
       txt('Explora el modelo en una sala virtual inmersiva.',38,893,20);
@@ -2238,6 +2239,22 @@ export class StructuralXRControls {
       const resetPressed=!!source.gamepad?.buttons?.[4]?.pressed;
       if(resetPressed&&!this.buttonLatches.get(source)&&source.handedness==='left')this.resetPanel();
       this.buttonLatches.set(source,resetPressed);
+      const yaw=vrModelYawDelta(source,this.app.xrMode,dt,{dragging:Boolean(this.drag),competition:Boolean(this.app.bridgeCompetition?.active)});
+      if(yaw){
+        const root=this.app.worldRoot,lesson=this.app.trussExperience;
+        const pivot=new THREE.Vector3();
+        if(lesson?.active&&lesson.model?.nodes?.length){
+          // Rotate about the centre of the structure, not the first support.
+          const xs=lesson.model.nodes.map(n=>n.x),zs=lesson.model.nodes.map(n=>n.z);
+          pivot.set((Math.min(...xs)+Math.max(...xs))/2,0,(Math.min(...zs)+Math.max(...zs))/2);
+          lesson.root.localToWorld(pivot);root.worldToLocal(pivot);
+        }
+        const offset=pivot.clone().multiply(root.scale).applyQuaternion(root.quaternion);
+        const turn=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),yaw);
+        root.quaternion.premultiply(turn);
+        root.position.add(offset).sub(offset.clone().applyQuaternion(turn));
+        this.dirty=true;
+      }
       const axes=source.gamepad?.axes;
       if(!axes||axes.length<2||this.drag)continue;
       const x=axes.length>3?axes[2]:axes[0],y=axes.length>3?axes[3]:axes[1];
