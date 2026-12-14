@@ -19,7 +19,7 @@ import {FORCE_PALETTES,nextPalette} from './visual-palettes.mjs';
 import {placeModelOnSurface,matchingTablePlane,tableFitSize} from './ar-placement.mjs';
 import {ENERGY_INITIAL_SIZE,energySize,energyStickSize,paintEnergyDiagram} from './energetics-xr-view.mjs';
 import {ENERGETICS_SMALL,ENERGETICS_LARGE} from './energetics-practice.mjs';
-import {EnergeticsGuided} from './energetics-guided.mjs';
+import {EnergeticsGuided,energyDisplayNumber} from './energetics-guided.mjs';
 import {FOOTBRIDGE,FootbridgePractice,groupValidationError} from './footbridge-energetics.mjs';
 import {paintFootbridgeContext,CONTEXT_TEXT} from './footbridge-context.js';
 import {newPracticeRecord,recordPart1,capturePracticeEvidence,captureStudentView,sendEnergeticsMail} from './energetics-report.js';
@@ -1026,7 +1026,7 @@ export class StructuralXRControls {
     if(r.mailSent)delete r.mailSent.report;
   }
   paintLargeStage(btn,txt){
-    const p=this.largePractice,fmt=(n,d=3)=>Number.isFinite(n)?Number(n.toFixed(d)).toLocaleString('es-ES',{useGrouping:false}):'—';
+    const p=this.largePractice,fmt=energyDisplayNumber;
     if(this.ptvIntro){
       txt('PASARELA PEATONAL · CONTEXTO',38,567,24,'#8ce9da');
       txt('30 m de luz · 3 m de ancho · 3 m de canto',38,615,22);
@@ -1064,8 +1064,8 @@ export class StructuralXRControls {
       rows.slice(at*7,(at+1)*7).forEach((b,i)=>{
         const idx=at*7+i,y=652+i*40,src=FOOTBRIDGE.bars[idx];
         txt(b.id+' · '+src.i+'–'+src.j,50,y,19);
-        txt(fmt(real?b.axial_kN:virtual?p.virtual.result.bars[idx].axial_kN:p.coefficients[idx].a,4),470,y,20,'#e7f7fa','center');
-        if(!real&&!virtual)txt(fmt(p.coefficients[idx].b,5),645,y,20,'#e7f7fa','center');
+        txt(fmt(real?b.axial_kN:virtual?p.virtual.result.bars[idx].axial_kN:p.coefficients[idx].a),470,y,20,'#e7f7fa','center');
+        if(!real&&!virtual)txt(fmt(p.coefficients[idx].b),645,y,20,'#e7f7fa','center');
       });
       btn('large-prev','‹',38,935,126,48,false,at>0);txt('Página '+(at+1)+' / '+pages,385,959,20,'#d7e9ef','center');btn('large-next-page','›',606,935,124,48,false,at+1<pages);
       const correct=real||(virtual?p.virtual.correct:p.param.correct);
@@ -1084,8 +1084,8 @@ export class StructuralXRControls {
       btn('large-submit','VALIDAR DESPLAZAMIENTO',38,975,692,72,true);
     }else if(p.done){
       txt('¡DESPLAZAMIENTOS VALIDADOS!',38,630,29,'#8ce9da');
-      txt('u_z(L05) = '+fmt(p.answers.z,6)+' mm',38,690,24);
-      txt('u_x(U03) = '+fmt(p.answers.x,6)+' mm',38,735,24);
+      txt('u_z(L05) = '+fmt(p.answers.z)+' mm',38,690,24);
+      txt('u_x(U03) = '+fmt(p.answers.x)+' mm',38,735,24);
       txt('Explora la deformada real, axiles y reacciones.',38,803,21);
       txt('El guion contiene ejercicios para completar en casa.',38,845,20);
       if(this.guidedNodeInspectionActive()){const probe=this.energyNodeProbe,data=probe?.dataFor(probe.pinnedId);if(data)txt('Nodo '+data.id+' · Ux '+(data.ux*1000).toFixed(3)+' mm · Uz '+(data.uz*1000).toFixed(3)+' mm',38,889,20,'#8ce9da');}
@@ -1191,7 +1191,7 @@ export class StructuralXRControls {
     txt(table.title,38,602,23,'#f5d899');
     const xs=table.headers.length===3?[130,380,630]:[180,555];
     table.headers.forEach((v,i)=>txt(v,xs[i],650,20,'#8ce9da','center'));
-    const fmt=v=>typeof v==='number'?(Number.isFinite(v)?Number(v.toPrecision(6)).toLocaleString('es-ES',{useGrouping:false,maximumSignificantDigits:6}):'—'):String(v??'—');
+    const fmt=v=>typeof v==='number'?energyDisplayNumber(v):String(v??'—');
     table.rows.forEach((row,i)=>row.forEach((value,j)=>txt(fmt(value),xs[j],690+i*43,22,'#e7f7fa','center')));
     btn('teacher-solution-continue','CONTINUAR',38,983,692,66,true);
   }
@@ -1216,7 +1216,7 @@ export class StructuralXRControls {
         const y=680+i*48;
         txt(b.id+' · '+b.i+'–'+b.j,55,y+20,20);
         for(const [key,xx] of [['a:',250],['b:',517]]){
-          const id=key+b.id;btn('guide-field:'+id,String(g.castAxials[id]??'Introducir'),xx,y,213,42,g.field===id);
+          const id=key+b.id;btn('guide-field:'+id,g.castAxials[id]===undefined?'Introducir':energyDisplayNumber(g.castAxials[id]),xx,y,213,42,g.field===id);
         }
       });
       btn('guide-verify','ACEPTAR TABLA N(P)',38,983,692,66,true);
@@ -1229,8 +1229,8 @@ export class StructuralXRControls {
       ENERGETICS_SMALL.nodes.forEach((n,i)=>{
         const y=701+i*49,l=map[n.id];
         txt(n.id,95,y,22,g.node===n.id?'#ffd18e':'#d7e9ef','center');
-        txt(l?String(l.fx??0):'—',310,y,22,'#d7e9ef','center');
-        txt(l?String(l.fz??0):'—',570,y,22,'#d7e9ef','center');
+        txt(l?energyDisplayNumber(l.fx??0):'—',310,y,22,'#d7e9ef','center');
+        txt(l?energyDisplayNumber(l.fz??0):'—',570,y,22,'#d7e9ef','center');
       });
       if(!this.energyResponse)txt(textFit(g.feedback||'Pulsa GUARDAR VALOR tras introducir cada componente.',76),38,950,19,'#f5d899');
       btn('guide-verify','VERIFICAR CARGAS',38,983,692,66,true);
@@ -1241,7 +1241,7 @@ export class StructuralXRControls {
       ENERGETICS_SMALL.bars.forEach((b,i)=>{
         const y=655+i*51;
         txt(b.id+' · '+b.i+'–'+b.j,55,y+22,21,'#e7f7fa');
-        btn('guide-field:'+b.id,values[b.id]===undefined?'Introducir':String(values[b.id]),365,y,365,45,g.field===b.id);
+        btn('guide-field:'+b.id,values[b.id]===undefined?'Introducir':energyDisplayNumber(values[b.id]),365,y,365,45,g.field===b.id);
       });
       btn('guide-verify','ACEPTAR TABLA',38,983,692,66,true);
     }else if(g.stage==='displacement'){
@@ -1249,7 +1249,7 @@ export class StructuralXRControls {
       txt(g.isCastigliano?'Evalúa ∂U/∂P = Σ Nᵢ(P) bᵢ Lᵢ / (Eᵢ Aᵢ)':'Σ Nᵢ nᵢ Lᵢ / (Eᵢ Aᵢ) · signo según los ejes',38,671,20);
       txt(g.isCastigliano?'P = '+g.parameter.P0+' kN · expresa u según +'+g.objective.axis.toUpperCase()+' (mm)':'Resultado en mm',38,720,22);
       if(g.isCastigliano?g.parameter.sign===-1:g.virtualSign===-1)txt('Sentido auxiliar negativo: invierte el signo del sumatorio.',38,864,19,'#f5d899');
-      btn('guide-field:delta',String(g.displacements[g.objective.axis]??'Introducir desplazamiento'),38,752,692,75,true);
+      btn('guide-field:delta',g.displacements[g.objective.axis]===undefined?'Introducir desplazamiento':energyDisplayNumber(g.displacements[g.objective.axis]),38,752,692,75,true);
       txt('Realizad este cálculo a mano con los axiles validados.',38,930,19,'#d7e9ef');
       btn('guide-verify','VERIFICAR DESPLAZAMIENTO',38,983,692,66,true);
     }else if(g.review){
@@ -1304,7 +1304,7 @@ export class StructuralXRControls {
       txt('CÁLCULO LIBRE',38,216,24,'#d7e9ef');
       if(guided&&!g.review)txt(g.loading&&g.stage!=='castLoad'?'Selecciona un nudo para guardar una carga.':'Selecciona un campo para guardar una respuesta.',38,265,20,'#d7e9ef');
     }
-    txt(textFit(g.expression||'0',34),385,373,32,'#ffdc9c','center');
+    txt(textFit(g.expressionPreview??(g.expression||'0'),34),385,373,32,'#ffdc9c','center');
     const keys=['7','8','9','/','4','5','6','*','1','2','3','-','0','.','(',')','sin(','cos(','sqrt(','+'];
     keys.forEach((key,i)=>btn('energy-key:'+key,({'*':'×','/':'÷','sqrt(':'√(', 'sin(':'sin(', 'cos(':'cos('})[key]??key,38+(i%4)*176,414+Math.floor(i/4)*75,164,64));
     btn('energy-key:clear','BORRAR',38,806,216,64);
