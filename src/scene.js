@@ -294,7 +294,7 @@ export class StructuralScene {
     if(!this.bounds)return;
     const energy=this.trussExperience?.active&&this.trussExperience.energeticsVisual;
     const size=(energy?energyModelBounds(this.trussExperience.model):this.bounds).getSize(new THREE.Vector3());
-    if(energy)this.targetMeters=energySize(this.targetMeters);
+    if(energy)this.targetMeters=energySize(this.targetMeters,this.trussExperience.model);
     this.maxSize=Math.max(size.x,size.y,size.z,.1);
     this.worldRoot.scale.setScalar(this.targetMeters/this.maxSize);
     if(this.isXR&&this.xrMode==='ar'&&this.arAnchorPoint)
