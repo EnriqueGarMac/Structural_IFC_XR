@@ -1,15 +1,17 @@
 // Buckling teaching layer of the viewer (desktop panel and Quest menu page):
 //   * what the plates show in the buckling view: the mode shape, the stresses
 //     before buckling, or "does it buckle or yield first?";
-//   * question mode: before showing a mode the student orders the pieces, says
-//     the type of buckling, points where it buckles and estimates lambda.
+//   * question mode: after reading the statement (the data for a hand
+//     calculation) the student orders the pieces, identifies the type of each
+//     mode on its shape, points where it buckles (shape hidden) and estimates
+//     lambda (hidden until the reveal).
 // Pure logic and the answer key: buckling-teaching.mjs. Data: the JSON fields
 // teaching, areaStresses, supports and materials (scripts/sap2000_to_xr.py).
 import * as THREE from 'three';
 import './buckling-teaching.css';
 import {lessonCases,typeQuestion,magnitudeQuestion,orderAnswer,checkOrder,whereScore,WHERE_THRESHOLD,
   stressSummary,areaValue,divergingColour,utilisationColour,VERDICT_TEXT,answersCSV,typeLabel,
-  caseModes,roundNice} from './buckling-teaching.mjs';
+  caseModes,roundNice,lessonStatement} from './buckling-teaching.mjs';
 import {makeDisplacementSampler,modeNodes} from './results.mjs';
 
 const $=id=>document.getElementById(id);
@@ -31,7 +33,11 @@ export class BucklingTeaching{
   get available(){return Boolean(this.results?.bucklingModes?.length);}
   get hasStresses(){return Object.keys(this.results?.areaStresses??{}).length>0;}
   get hasLesson(){return lessonCases(this.results).length>0;}
-  get hideShape(){return Boolean(this.quiz&&!this.quiz.revealed);}
+  // During the questions lambda stays hidden until the reveal; the shape is
+  // shown (the type is identified on it) except while asking where it buckles.
+  get hideLambda(){return Boolean(this.quiz&&!this.quiz.revealed);}
+  get hideShape(){return this.hideLambda&&(this.quiz.step==='where'||this.quiz.step==='statement');}
+  get statement(){return lessonStatement(this.results);}
   get awaitingWhere(){return this.quiz?.step==='where'&&!this.quiz.feedback;}
   currentMode(){
     const sv=this.app.sapVisuals;
@@ -82,8 +88,8 @@ export class BucklingTeaching{
     }
   }
   legend(mode){
-    if(this.hideShape)return {title:'MODO PREGUNTA',lo:'Forma oculta',hi:'λ oculto',
-      gradient:'linear-gradient(90deg,#8ca8b8,#8ca8b8)'};
+    if(this.hideLambda)return {title:'MODO PREGUNTA · λ OCULTO',lo:this.hideShape?'Forma oculta':'Forma del modo',
+      hi:'λ oculto',gradient:this.hideShape?'linear-gradient(90deg,#8ca8b8,#8ca8b8)':null};
     if(this.display==='shape')return null;
     const s=stressSummary(this.results,mode);
     if(!s)return {title:'SIN TENSIONES PARA ESTE CASO',lo:'—',hi:'—',gradient:null};
@@ -106,13 +112,19 @@ export class BucklingTeaching{
     let s=seed>>>0;
     const random=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);
       t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;};
-    this.quiz={cases,random,i:0,picked:[],score:0,total:0,revealed:false,feedback:null,
-      step:this.results.teaching?.order_question&&cases.length>1?'order':'type'};
-    if(this.quiz.step!=='order')this.enterCase();
-    else{this.selectMode(cases[0].shown.index);this.question={kind:'order'};}
+    this.quiz={cases,random,i:0,picked:[],score:0,total:0,revealed:false,feedback:null,step:'statement'};
+    this.showStatement=false;
+    if(this.statement){this.selectMode(cases[0].shown.index);this.question=null;}
+    else this.afterStatement();
     this.display='shape';this.refreshScene();
   }
-  stopQuiz(){this.quiz=null;this.question=null;this.clearMarker();this.refreshScene();}
+  afterStatement(){
+    const q=this.quiz;
+    if(this.results.teaching?.order_question&&q.cases.length>1){
+      q.step='order';this.selectMode(q.cases[0].shown.index);this.question={kind:'order'};
+    }else this.enterCase();
+  }
+  stopQuiz(){this.quiz=null;this.question=null;this.showStatement=false;this.clearMarker();this.refreshScene();}
   enterCase(){
     const q=this.quiz,c=q.cases[q.i];
     q.revealed=false;q.feedback=null;q.step='type';
@@ -157,7 +169,8 @@ export class BucklingTeaching{
     const q=this.quiz;if(!q)return;
     const c=q.cases[q.i];
     q.feedback=null;
-    if(q.step==='order'){this.enterCase();}
+    if(q.step==='statement')this.afterStatement();
+    else if(q.step==='order'){this.enterCase();}
     else if(q.step==='type'){
       if(c.spec.ask_where){q.step='where';this.question={kind:'where'};}
       else this.toMagnitude();
@@ -171,7 +184,9 @@ export class BucklingTeaching{
   }
   toMagnitude(){
     const q=this.quiz;q.step='magnitude';
-    this.question=magnitudeQuestion(q.cases[q.i].shown.mode.factor,q.random);
+    const c=q.cases[q.i];
+    this.question=magnitudeQuestion(c.shown.mode.factor,q.random,
+      c.spec.magnitude_prompt??this.results.teaching?.magnitude_prompt);
   }
   // "Where does it buckle?": point on the structure (mouse or Quest ray).
   pickWhere(raycaster){
@@ -216,7 +231,7 @@ export class BucklingTeaching{
   // ------------------------------------------------------ text helpers
   summaryLines(){
     const mode=this.currentMode();
-    if(!mode||this.hideShape)return [];
+    if(!mode||this.hideLambda)return [];
     const s=stressSummary(this.results,mode);
     const lines=['λ_cr = '+fmtG(mode.factor)];
     if(s){
@@ -235,11 +250,15 @@ export class BucklingTeaching{
   quizView(){
     const q=this.quiz;if(!q)return null;
     const c=q.cases[q.i];
-    const head=q.step==='order'?'Ordena las piezas de menor a mayor carga crítica':
+    const head=q.step==='statement'?'Enunciado':
+      q.step==='order'?'Ordena las piezas de menor a mayor carga crítica':
       q.step==='end'?'Fin · '+q.score+' de '+q.total+' aciertos':
       (c.spec.label??c.name)+' · pregunta '+(q.i+1)+' de '+q.cases.length;
-    let prompt='',options=[],next=null;
-    if(q.step==='order'){
+    let prompt='',options=[],next=null,statement=null;
+    if(q.step==='statement'){
+      statement=this.statement;prompt='Léelo antes de empezar: lo necesitarás para estimar λ.';
+      next='Empezar preguntas';
+    }else if(q.step==='order'){
       prompt='Pulsa las piezas en orden ('+q.picked.length+'/'+q.cases.length+').';
       options=q.cases.map(x=>({id:'order:'+x.name,label:x.spec.label??x.name,
         done:q.picked.includes(x.name)}));
@@ -265,7 +284,8 @@ export class BucklingTeaching{
         const m=caseModes(this.results,c.name)[(a.rank|0)-1];
         return m?{index:m.index,label:(a.note??typeLabel(a.type,this.results))+' · λ = '+fmtG(m.mode.factor)}:null;
       }).filter(Boolean)].map(v=>({...v,active:v.index===current})):[];
-    return {head,prompt,options,feedback:q.feedback,next,also:also.length>1?also:[],end:q.step==='end'};
+    return {head,prompt,options,feedback:q.feedback,next,also:also.length>1?also:[],end:q.step==='end',
+      statement,canReadStatement:Boolean(this.statement)&&q.step!=='statement'};
   }
 
   // ------------------------------------------------------ desktop panel
@@ -279,6 +299,7 @@ export class BucklingTeaching{
         <select id="bt-display">${Object.entries(DISPLAYS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
       <label class="checkrow" id="bt-at-row"><input id="bt-at-buckling" type="checkbox"/> A la carga crítica (× λ)</label>
       <div id="bt-summary" class="bt-summary"></div>
+      <details id="bt-statement" class="bt-statement"><summary>Enunciado</summary><div id="bt-statement-body"></div></details>
       <div class="bt-quiz-head"><strong>Modo pregunta</strong>
         <input id="bt-student" type="text" placeholder="Nombre del alumno" autocomplete="off"/>
         <button id="bt-start" type="button">Empezar</button><button id="bt-stop" type="button">Salir</button></div>
@@ -303,25 +324,29 @@ export class BucklingTeaching{
     else if(id==='stop')this.stopQuiz();
     else if(id==='display')this.setDisplay(nextKey(DISPLAYS,this.display));
     else if(id==='at-buckling')this.setAtBuckling(!this.atBuckling);
+    else if(id==='statement'){this.showStatement=!this.showStatement;this.render();}
   }
   render(){
     const panel=$('bt-panel');if(!panel)return;
     const show=this.app.sapVisuals?.view==='buckling'&&this.available;
     panel.hidden=!show;
     const modeRow=$('mode-select')?.closest('.control');
-    if(modeRow)modeRow.classList.toggle('bt-hidden',this.hideShape);
+    if(modeRow)modeRow.classList.toggle('bt-hidden',this.hideLambda);
     if(!show)return;
     $('bt-display').value=this.display;$('bt-display').disabled=!this.hasStresses;
     $('bt-at-row').classList.toggle('bt-hidden',this.display!=='stress');
     $('bt-at-buckling').checked=this.atBuckling;
     $('bt-summary').innerHTML=this.summaryLines().map(l=>`<div>${l}</div>`).join('');
+    const st=this.statement;
+    $('bt-statement').hidden=!st;
+    if(st)$('bt-statement-body').innerHTML=statementHTML(st);
     $('bt-start').hidden=Boolean(this.quiz)||!this.hasLesson;
     $('bt-student').hidden=Boolean(this.quiz)||!this.hasLesson;
     $('bt-stop').hidden=!this.quiz;
     $('bt-csv').hidden=!this.log.length;
     const v=this.quizView(),box=$('bt-quiz');
     if(!v){box.innerHTML=this.hasLesson?'':'<p class="bt-note">Este modelo no incluye preguntas.</p>';return;}
-    box.innerHTML=`<p class="bt-head">${v.head}</p><p>${v.prompt}</p>`+
+    box.innerHTML=`<p class="bt-head">${v.head}</p>`+(v.statement?statementHTML(v.statement):'')+`<p>${v.prompt}</p>`+
       v.options.map(o=>`<button type="button" data-id="${o.id}" ${o.done?'disabled':''}>${o.label}</button>`).join('')+
       (v.feedback?`<p class="bt-feedback ${v.feedback.ok?'ok':'ko'}">${v.feedback.text}</p>`:'')+
       v.also.map(a=>`<button type="button" class="bt-also${a.active?' active':''}" data-id="mode:${a.index}" ${a.active?'disabled':''}>${a.active?'Viendo':'Ver'}: ${a.label}</button>`).join('')+
@@ -333,6 +358,11 @@ export class BucklingTeaching{
     btn('back','‹ Volver',38,117,230,66);
     btn('buckling-menu','OTRO MODELO',430,117,300,66);
     txt('PANDEO · DOCENCIA',38,222,28,'#e6f6fc');
+    const st=this.statement;
+    if(st&&(this.showStatement||this.quiz?.step==='statement')){
+      this.xrPaintStatement(btn,txt,st);return;
+    }
+    if(st)btn('bt:statement','ENUNCIADO',500,196,230,50);
     btn('bt:display','PLACAS: '+DISPLAYS[this.display].toUpperCase(),38,262,692,66,true,this.hasStresses);
     btn('bt:at-buckling',this.atBuckling?'TENSIONES A λ·P':'TENSIONES A P (REFERENCIA)',
       38,338,692,56,false,this.display==='stress');
@@ -358,6 +388,19 @@ export class BucklingTeaching{
     if(v.next)btn('bt:next',v.next.toUpperCase(),38,Math.max(y,960),335,62,true);
     btn('bt:stop','SALIR DE PREGUNTAS',395,Math.max(y,960),335,62);
   }
+  xrPaintStatement(btn,txt,st){
+    txt('ENUNCIADO',38,262,24,'#8ce9da');
+    let y=300;
+    for(const line of wrap(st.text,60).slice(0,9)){txt(line,38,y,19,'#d4eef5');y+=29;}
+    y+=12;
+    for(const [label,value] of st.data.slice(0,12)){
+      txt(label,38,y,19,'#a6eeea');txt(value,730,y,19,'#f3ffff','right');y+=31;
+    }
+    if(this.quiz?.step==='statement'){
+      btn('bt:next','EMPEZAR PREGUNTAS',38,980,450,70,true);
+      btn('bt:stop','SALIR',508,980,222,70);
+    }else btn('bt:statement','CERRAR ENUNCIADO',38,980,692,70,true);
+  }
   xrCommand(id){this.command(id.slice(3));this.markDirty();}
 }
 
@@ -377,4 +420,11 @@ function wrap(text,width){
   }
   if(line)out.push(line);
   return out;
+}
+
+const escapeHTML=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function statementHTML(st){
+  return `<div class="bt-statement-text">${escapeHTML(st.text)}</div>`+
+    (st.data.length?`<table class="bt-data">${st.data.map(([l,v])=>
+      `<tr><th>${escapeHTML(l)}</th><td>${escapeHTML(v)}</td></tr>`).join('')}</table>`:'');
 }

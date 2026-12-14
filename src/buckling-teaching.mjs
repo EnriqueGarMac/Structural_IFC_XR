@@ -86,11 +86,23 @@ export function typeQuestion(results,spec,random=Math.random){
 }
 // Four candidate values, the true one among values 2x and 4x apart: it asks for
 // the order of magnitude, which a hand calculation can give before seeing it.
-export function magnitudeQuestion(factor,random=Math.random){
+export const MAGNITUDE_PROMPT='¿Cuánto vale λ (factor de carga crítica)?';
+export function magnitudeQuestion(factor,random=Math.random,prompt=MAGNITUDE_PROMPT){
   const sets=[[1,2,4,8],[.5,1,2,4],[.25,.5,1,2],[.125,.25,.5,1]];
   const set=sets[Math.floor(random()*sets.length)];
   const options=set.map(k=>({key:String(k),value:roundNice(factor*k)}));
-  return {kind:'magnitude',prompt:'¿Cuánto vale λ (factor de carga crítica)?',answer:'1',options};
+  return {kind:'magnitude',prompt:prompt||MAGNITUDE_PROMPT,answer:'1',options};
+}
+// Problem statement of a model (teaching.statement): the data needed to
+// estimate the critical load by hand, as in the other teaching experiences.
+// {text, data:[[label, value], ...]}; null when the model has none.
+export function lessonStatement(results){
+  const s=results?.teaching?.statement;
+  if(!s)return null;
+  const text=typeof s==='string'?s:String(s.text??'');
+  const data=(Array.isArray(s.data)?s.data:[]).filter(r=>Array.isArray(r)&&r.length>=2)
+    .map(([label,value])=>[String(label),String(value)]);
+  return text||data.length?{text,data}:null;
 }
 export function roundNice(v){
   if(!Number.isFinite(v)||v===0)return v;

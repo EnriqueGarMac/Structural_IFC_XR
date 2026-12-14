@@ -811,7 +811,7 @@ export class StructuralXRControls {
       if(modal||view==='forces'){
         const buckled=(app.results?.bucklingModes||[])[app.sapVisuals?.modeIndex||0];
         const detail=view==='forces'?'Esfuerzo: '+(teaching?app.teachingForceRenderer?.component:app.sapVisuals?.component||'M3'):
-          view==='buckling'?(app.bucklingTeaching?.hideShape?'Pandeo · oculto (modo pregunta)':
+          view==='buckling'?(app.bucklingTeaching?.hideLambda?'Pandeo · λ oculto (modo pregunta)':
             'Pandeo '+(buckled?.number??'—')+' · '+(bucklingSummary(buckled)?.label??'—')):
           'Modo '+((app.results?.modes||[])[app.sapVisuals?.modeIndex||0]?.number??'—');
         const y=modal?421:545;
