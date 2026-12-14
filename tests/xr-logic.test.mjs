@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {clamp,rotateIndex,snapModelSize,isValidHorizontalHit,placeObjectOnHit,
-  caseLabel,nextUniquePattern,amplificationFromSliderX,sliderXFromAmplification} from '../src/xr-logic.mjs';
+  caseLabel,nextUniquePattern,amplificationFromSliderX,sliderXFromAmplification,vrModelYawDelta} from '../src/xr-logic.mjs';
 
 test('XR model size is bounded and adjusted in readable intervals',()=>{
   assert.equal(snapModelSize(2.5,.2),2.7);
@@ -56,4 +56,15 @@ test('Quest slider handles small safe amplification ranges without integer snapp
   assert.equal(amplificationFromSliderX(383.5,163,604,.8),.4);
   assert.equal(amplificationFromSliderX(383.5,163,604,8),4);
   assert.equal(sliderXFromAmplification(.4,163,604,.8),383.5);
+});
+
+test('right A rotates in VR only, without requiring joystick axes',()=>{
+ const source={handedness:'right',gamepad:{buttons:[{},{},{},{},{pressed:true}]}};
+ assert.ok(Math.abs(vrModelYawDelta(source,'vr',.05)-Math.PI/60)<1e-10);
+ assert.equal(vrModelYawDelta(source,'ar',.05),0);
+ assert.equal(vrModelYawDelta(source,'vr',.05,{dragging:true}),0);
+ assert.equal(vrModelYawDelta(source,'vr',.05,{competition:true}),0);
+ assert.equal(vrModelYawDelta({...source,handedness:'left'},'vr',.05),0);
+ source.gamepad.buttons[4].pressed=false;
+ assert.equal(vrModelYawDelta(source,'vr',.05),0);
 });
