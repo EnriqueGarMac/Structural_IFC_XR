@@ -20,7 +20,7 @@ import {placeModelOnSurface,matchingTablePlane,tableFitSize} from './ar-placemen
 import {ENERGY_INITIAL_SIZE,energySize,energyStickSize,paintEnergyDiagram} from './energetics-xr-view.mjs';
 import {ENERGETICS_SMALL,ENERGETICS_LARGE} from './energetics-practice.mjs';
 import {EnergeticsGuided} from './energetics-guided.mjs';
-import {FOOTBRIDGE,FootbridgePractice,validGroup} from './footbridge-energetics.mjs';
+import {FOOTBRIDGE,FootbridgePractice,groupValidationError} from './footbridge-energetics.mjs';
 import {paintFootbridgeContext,CONTEXT_TEXT} from './footbridge-context.js';
 import {newPracticeRecord,recordPart1,capturePracticeEvidence,captureStudentView,sendEnergeticsMail} from './energetics-report.js';
 import {registeredMail,mailAlreadySent,markMailSent,tablesGate} from './practice-mail-flow.mjs';
@@ -1161,6 +1161,7 @@ export class StructuralXRControls {
         txt(l?String(l.fx??0):'—',310,y,22,'#d7e9ef','center');
         txt(l?String(l.fz??0):'—',570,y,22,'#d7e9ef','center');
       });
+      txt(textFit(g.feedback||'Pulsa GUARDAR VALOR tras introducir cada componente.',76),38,950,19,'#f5d899');
       btn('guide-verify','VERIFICAR CARGAS',38,983,692,66,true);
     }else if(['realAxials','virtualAxials'].includes(g.stage)){
       const real=g.stage==='realAxials',values=real?g.realAxials:g.virtualAxials;
@@ -1336,8 +1337,9 @@ export class StructuralXRControls {
       else if(id==='group-test'&&app.teacherMode?.enabled)this.beginPractice(['Grupo de prueba'],'prueba@example.invalid');
       else if(id==='group-start'){
         const fields=this.groupFields??[];
-        if(validGroup(fields.slice(0,4),fields[4]??'',this.courseGroup))this.beginPractice(fields.slice(0,4),fields[4],this.courseGroup);
-        else this.groupError='Selecciona A, B o C y completa nombres y correo Gmail.';
+        const validation=groupValidationError(fields.slice(0,4),fields[4]??'',this.courseGroup);
+        if(!validation)this.beginPractice(fields.slice(0,4),fields[4],this.courseGroup);
+        else this.groupError=validation;
       }else if(/^group-course:[ABC]$/.test(id)){this.courseGroup=id.slice(-1);this.groupError='';}
       else if(id.startsWith('group-field:'))this.groupField=Number(id.slice(12));
       else if(id==='group-shift')this.groupShift=!this.groupShift;
