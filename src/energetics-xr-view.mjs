@@ -3,7 +3,7 @@ export const ENERGY_INITIAL_SIZE=.55;
 export const ENERGY_MIN_SIZE=.06;
 export const ENERGY_MAX_SIZE=1.5;
 export const ENERGY_FOOTBRIDGE_MAX_SIZE=5;
-export function energyMaxSize(model){return model?.id==='footbridge'||model?.id==='large'?ENERGY_FOOTBRIDGE_MAX_SIZE:ENERGY_MAX_SIZE;}
+export function energyMaxSize(model){return model?.id==='footbridge'||model?.id==='digital'?ENERGY_FOOTBRIDGE_MAX_SIZE:ENERGY_MAX_SIZE;}
 export function energySize(value,model){return Math.max(ENERGY_MIN_SIZE,Math.min(energyMaxSize(model),Number.isFinite(value)?value:ENERGY_INITIAL_SIZE));}
 export function energyStickSize(size,y,dt,model){return energySize(size*Math.exp(-y*2.6*dt),model);}
 // Fixed physical reference, independent of decorative labels and visibility.
