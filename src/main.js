@@ -25,6 +25,7 @@ import { SAPVisuals, makeSAPGeometry } from './sap-visuals.js';
 import { ReactionVisuals } from './reaction-visuals.js';
 import { NodeDisplacementProbe,displacementLabel } from './node-displacement-probe.js';
 import { BucklingTeaching } from './buckling-teaching-ui.js';
+import { BUCKLING_ID, fetchBucklingCatalog, renderBucklingCatalog, markOpenBucklingModel } from './buckling-catalog.mjs';
 import { reactionText } from './reactions.mjs';
 import * as THREE from 'three';
 import {findBestAlignment,makeIFCTransformElements} from './ifc-alignment.mjs';
@@ -242,12 +243,14 @@ const demos={
 function selectTeachingExperience(kind=null){
   for(const [key,cardId,buttonId] of [
     ['truss','teaching-choice-truss','truss-start'],
-    ['bridge','teaching-choice-bridge','bridge-start']
+    ['bridge','teaching-choice-bridge','bridge-start'],
+    ['buckling','teaching-choice-buckling',null]
   ]){
     const selected=kind===key;
     $(cardId).classList.toggle('is-selected',selected);
-    $(buttonId).setAttribute('aria-pressed',String(selected));
+    if(buttonId)$(buttonId).setAttribute('aria-pressed',String(selected));
   }
+  if(kind!=='buckling'){app.bucklingModelId=null;markOpenBucklingModel($('buckling-models'),null);}
 }
 function leaveTrussLesson(){
   app.clearTeachingAnalysis?.();
@@ -905,14 +908,13 @@ for(const [name,buttonId,cardId] of [
 })();
 showDemo('frame');
 setupVRSpectator(app);
-loadPublishedBucklingModel();
+setupBucklingExperience();
 
-// ?pandeo=A1 opens a buckling teaching model published in public/pandeo/
-// (one link, and one QR, per model) directly in the buckling view.
-async function loadPublishedBucklingModel(){
-  const id=new URLSearchParams(location.search).get('pandeo');
-  if(!id)return;
-  if(!/^[A-Za-z0-9_-]{1,40}$/.test(id)){info('Modelo de pandeo no válido en el enlace.',true);return;}
+// Buckling teaching models published in public/pandeo/ (buckling-catalog.mjs):
+// ?pandeo=A1 (one link, and one QR, per model), the "Recursos docentes" card and
+// the Quest menu all open them with app.openBucklingModel(id).
+async function openBucklingModel(id,{fromCard=false}={}){
+  if(!BUCKLING_ID.test(String(id))){info('Modelo de pandeo no válido.',true);return false;}
   status('CARGANDO MODELO '+id);
   try{
     const response=await fetch('pandeo/'+encodeURIComponent(id)+'.json');
@@ -921,11 +923,32 @@ async function loadPublishedBucklingModel(){
       throw Error('no existe el modelo '+id);
     if(!response.ok)throw Error('HTTP '+response.status);
     const raw=await response.json();
+    $('ptv-castigliano-root').hidden=true;$('teaching-picker').hidden=false;
     const data=loadResultsJSON(raw,raw.teaching?.title||id);
     if(data.bucklingModes.length){
       $('analysis-view').value='buckling';
       $('analysis-view').dispatchEvent(new Event('change'));
     }
+    selectTeachingExperience('buckling');
+    app.bucklingModelId=id;
+    markOpenBucklingModel($('buckling-models'),id);
+    // The teaching panel (tensiones, preguntas) lives in the Análisis tab.
+    if(fromCard)workspace.selectTab('analysis');
     status('MODELO '+id+' CARGADO');
-  }catch(err){console.error(err);status('Error');info(`No se pudo abrir el modelo de pandeo ${id}: ${err.message}`,true);}
+    return true;
+  }catch(err){console.error(err);status('Error');info(`No se pudo abrir el modelo de pandeo ${id}: ${err.message}`,true);return false;}
+}
+async function setupBucklingExperience(){
+  app.openBucklingModel=openBucklingModel;
+  const linked=new URLSearchParams(location.search).get('pandeo');
+  if(linked)openBucklingModel(linked);
+  try{
+    app.bucklingCatalog=await fetchBucklingCatalog();
+    renderBucklingCatalog($('buckling-models'),app.bucklingCatalog,id=>openBucklingModel(id,{fromCard:true}));
+    if(linked)markOpenBucklingModel($('buckling-models'),linked);
+  }catch(err){
+    console.error(err);
+    $('buckling-models').textContent='No se pudo cargar la lista de modelos de pandeo.';
+  }
+  app.xrControls.dirty=true;
 }

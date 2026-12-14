@@ -1,0 +1,29 @@
+{
+  "title": "Pandeo de estructuras metálicas",
+  "groups": [
+    {
+      "id": "A",
+      "title": "Pandeo de piezas",
+      "models": [
+        {"id": "A1", "title": "A1 · Pandeo por flexión (Euler)", "short": "PANDEO POR FLEXIÓN",
+         "summary": "Tres pilares HEB200 de 5 m con distintos apoyos: biempotrado, articulado y ménsula."}
+      ]
+    },
+    {
+      "id": "L",
+      "title": "Pandeo local",
+      "models": [
+        {"id": "L4", "title": "L4 · Pieza empresillada", "short": "PIEZA EMPRESILLADA",
+         "summary": "Dos UPN200 unidos por presillas: pandeo respecto al eje material y al eje libre."}
+      ]
+    },
+    {
+      "id": "B",
+      "title": "Estructuras",
+      "models": [
+        {"id": "B5", "title": "B5 · Nave a dos aguas", "short": "NAVE A DOS AGUAS",
+         "summary": "Pórtico de 20 m de luz con cargas de cálculo (ELU): λ es el α_cr del EC3."}
+      ]
+    }
+  ]
+}

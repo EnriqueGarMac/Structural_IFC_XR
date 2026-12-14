@@ -570,14 +570,16 @@ export class StructuralXRControls {
       btn('back','‹ Volver',38,117,230,66);
       txt('RECURSOS DOCENTES',38,236,31,'#e4f8ff');
       txt('ELIGE UNA EXPERIENCIA',38,311,20,'#b6dbe2');
-      btn('truss-open','01 · CÁLCULO DE CELOSÍAS',38,365,692,123,true);
+      btn('truss-open','01 · CÁLCULO DE CELOSÍAS',38,340,692,96,true);
       txt('Aplica cargas nodales y consulta los resultados matriciales.',
-        38,528,20,'#a8d4d9');
-      btn('bridge-open','02 · CONCURSO DE PASARELAS',38,624,692,123,true);
+        38,470,19,'#a8d4d9');
+      btn('bridge-open','02 · CONCURSO DE PASARELAS',38,500,692,96,true);
       txt('Diseña una estructura ligera que salve el hueco entre mesas.',
-        38,781,20,'#a8d4d9');
-      btn('ptv-open','03 · MÉTODOS ENERGÉTICOS',38,825,692,95,true);
-      txt('Un alumno en Quest; tres calculan y debaten en móvil.',38,957,18,'#b0d5d8');
+        38,630,19,'#a8d4d9');
+      btn('ptv-open','03 · MÉTODOS ENERGÉTICOS',38,660,692,96,true);
+      txt('Un alumno en Quest; tres calculan y debaten en móvil.',38,790,18,'#b0d5d8');
+      btn('buckling-menu','04 · PANDEO DE ESTRUCTURAS',38,820,692,96,true);
+      txt('Modos de pandeo, tensiones y preguntas en modelos de placas.',38,950,18,'#b0d5d8');
       btn('teacher-toggle',app.teacherMode?.enabled?'DESACTIVAR MODO PROFESOR':'MODO PROFESOR',38,995,692,63,Boolean(app.teacherMode?.enabled));
     }else if(this.page==='energy-group'){
       this.paintPracticeGroup(btn,txt);
@@ -859,6 +861,8 @@ export class StructuralXRControls {
       }
       if(app.bridgeCompetition?.active)btn('bridge-report','TABLA DE RESULTADOS',38,940,692,72);
       else btn('layers','VISUALIZACIÓN DEL MODELO',38,940,692,72);
+    }else if(this.page==='buckling-pick'){
+      this.paintBucklingPicker(btn,txt);
     }else if(this.page==='buckling'){
       app.bucklingTeaching?.xrPaint(btn,txt);
     }else if(this.page==='layers'){
@@ -953,6 +957,35 @@ export class StructuralXRControls {
     }
     this.spectatorPaintedPage=this.page;
     this.texture.needsUpdate=true;this.dirty=false;
+  }
+  // Recursos docentes -> 04 · Pandeo: one button per published model
+  // (public/pandeo/catalog.json, loaded by main.js into app.bucklingCatalog).
+  paintBucklingPicker(btn,txt){
+    btn('back','‹ Recursos docentes',38,117,330,66);
+    txt('PANDEO DE ESTRUCTURAS',38,236,31,'#e4f8ff');
+    txt('ELIGE UN MODELO',38,296,20,'#b6dbe2');
+    const groups=this.app.bucklingCatalog?.groups??[];
+    if(!groups.length){txt(this.bucklingLoading?'Cargando…':'No hay modelos de pandeo disponibles.',38,360,21);return;}
+    let y=330;
+    for(const group of groups){
+      if(y>1000)break;
+      txt(group.title.toUpperCase(),38,y+22,18,'#8ce9da');y+=36;
+      for(const model of group.models){
+        if(y>1000)break;
+        const current=this.app.bucklingModelId===model.id;
+        btn('bk-open:'+model.id,(current?'✓ ':'')+textFit(model.title,40),38,y,692,72,current);y+=82;
+      }
+    }
+    if(this.bucklingLoading)txt('Cargando '+this.bucklingLoading+'…',38,1062,20,'#f5d899');
+  }
+  async openBucklingModel(id){
+    if(this.bucklingLoading)return;
+    this.bucklingLoading=id;this.dirty=true;
+    const ok=await this.app.openBucklingModel?.(id);
+    this.bucklingLoading=null;
+    if(ok){this.selected=id;this.page='buckling';}
+    else this.notice='No se pudo abrir el modelo '+id+'.';
+    this.dirty=true;
   }
   paintPracticeGroup(btn,txt){
     btn('group-cancel','‹ Recursos docentes',38,117,310,64);
@@ -1394,6 +1427,9 @@ export class StructuralXRControls {
     if(id==='language-toggle'){toggleLanguage();this.dirty=true;return;}
     if(id!=='bridge-sample')this.bridgeExampleArmed=false;
     if(id==='back'&&this.page==='buckling'){this.page='results';this.dirty=true;return;}
+    if(id==='back'&&this.page==='buckling-pick'){this.page='teaching';this.dirty=true;return;}
+    if(id==='buckling-menu'){this.page='buckling-pick';this.dirty=true;return;}
+    if(id.startsWith('bk-open:')){this.openBucklingModel(id.slice(8));return;}
     if(id==='back'){
       if(this.page==='energy-mail-sent'){this.command('mail-sent-close');return;}
       if(this.page==='energy-mail-code'){this.command('mail-cancel');return;}

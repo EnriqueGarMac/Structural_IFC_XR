@@ -47,10 +47,19 @@ Para exportar desde SAP2000 a mano, añade a las tablas habituales `Element Stre
 y `MatProp 03a - Steel Data`.
 
 
-## Enlaces directos y códigos QR
+## Experiencia 04 · Pandeo de estructuras y códigos QR
 
-Los modelos del piloto se publican con la web en `public/pandeo/<id>.json` (A1, L4, B5). El enlace
-`https://enriquegarmac.github.io/Structural_IFC_XR/?pandeo=A1` abre la aplicación con ese modelo cargado y en
-la vista «Modos de pandeo», sin pasar por «Cargar resultados»; así basta con escanear un QR desde las gafas.
-Para añadir un modelo, copia su `_XR.json` como `public/pandeo/<id>.json`. La hoja de QR se genera en
-sap2000-miscelanea con `tools/make_qr_sheet.py`.
+Los modelos se publican con la web en `public/pandeo/<id>.json` y se listan, por grupos, en
+`public/pandeo/catalog.json` (`buckling-catalog.mjs`). Hay tres formas de abrirlos, todas con
+`app.openBucklingModel(id)`:
+
+- **Web**: pestaña *Recursos docentes* → tarjeta *Experiencia 04 · Pandeo de estructuras metálicas* → un
+  botón por modelo. Abre el modelo en la vista «Modos de pandeo» y pasa a la pestaña *Análisis*, donde está el
+  panel docente.
+- **Quest**: *Recursos docentes · Elegir experiencia* → *04 · Pandeo de estructuras* → modelo. Se abre
+  directamente la página docente; *Otro modelo* vuelve a la lista.
+- **Enlace o QR**: `https://enriquegarmac.github.io/Structural_IFC_XR/?pandeo=A1`. La hoja de QR se genera en
+  sap2000-miscelanea con `tools/make_qr_sheet.py`, que lee este mismo catálogo.
+
+Para añadir un modelo: copia su `_XR.json` como `public/pandeo/<id>.json` y añade una entrada (id, título,
+nombre corto y resumen) a su grupo en `catalog.json`. Una prueba comprueba que cada entrada tiene su JSON.

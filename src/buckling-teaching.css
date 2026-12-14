@@ -20,3 +20,10 @@
 .bt-note{opacity:.75}
 .bt-quiz button.bt-also.active:disabled{opacity:1;font-weight:700;outline:2px solid #2ea861}
 .bt-hidden{display:none !important}
+
+/* "Recursos docentes" card: one button per published buckling model. */
+.buckling-models{display:flex;flex-direction:column;gap:6px}
+.buckling-group{margin-top:6px;color:#527982;font-size:9px;letter-spacing:.065em;font-weight:700;text-transform:uppercase}
+.buckling-model{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;white-space:normal}
+.buckling-model span{font-size:10px;font-weight:400;opacity:.8;line-height:1.4}
+.buckling-model.is-current{outline:2px solid #2ea861}
