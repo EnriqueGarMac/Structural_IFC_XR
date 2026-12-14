@@ -331,6 +331,7 @@ export class BucklingTeaching{
   // ------------------------------------------------------ Quest menu page
   xrPaint(btn,txt){
     btn('back','‹ Volver',38,117,230,66);
+    btn('buckling-menu','OTRO MODELO',430,117,300,66);
     txt('PANDEO · DOCENCIA',38,222,28,'#e6f6fc');
     btn('bt:display','PLACAS: '+DISPLAYS[this.display].toUpperCase(),38,262,692,66,true,this.hasStresses);
     btn('bt:at-buckling',this.atBuckling?'TENSIONES A λ·P':'TENSIONES A P (REFERENCIA)',
