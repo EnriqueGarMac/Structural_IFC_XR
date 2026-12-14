@@ -2,7 +2,7 @@ import {translate} from './i18n.mjs';
 import {buildPracticePDF} from './academic-practice-report.js';
 export {buildPracticePDF};
 import * as THREE from 'three';
-import {validGroup} from './footbridge-energetics.mjs';
+import {groupValidationError} from './footbridge-energetics.mjs';
 import {ENERGETICS_SMALL} from './energetics-practice.mjs';
 import {solvedStateImage} from './practice-state-figure.mjs';
 import {smallPracticeCSV,smallTablesReady,sendPracticeAttachments} from './practice-mail.mjs';
@@ -116,7 +116,7 @@ export async function sendEnergeticsMail(record,large,{code,kind='report'}={}){
 export function setupEnergeticsReport(app){
  const form=$('energy-registration'),dialog=$('energy-registration-dialog'),error=$('energy-register-error');
  app.requestPracticeGroup=callback=>{app.onPracticeRegistration=callback;error.textContent='';form.reset();dialog.showModal();};
- form.addEventListener('submit',e=>{e.preventDefault();const names=[...form.querySelectorAll('[data-member]')].map(i=>i.value),email=$('energy-group-email').value,group=$('energy-course-group').value;if(!validGroup(names,email,group)){error.textContent='Selecciona el grupo A, B o C, escribe nombres y apellidos completos y un correo @gmail.com.';return;}dialog.close();app.onPracticeRegistration?.(names,email,group);});
+ form.addEventListener('submit',e=>{e.preventDefault();const names=[...form.querySelectorAll('[data-member]')].map(i=>i.value),email=$('energy-group-email').value,group=$('energy-course-group').value;const validation=groupValidationError(names,email,group);if(validation){error.textContent=validation;return;}dialog.close();app.onPracticeRegistration?.(names,email,group);});
  $('energy-register-cancel').addEventListener('click',()=>dialog.close());
  $('energy-register-skip').addEventListener('click',()=>{dialog.close();app.onPracticeRegistration?.([], '');});
  const report=$('energy-report-dialog'),status=$('energy-report-status');let pdf=null,csv=null,nodes=null,current=null;
