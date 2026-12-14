@@ -48,3 +48,25 @@ test('objective nodes have large light-red markers and contrasting labels in bot
   paintEnergyDiagram(c,model,{academic:true});assert.equal(highlights.length,0);assert.equal(markers.length,0);
  }
 });
+
+test('all node IDs are drawn exactly once, with only objective IDs in red',()=>{
+ for(const model of [ENERGETICS_SMALL,FOOTBRIDGE,ENERGETICS_LARGE]){
+  const ids=new Set(model.nodes.map(n=>n.id)),targets=new Set(model.objectives.map(o=>o.node));
+  const labels=[];
+  const c=new Proxy({fillText(t,x,y){if(ids.has(t))labels.push({t,x,y,color:this.fillStyle});}},{get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>{o[k]=v;return true;}});
+  for(const h of [230,300]){
+   labels.length=0;paintEnergyDiagram(c,model,{h});
+   assert.equal(labels.length,ids.size);
+   assert.deepEqual(labels.map(l=>l.t).sort(),[...ids].sort());
+   assert.deepEqual(labels.filter(l=>l.color==='#ffb3b3').map(l=>l.t).sort(),[...targets].sort());
+   if(model!==ENERGETICS_SMALL){
+    const lower=labels.filter(l=>l.t.startsWith('L')),upper=labels.filter(l=>l.t.startsWith('U'));
+    assert.ok(Math.max(...upper.map(l=>l.y))<Math.min(...lower.map(l=>l.y)));
+    for(const row of [lower,upper]){
+     row.sort((a,b)=>a.x-b.x);
+     assert.ok(row.slice(1).every((l,i)=>l.x-row[i].x>=38));
+    }
+   }
+  }
+ }
+});
