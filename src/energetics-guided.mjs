@@ -1,6 +1,11 @@
 import {ENERGETICS_SMALL as model,solveEnergetics,numericClose} from './energetics-practice.mjs';
 const solutions=model.objectives.map(o=>solveEnergetics(model,o));
 const cloneLoads=ls=>ls.map(l=>({...l}));
+// Display only: retain exact values for validation, calculator and exports.
+export function energyDisplayNumber(value){
+  if(!Number.isFinite(value))return '—';
+  return String(Number(value.toFixed(3)));
+}
 const close=(v,n,abs=.045,rel=.02)=>numericClose(v,n,{abs,rel});
 // Restricted expression parser. No dynamic JS evaluation. Trig angles are degrees.
 export function energyCalculate(expression){
@@ -40,7 +45,7 @@ export class EnergeticsGuided{
   reset(){
     this.stage='loads';this.objectiveIndex=0;this.realLoads={};this.realAxials={};
     this.virtualLoads={};this.virtualAxials={};this.virtualSign=1;this.displacements={};this.parameter=null;this.castAxials={};
-    this.node=null;this.field=null;this.expression='';this.calcError='';this.feedback='';
+    this.node=null;this.field=null;this.expression='';this.expressionPreview=null;this.calcError='';this.feedback='';
     this.lastAnswer=null;this.calculator=false;this.view='real';this.diagram=false;this.deformed=false;this.amplification=3;this.inspectNodes=true;this.attempts=0;
   }
   get objective(){return model.objectives[this.objectiveIndex];}
@@ -72,14 +77,14 @@ export class EnergeticsGuided{
     else if(this.stage==='castAxials'&&/^[ab]:[1-6]$/.test(field))value=this.castAxials[field];
     else if(this.stage==='displacement'&&field==='delta')value=this.displacements[this.objective.axis];
     else return false;
-    this.field=field;this.expression=value===undefined?'':String(value);this.calculator=true;this.calcError='';return true;
+    this.field=field;this.expression=value===undefined?'':String(value);this.expressionPreview=value===undefined?null:energyDisplayNumber(value);this.calculator=true;this.calcError='';return true;
   }
   key(key){
     if(!this.calculator)return; // Free arithmetic is allowed without a selected answer field.
-    this.calcError='';
+    this.calcError='';this.expressionPreview=null;
     if(key==='clear'){this.expression='';return;}
     if(key==='back'){this.expression=this.expression.slice(0,-1);return;}
-    if(key==='equals'){try{this.expression=String(energyCalculate(this.expression));}catch(e){this.calcError=e.message;}return;}
+    if(key==='equals'){try{const result=energyCalculate(this.expression);this.expression=String(result);this.expressionPreview=energyDisplayNumber(result);}catch(e){this.calcError=e.message;}return;}
     if(this.expression.length<110&&/^(?:[0-9.+\-*/()]|sin\(|cos\(|tan\(|sqrt\()$/.test(key))this.expression+=key;
   }
   // Match the exact tolerances and admissible auxiliary directions used by verify().
