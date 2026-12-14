@@ -99,13 +99,16 @@ export class EnergeticsGuided{
     const map=this.stage==='virtualLoad'?this.virtualLoads:this.realLoads;
     return Object.entries(map).map(([nodeId,l])=>({nodeId,fx_kN:l.fx??0,fz_kN:l.fz??0}));
   }
-  matchesLoads(map,expected){
-    return model.nodes.every(n=>{
+  loadMismatches(map,expected){
+    return model.nodes.flatMap(n=>{
       const target=expected.find(l=>l.nodeId===n.id)??{fx_kN:0,fz_kN:0};
       const l=map[n.id]??{fx:0,fz:0};
-      return close(l.fx??0,target.fx_kN,.03,.01)&&close(l.fz??0,target.fz_kN,.03,.01);
+      return [['Fx',l.fx??0,target.fx_kN],['Fz',l.fz??0,target.fz_kN]]
+        .filter(([,actual,wanted])=>!close(actual,wanted,.03,.01))
+        .map(([axis])=>n.id+' '+axis);
     });
   }
+  matchesLoads(map,expected){return this.loadMismatches(map,expected).length===0;}
   verify(){
     this.attempts++;
     let ok=false;
@@ -139,6 +142,15 @@ export class EnergeticsGuided{
       if(ok){this.stage='objectiveReview';this.view='real';this.diagram=false;this.deformed=true;}
     }else return false;
     this.feedback=ok?'Validado.':'Revisad valores, signos, nudos y unidades.';
+    if(!ok&&this.stage==='loads'){
+      const wrong=this.loadMismatches(this.realLoads,model.loads);
+      this.feedback='Revisa: '+wrong.join(', ')+'. Guarda cada valor.';
+    }
+    if(!ok&&this.stage==='virtualLoad'){
+      const axis=o.axis==='x'?'fx':'fz',sign=Math.sign(this.virtualLoads[o.node]?.[axis]??0);
+      if(!sign)this.feedback='Falta la fuerza unitaria guardada en '+o.node+'.';
+      else this.feedback='Revisa: '+this.loadMismatches(this.virtualLoads,[{nodeId:o.node,fx_kN:o.axis==='x'?sign:0,fz_kN:o.axis==='z'?sign:0}]).join(', ')+'.';
+    }
     if(ok){this.calculator=false;this.field=null;this.node=null;}
     return ok;
   }
