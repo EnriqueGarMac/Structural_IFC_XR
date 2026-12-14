@@ -136,3 +136,19 @@ test('nodes remain visible through every guided practice stage',()=>{
   g.stage=stage;assert.equal(g.visualState().nodes,true);
  }
 });
+
+test('all correct forces entered using calculator keys pass; mistakes identify the component',()=>{
+ const g=new EnergeticsGuided();
+ for(const l of ENERGETICS_SMALL.loads){
+  assert.ok(g.selectNode(l.nodeId));
+  for(const key of String(l.fx_kN))g.key(key);
+  assert.ok(g.save());
+  for(const key of String(l.fz_kN))g.key(key);
+  assert.ok(g.save());
+ }
+ g.realLoads.C.fz=10;
+ assert.equal(g.verify(),false);assert.match(g.feedback,/C Fz/);
+ assert.equal(g.stage,'loads');
+ g.realLoads.C.fz=-10;assert.ok(g.verify());
+ assert.equal(g.stage,'realAxials');
+});
