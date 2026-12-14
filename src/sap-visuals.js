@@ -58,7 +58,7 @@ export class SAPVisuals{
     this.app=app;this.view='deformation';this.component='M3';this.modeIndex=0;
     this.modalAmplitude=.3;this.frequency=0;this.visualHz=.65;this.dynamic=[];this.modalParts=[];this.frameNumber=0;
     this.showCharacteristics=false;this.characteristicSprites=[];this.forceMeshes=[];this.forceMin=0;this.forceMax=0;
-    this.xrTooltip=null;this.xrTooltipText='';
+    this.xrTooltip=null;this.xrTooltipText='';this.xrReadout=null;this.xrPinned=false;this.xrReadoutPoint=new THREE.Vector3();this.xrReadoutLocalPoint=new THREE.Vector3();
     this.palette='classic';
     this.hoverMarker=null;this.pinnedMarker=null;this.pinnedSection=null;
     this.group=new THREE.Group();app.contentRoot.add(this.group);
@@ -331,10 +331,12 @@ export class SAPVisuals{
     if(!data||this.view!=='forces')return;
     this.pinnedSection=data;
     this.updateSectionMarker(data,true);
+    if(this.app.isXR){this.xrPinned=true;this.showXRReadout(data);}
   }
   clearPinnedSection(){
-    this.pinnedSection=null;
+    this.pinnedSection=null;this.xrPinned=false;
     this.updateSectionMarker(null,true);
+    this.hideXRHover();
   }
   ensureXRTooltip(){
     if(this.xrTooltip || typeof document==='undefined')return;
@@ -346,11 +348,13 @@ export class SAPVisuals{
     label.visible=false;this.app.scene.add(label);
     this.xrTooltip=label;
   }
-  inspectXRRay(raycaster){
-    const data=this.pickForce(raycaster);
-    if(!data){this.hideXRHover();return null;}
-    // Hover markers and labels are throttled by XR controls (350 ms).
-    this.setHoverSection(data);
+  showXRReadout(data){
+    if(!data)return;
+    this.xrReadout=data;
+    if(data.markerGeometry){
+      const section=forceSectionMarker({...data.markerGeometry,station:data.station,value:data.value,scale:this.app.maxSize||1});
+      this.xrReadoutLocalPoint.fromArray(section.tip);
+    }
     this.ensureXRTooltip();
     const sign=data.value>0?'+':'';
     const line='B'+data.frameId+'  '+data.component+' '+sign+data.value.toFixed(2)+' '+data.unit+
@@ -366,12 +370,36 @@ export class SAPVisuals{
         this.xrTooltip.material.needsUpdate=true;
         this.xrTooltipText=line;
       }
-      this.xrTooltip.position.copy(data.point).add(new THREE.Vector3(0,.12,0));
       this.xrTooltip.visible=true;
+      this.updateXRReadoutPosition();
     }
+  }
+  updateXRReadoutPosition(){
+    if(!this.xrTooltip?.visible||!this.xrReadout)return;
+    const data=this.xrReadout;
+    // Keep the label attached to the analytical diagram section even when
+    // the student moves, rotates or scales the structural model.
+    if(data.markerGeometry){
+      this.xrReadoutPoint.copy(this.xrReadoutLocalPoint);
+      this.app.contentRoot.localToWorld(this.xrReadoutPoint);
+    }else this.xrReadoutPoint.copy(data.point);
+    this.xrTooltip.position.copy(this.xrReadoutPoint);this.xrTooltip.position.y+=.12;
+  }
+  inspectXRRay(raycaster){
+    const data=this.pickForce(raycaster);
+    if(!data){this.endXRHover();return null;}
+    this.setHoverSection(data);
+    // Keep the last reading on misses and between the throttled raycasts.
+    // Once the trigger fixes a section, only another trigger replaces it.
+    if(!this.xrPinned)this.showXRReadout(data);
     return data;
   }
-  hideXRHover(){if(this.xrTooltip)this.xrTooltip.visible=false;this.setHoverSection(null);}
+  endXRHover(){if(this.xrPinned)this.setHoverSection(null);}
+  hideXRHover(){
+    this.xrReadout=null;this.xrPinned=false;
+    if(this.xrTooltip)this.xrTooltip.visible=false;
+    this.setHoverSection(null);
+  }
 
   drawMode(r){
     const mode=this.activeModes(r)[this.modeIndex];if(!mode)return;

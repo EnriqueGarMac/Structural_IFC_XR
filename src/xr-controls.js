@@ -159,7 +159,8 @@ export class StructuralXRControls {
     for(const {model,rayTip} of this.controllers){model.visible=false;rayTip.visible=false;}
     this.teacherPassword='';this.teacherError='';
     this.session=null;this.spectatorPaintedPage=null;this.keyboardHover=null;this.roomScan.reset();this.bridgeScan=false;this.clearScanOverlay();this.panel.visible=false;this.reticle.visible=false;
-    this.app.sapVisuals?.hideXRHover();
+    this.app.sapVisuals?.clearPinnedSection?.();
+    this.app.teachingForceRenderer?.clearPinnedSection?.();
     this.app.reactionVisuals?.hideXRHover();
     this.energyNodeProbe?.clear();
     this.contact.visible=false;this.hasPlacedSurface=false;this.placeMode=false;this.moveMenu=false;this.drag=null;this.latestHit=null;
@@ -841,6 +842,10 @@ export class StructuralXRControls {
       }
       if(view==='forces'||view==='deformation'){
         btn('result-inspection','CONSULTA CON MANDO: '+(app.showResultInspection?'SÍ':'NO'),38,790,692,72,Boolean(app.showResultInspection));
+        if(view==='forces'&&app.showResultInspection){
+          txt('Gatillo derecho: fijar valor en la sección.',38,768,18,'#8ce9da');
+          btn('force-clear-label','BORRAR ETIQUETA',38,870,692,58);
+        }
       }
       if(app.bridgeCompetition?.active)btn('bridge-report','TABLA DE RESULTADOS',38,940,692,72);
       else btn('layers','VISUALIZACIÓN DEL MODELO',38,940,692,72);
@@ -1839,6 +1844,10 @@ export class StructuralXRControls {
       $('toggle-result-inspection')?.click();
       this.notice=app.showResultInspection?'Consulta de resultados activada.':'Consulta de resultados desactivada.';
     }
+    else if(id==='force-clear-label'){
+      app.sapVisuals?.clearPinnedSection?.();app.teachingForceRenderer?.clearPinnedSection?.();
+      this.selected='—';this.notice='Etiqueta borrada.';
+    }
     else if(id==='force-values'){
       $('toggle-force-values')?.click();
       this.notice=app.sapVisuals?.showCharacteristics?
@@ -2304,7 +2313,13 @@ export class StructuralXRControls {
       }
     }
     if(!energyNodeHovered)this.energyNodeProbe?.hideXRHover();
-    if(!forceHovered){this.app.teachingAnalysis?.hideXRHover();this.app.sapVisuals?.hideXRHover();this.app.reactionVisuals?.hideXRHover();this.app.nodeProbe?.hideXRHover();}
+    // Force readouts stay visible between polls and on ray misses. Update
+    // their position independently of hover so a pinned label follows the model.
+    if(this.app.showResultInspection){
+      this.app.sapVisuals?.updateXRReadoutPosition?.();
+      this.app.teachingForceRenderer?.updateXRReadoutPosition?.();
+    }
+    if(!forceHovered){this.app.sapVisuals?.endXRHover?.();this.app.teachingForceRenderer?.endXRHover?.();this.app.teachingReactionRenderer?.hideXRHover();this.app.reactionVisuals?.hideXRHover();this.app.nodeProbe?.hideXRHover();}
     // Keyboard selection stays highlighted when emulator controllers do not
     // aim at the panel. Controller hits take priority when they are present.
     hovered??=this.keyboardHover;
