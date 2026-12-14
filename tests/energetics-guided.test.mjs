@@ -185,3 +185,20 @@ test('teacher solution tables retain the just-completed stage values after valid
  assert.ok(g.completeCurrentStage());assert.equal(g.teacherSolution('displacement').rows[0][2],g.displacements.z);
  assert.ok(g.next());assert.equal(g.stage,'complete');
 });
+
+test('each saved field immediately reports correctness without skipping stage validation',()=>{
+ const g=new EnergeticsGuided();
+ g.selectNode('C');g.expression='5';assert.ok(g.save());assert.equal(g.lastAnswer.ok,false);assert.match(g.lastAnswer.detail,/C FX/);
+ assert.equal(g.stage,'loads');assert.equal(g.realLoads.C.fx,5);
+ g.edit('fx');g.expression='6';assert.ok(g.save());assert.equal(g.lastAnswer.ok,true);
+ g.expression='1/0';assert.equal(g.save(),false);assert.equal(g.lastAnswer.ok,false);
+ g.expression='-10';assert.ok(g.save());assert.equal(g.lastAnswer.ok,true);
+ assert.equal(g.verify(),false);
+ g.completeCurrentStage();g.completeCurrentStage();g.next();
+ g.selectNode('C');g.expression='-1';assert.ok(g.save());assert.equal(g.lastAnswer.ok,true);
+ g.expression='0';assert.ok(g.save());assert.equal(g.lastAnswer.ok,true);
+ assert.ok(g.verify());assert.equal(g.virtualSign,-1);
+ const b=g.solution.bars.find(b=>Math.abs(b.n)>1e-6);
+ g.edit(b.id);g.expression=String(b.n);g.save();assert.equal(g.lastAnswer.ok,false);
+ g.edit(b.id);g.expression=String(-b.n);g.save();assert.equal(g.lastAnswer.ok,true);
+});
