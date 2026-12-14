@@ -49,3 +49,29 @@ test('old exported industrial JSON also hides numerical roof restraints without 
   old.meta={name:'Imported SAP'};
   assert.equal(buildSupportSymbols(normalizeResults(old).nodes).userData.supports.length,140);
 });
+test('a support group gets one symbol, sized to its joints, and its joints no single symbols',()=>{
+  // Base section of a shell column: 4 restrained joints described by one BC_ group;
+  // a lateral restraint line (2 joints held in Y) and one restrained joint outside groups.
+  const nodes=[
+    {id:'1',x:-.1,y:-.1,z:0,restrained_dof:[true,true,false]},{id:'2',x:.1,y:-.1,z:0,restrained_dof:[true,true,false]},
+    {id:'3',x:-.1,y:.1,z:0,restrained_dof:[true,true,false]},{id:'4',x:.1,y:.1,z:5,restrained_dof:[]},
+    {id:'5',x:0,y:0,z:2,restrained_dof:[false,true,false]},{id:'6',x:0,y:0,z:3,restrained_dof:[false,true,false]},
+    {id:'7',x:4,y:0,z:0,restrained_dof:[true,true,true,true,true,true]}];
+  const group=buildSupportSymbols(nodes,[0,0,0],.05,[
+    {id:'BC_FORK_C_BOTTOM',kind:'FORK',place:'C_BOTTOM',joints:['1','2','3']},
+    {id:'BC_LATERAL_C_RAILS',kind:'LATERAL',place:'C_RAILS',joints:['5','6']}]);
+  // the two groups come first; the ungrouped joint keeps the instanced per-joint symbols
+  const [fork,lateral]=group.children;
+  assert.deepEqual(group.userData.supports.map(s=>[s.node,s.kind]),[['7','fixed']]);
+  assert.equal(fork.userData.kind,'FORK');
+  assert.match(fork.name,/^Horquilla · C_BOTTOM — /);
+  assert.ok(Math.abs(fork.position.x+.1/3)<1e-12&&Math.abs(fork.position.y+.1/3)<1e-12);
+  // the glyph covers the section (0.2 m) instead of the tiny default size
+  const box=new THREE.Box3().setFromObject(fork).getSize(new THREE.Vector3());
+  assert.ok(box.x>.2);
+  // lateral marks along global Y, the restrained direction of those joints
+  const pos=lateral.children[0].geometry.getAttribute('position');
+  assert.equal(pos.count,4);
+  assert.ok(Math.abs(pos.getY(1)-pos.getY(0))>0&&pos.getX(1)===pos.getX(0));
+  for(const o of group.children)o.traverse(x=>{x.geometry?.dispose();x.material?.dispose();});
+});

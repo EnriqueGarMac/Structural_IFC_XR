@@ -361,6 +361,11 @@ export class StructuralXRControls {
       if(menuHit.item)this.command(menuHit.item.id);
       return;
     }
+    if(this.app.bucklingTeaching?.awaitingWhere){
+      // Question mode: the trigger answers "where does it buckle?".
+      this.app.bucklingTeaching.pickWhere(this._ray(controller));
+      this.dirty=true;return;
+    }
     if(this.guidedNodeInspectionActive()){
       const probe=this.getEnergyNodeProbe(),data=probe.inspectXRRay(this._ray(controller));
       if(data){probe.pin(data);this.dirty=true;}
@@ -804,7 +809,8 @@ export class StructuralXRControls {
       if(modal||view==='forces'){
         const buckled=(app.results?.bucklingModes||[])[app.sapVisuals?.modeIndex||0];
         const detail=view==='forces'?'Esfuerzo: '+(teaching?app.teachingForceRenderer?.component:app.sapVisuals?.component||'M3'):
-          view==='buckling'?'Pandeo '+(buckled?.number??'—')+' · '+(bucklingSummary(buckled)?.label??'—'):
+          view==='buckling'?(app.bucklingTeaching?.hideShape?'Pandeo · oculto (modo pregunta)':
+            'Pandeo '+(buckled?.number??'—')+' · '+(bucklingSummary(buckled)?.label??'—')):
           'Modo '+((app.results?.modes||[])[app.sapVisuals?.modeIndex||0]?.number??'—');
         const y=modal?421:545;
         btn('detail:-','‹',38,y,126,70);
@@ -840,6 +846,10 @@ export class StructuralXRControls {
         txt('Reacción vertical total: '+(Number.isFinite(z)?z.toFixed(3)+' kN':'—'),385,574,23,'#a6eeea','center');
         btn('reaction-values','VALORES: '+((teaching?app.teachingReactionRenderer:app.reactionVisuals)?.showValues?'SÍ':'NO'),38,620,692,70);
       }
+      if(view==='buckling'&&app.bucklingTeaching?.available){
+        // Buckling teaching page (buckling-teaching-ui.js): plate display and questions.
+        btn('bt:open','DOCENCIA: TENSIONES Y PREGUNTAS',38,790,692,72,true);
+      }
       if(view==='forces'||view==='deformation'){
         btn('result-inspection','CONSULTA CON MANDO: '+(app.showResultInspection?'SÍ':'NO'),38,790,692,72,Boolean(app.showResultInspection));
         if(view==='forces'&&app.showResultInspection){
@@ -849,6 +859,8 @@ export class StructuralXRControls {
       }
       if(app.bridgeCompetition?.active)btn('bridge-report','TABLA DE RESULTADOS',38,940,692,72);
       else btn('layers','VISUALIZACIÓN DEL MODELO',38,940,692,72);
+    }else if(this.page==='buckling'){
+      app.bucklingTeaching?.xrPaint(btn,txt);
     }else if(this.page==='layers'){
       btn('back','‹ Volver',38,117,230,66);
       if(PERFORMANCE_DIAGNOSTICS)btn('xr-bim-batch','AGRUPACIÓN BIM: '+(app.xrStaticBatchEnabled?'ACTIVA':'DESACTIVADA'),280,117,450,66);
@@ -1381,6 +1393,7 @@ export class StructuralXRControls {
     if(this.page==='ptv'&&(/^(guide-field:|energy-key:|guide-key:|large-key:|large-direction:|guide-P:|ptv-key:|ptv-choice:)/.test(id)||['large-clear','large-backspace','large-continue','guide-next','ptv-statement','ptv-begin','large-begin','ptv-teacher-skip','teacher-solution-continue'].includes(id)))this.energyResponse=null;
     if(id==='language-toggle'){toggleLanguage();this.dirty=true;return;}
     if(id!=='bridge-sample')this.bridgeExampleArmed=false;
+    if(id==='back'&&this.page==='buckling'){this.page='results';this.dirty=true;return;}
     if(id==='back'){
       if(this.page==='energy-mail-sent'){this.command('mail-sent-close');return;}
       if(this.page==='energy-mail-code'){this.command('mail-cancel');return;}
@@ -1392,6 +1405,8 @@ export class StructuralXRControls {
       if(this.page==='ptv'){this.placeMode=false;if(this.reticle)this.reticle.visible=false;}
       this.page=['bridge','truss','ptv'].includes(this.page)?'teaching':'main';
     }
+    else if(id==='bt:open')this.page='buckling';
+    else if(id.startsWith('bt:'))app.bucklingTeaching?.xrCommand(id);
     else if(['results','layers','placement'].includes(id))this.page=id;
     else if(id==='teaching-menu')this.page='teaching';
     else if(id==='bridge-menu'){
