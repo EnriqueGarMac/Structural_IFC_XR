@@ -328,7 +328,7 @@ export class StructuralXRControls {
         if(table){
           const fitted=tableFitSize(this.app,table);
           if(fitted){
-            this.app.targetMeters=energy?energySize(Math.min(this.app.targetMeters,fitted)):fitted;this.app.updateScale();
+            this.app.targetMeters=energy?energySize(Math.min(this.app.targetMeters,fitted),this.app.trussExperience.model):fitted;this.app.updateScale();
 
           }
         }
@@ -1788,7 +1788,7 @@ export class StructuralXRControls {
     }
     else if(id==='size:+'||id==='size:-'){
       app.targetMeters=app.trussExperience?.active&&app.trussExperience.energeticsVisual?
-        energySize(Math.round((app.targetMeters+(id==='size:+'?.025:-.025))*1000)/1000):
+        energySize(Math.round((app.targetMeters+(id==='size:+'?.025:-.025))*1000)/1000,app.trussExperience.model):
         snapModelSize(app.targetMeters,id==='size:+'?.2:-.2);
       app.updateScale();
 
@@ -2277,7 +2277,7 @@ export class StructuralXRControls {
         // Continuous scaling: rounding on every frame would swallow small
         // joystick increments, so quantize the label, not the actual size.
         const newSize=this.app.trussExperience?.active&&this.app.trussExperience.energeticsVisual?
-          energyStickSize(this.app.targetMeters,y,dt):clamp(this.app.targetMeters-y*dt*1.3,0.12,5);
+          energyStickSize(this.app.targetMeters,y,dt,this.app.trussExperience.model):clamp(this.app.targetMeters-y*dt*1.3,0.12,5);
         if(Math.abs(newSize-this.app.targetMeters)>1e-6){
           this.app.targetMeters=newSize;this.app.updateScale();this.dirty=true;
 
