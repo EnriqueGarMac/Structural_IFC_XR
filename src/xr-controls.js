@@ -1200,8 +1200,8 @@ export class StructuralXRControls {
     const headings={loads:'1 · CARGAS NODALES REALES',realAxials:'2 · AXILES REALES',realReview:'2 · ESTADO REAL VALIDADO',virtualLoad:'3 · CARGA VIRTUAL',virtualAxials:'4 · AXILES VIRTUALES',castLoad:'CASTIGLIANO · CARGA P',castAxials:'CASTIGLIANO · AXILES N(P)',displacement:'5 · DESPLAZAMIENTO',objectiveReview:'5 · DESPLAZAMIENTO VALIDADO',complete:'PARTE I COMPLETADA'};
     txt(headings[g.stage],38,563,23,'#8ce9da');
     if(g.stage==='castLoad'){
-      txt('Selecciona el nudo y la dirección de la carga P.',38,603,21);
-      txt('Conserva las otras cargas. Puedes elegir + o −.',38,637,20);
+      txt(g.auxiliaryObjectiveText+' · Castigliano',38,603,20,'#ffb3b3');
+      txt('Define P en un nudo y dirección. Conserva las otras cargas.',38,637,19);
       txt(g.node?'Nudo seleccionado: '+g.node:'Apunta a un nudo con el mando derecho.',38,688,24,'#f5d899');
       const directions=[['x:1','+X →'],['x:-1','−X ←'],['z:1','+Z ↑'],['z:-1','−Z ↓']];
       directions.forEach(([key,label],i)=>btn('guide-P:'+key,label,38+(i%2)*357,731+Math.floor(i/2)*67,335,58,
@@ -1222,7 +1222,7 @@ export class StructuralXRControls {
       btn('guide-verify','ACEPTAR TABLA N(P)',38,983,692,66,true);
     }else if(g.loading){
       const virtual=g.stage==='virtualLoad';
-      txt(virtual?'Objetivo: u'+g.objective.axis+'(C) · '+g.objective.method:'Sustituye las cargas por fuerzas nodales equivalentes.',38,600,19);
+      txt(virtual?g.auxiliaryObjectiveText+' · PTV':'Sustituye las cargas por fuerzas nodales equivalentes.',38,600,20,virtual?'#ffb3b3':'#d7e9ef');
       txt(virtual?'Fuerza de ±1 kN. Señala un nudo con el mando.':'Señala un nudo con el mando derecho.',38,628,19);
       txt('NUDO',80,665,18);txt('Fx (kN)',270,665,18);txt('Fz (kN)',530,665,18);
       const map=g.loadMap;
@@ -1258,7 +1258,9 @@ export class StructuralXRControls {
       txt('Explora los resultados desde el panel derecho.',38,695,20);
       if(this.guidedNodeInspectionActive()){
         const probe=this.energyNodeProbe,data=probe?.dataFor(probe.pinnedId);
-        txt(data?'Nodo '+data.id+' · Ux '+(data.ux*1000).toFixed(3)+' mm · Uz '+(data.uz*1000).toFixed(3)+' mm':'Apunta a un nudo para consultar su desplazamiento.',38,755,20,'#8ce9da');
+        const onlyX=g.displacementReadout==='horizontalC';
+        txt(data?'Nodo '+data.id+' · Ux '+(data.ux*1000).toFixed(3)+' mm'+(onlyX?'':' · Uz '+(data.uz*1000).toFixed(3)+' mm'):onlyX?'Apunta a C para consultar su desplazamiento horizontal.':'Apunta a un nudo para consultar su desplazamiento.',38,755,20,'#8ce9da');
+        if(onlyX)txt('El desplazamiento vertical se desbloquea tras Castigliano.',38,800,19,'#f5d899');
 
       }
       btn('guide-next',g.stage==='realReview'?'INICIAR ESTADO VIRTUAL':g.stage==='complete'?'CONTINUAR A LA PARTE II':g.objectiveIndex===0?'SIGUIENTE · CASTIGLIANO':'FINALIZAR PARTE I',38,925,692,90,true);
@@ -1268,7 +1270,7 @@ export class StructuralXRControls {
     return this.page==='ptv'&&!this.ptvIntro&&Boolean(this.app.trussExperience?.active)&&(this.ptvQuiz.part===1?Boolean(this.energyGuide?.canInspectNodes):Boolean(this.largePractice?.done&&this.largePractice.inspect&&$('analysis-view')?.value==='deformation'));
   }
   getEnergyNodeProbe(){
-    return this.energyNodeProbe??=new EnergeticsNodeProbe(this.app,()=>this.guidedNodeInspectionActive());
+    return this.energyNodeProbe??=new EnergeticsNodeProbe(this.app,()=>this.guidedNodeInspectionActive(),()=>this.ptvQuiz.part===1?this.energyGuide.displacementReadout:'all');
   }
   syncGuidedVisual(){
     const g=this.energyGuide,lesson=this.app.trussExperience;
@@ -1357,7 +1359,7 @@ export class StructuralXRControls {
         btn('guide-diagram','DIAGRAMA: '+(guided.diagram?'SÍ':'NO'),395,900,335,58,guided.diagram);
         if(guided.deformed&&guided.view==='real'){
           btn('guide-amp','AMP. ×'+guided.amplification,38,968,335,58);
-          btn('guide-inspect','CONSULTAR NUDOS: '+(guided.inspectNodes?'SÍ':'NO'),395,968,335,58,guided.inspectNodes);
+          btn('guide-inspect',(guided.isCastigliano?'CONSULTAR NUDOS: ':'CONSULTAR Ux(C): ')+(guided.inspectNodes?'SÍ':'NO'),395,968,335,58,guided.inspectNodes);
         }
       }else btn('guide-diagram','DIAGRAMA DE AXILES: '+(guided.diagram?'SÍ':'NO'),38,900,692,58);
     }else{

@@ -56,6 +56,16 @@ export class EnergeticsGuided{
   get canDeform(){return ['objectiveReview','complete'].includes(this.stage);}
   get canVirtualDiagram(){return this.canDeform&&!this.isCastigliano;}
   get canInspectNodes(){return this.canDeform&&this.view==='real'&&this.deformed&&this.inspectNodes;}
+  // After PTV, only the horizontal displacement requested in Part I is public.
+  // Unlock the full nodal readout only after Castigliano has been validated.
+  get displacementReadout(){
+    if(!this.canInspectNodes)return 'none';
+    return this.isCastigliano?'all':'horizontalC';
+  }
+  get auxiliaryObjectiveText(){
+    const o=this.objective;
+    return 'Objetivo: desplazamiento '+(o.axis==='x'?'horizontal':'vertical')+' de '+o.node+' (u_'+o.axis+')';
+  }
   get loadMap(){return this.stage==='virtualLoad'?this.virtualLoads:this.realLoads;}
   selectNode(id){
     if(!this.loading||!model.nodes.some(n=>n.id===id))return false;

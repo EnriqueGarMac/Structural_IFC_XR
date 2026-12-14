@@ -217,3 +217,26 @@ test('energy display rounds to at most three decimals, removing numerical zero n
  g.key('*');assert.equal(g.expressionPreview,null);g.key('3');g.key('equals');
  assert.equal(g.expressionPreview,'1');
 });
+
+test('only horizontal displacement at C is unlocked after PTV; all nodes after Castigliano',()=>{
+ const g=new EnergeticsGuided();
+ assert.equal(g.displacementReadout,'none');
+ assert.ok(g.completeCurrentStage());
+ assert.ok(g.completeCurrentStage());
+ assert.ok(g.next());
+ assert.match(g.auxiliaryObjectiveText,/horizontal de C/);
+ assert.ok(g.completeCurrentStage());
+ assert.ok(g.completeCurrentStage());
+ assert.equal(g.displacementReadout,'none');
+ assert.ok(g.completeCurrentStage());
+ assert.equal(g.displacementReadout,'horizontalC');
+ g.inspectNodes=false;assert.equal(g.displacementReadout,'none');g.inspectNodes=true;
+ assert.ok(g.next());
+ assert.match(g.auxiliaryObjectiveText,/vertical de C/);
+ assert.equal(g.displacementReadout,'none');
+ assert.ok(g.completeCurrentStage());assert.ok(g.completeCurrentStage());
+ assert.equal(g.displacementReadout,'none');
+ assert.ok(g.completeCurrentStage());assert.equal(g.displacementReadout,'all');
+ assert.ok(g.next());assert.equal(g.displacementReadout,'all');
+ assert.ok(g.previous());assert.equal(g.displacementReadout,'none');
+});
