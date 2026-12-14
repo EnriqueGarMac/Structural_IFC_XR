@@ -58,7 +58,7 @@ export class SAPVisuals{
     this.app=app;this.view='deformation';this.component='M3';this.modeIndex=0;
     this.modalAmplitude=.3;this.frequency=0;this.visualHz=.65;this.dynamic=[];this.modalParts=[];this.frameNumber=0;
     this.showCharacteristics=false;this.characteristicSprites=[];this.forceMeshes=[];this.forceMin=0;this.forceMax=0;
-    this.xrTooltip=null;this.xrTooltipText='';this.xrReadout=null;this.xrPinned=false;this.xrReadoutPoint=new THREE.Vector3();
+    this.xrTooltip=null;this.xrTooltipText='';this.xrReadout=null;this.xrPinned=false;this.xrReadoutPoint=new THREE.Vector3();this.xrReadoutLocalPoint=new THREE.Vector3();
     this.palette='classic';
     this.hoverMarker=null;this.pinnedMarker=null;this.pinnedSection=null;
     this.group=new THREE.Group();app.contentRoot.add(this.group);
@@ -351,6 +351,10 @@ export class SAPVisuals{
   showXRReadout(data){
     if(!data)return;
     this.xrReadout=data;
+    if(data.markerGeometry){
+      const section=forceSectionMarker({...data.markerGeometry,station:data.station,value:data.value,scale:this.app.maxSize||1});
+      this.xrReadoutLocalPoint.fromArray(section.tip);
+    }
     this.ensureXRTooltip();
     const sign=data.value>0?'+':'';
     const line='B'+data.frameId+'  '+data.component+' '+sign+data.value.toFixed(2)+' '+data.unit+
@@ -376,9 +380,7 @@ export class SAPVisuals{
     // Keep the label attached to the analytical diagram section even when
     // the student moves, rotates or scales the structural model.
     if(data.markerGeometry){
-      const section=forceSectionMarker({...data.markerGeometry,station:data.station,
-        value:data.value,scale:this.app.maxSize||1});
-      this.xrReadoutPoint.fromArray(section.tip);
+      this.xrReadoutPoint.copy(this.xrReadoutLocalPoint);
       this.app.contentRoot.localToWorld(this.xrReadoutPoint);
     }else this.xrReadoutPoint.copy(data.point);
     this.xrTooltip.position.copy(this.xrReadoutPoint);this.xrTooltip.position.y+=.12;
