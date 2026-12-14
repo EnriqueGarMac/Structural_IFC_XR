@@ -6,6 +6,14 @@ export const ENERGY_FOOTBRIDGE_MAX_SIZE=5;
 export function energyMaxSize(model){return model?.id==='footbridge'||model?.id==='digital'?ENERGY_FOOTBRIDGE_MAX_SIZE:ENERGY_MAX_SIZE;}
 export function energySize(value,model){return Math.max(ENERGY_MIN_SIZE,Math.min(energyMaxSize(model),Number.isFinite(value)?value:ENERGY_INITIAL_SIZE));}
 export function energyStickSize(size,y,dt,model){return energySize(size*Math.exp(-y*2.6*dt),model);}
+ // Local label height (engineering units), in addition to the world-root scale.
+ // Cap the height to keep adjacent three-metre panel labels separated.
+export function footbridgeNodeLabelSize(targetMeters,objective=false){
+  const t=(energySize(targetMeters,{id:'footbridge'})-ENERGY_INITIAL_SIZE)/(ENERGY_FOOTBRIDGE_MAX_SIZE-ENERGY_INITIAL_SIZE);
+  const fraction=Math.max(0,Math.min(1,t));
+  return objective?.88+.42*fraction:.72+.38*fraction;
+}
+
 // Fixed physical reference, independent of decorative labels and visibility.
 export function energyModelBounds(model){
   const box=new THREE.Box3();
