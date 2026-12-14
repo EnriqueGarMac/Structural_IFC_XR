@@ -170,3 +170,18 @@ test('revisiting Part I preserves the editable inputs and invalidates later answ
  assert.ok(g.completeCurrentStage());assert.ok(g.completeCurrentStage());assert.ok(g.completeCurrentStage());assert.ok(g.next());
  assert.equal(g.stage,'complete');assert.ok(g.previous());assert.equal(g.stage,'displacement');assert.equal(g.objectiveIndex,1);assert.ok(g.verify());
 });
+
+test('teacher solution tables retain the just-completed stage values after validation advances',()=>{
+ const g=new EnergeticsGuided();
+ assert.ok(g.completeCurrentStage());
+ const loads=g.teacherSolution('loads');assert.equal(loads.rows.length,5);assert.deepEqual(loads.rows.find(r=>r[0]==='C'),['C',6,-10]);
+ assert.ok(g.completeCurrentStage());const axials=g.teacherSolution('realAxials');assert.equal(axials.rows.length,6);assert.ok(axials.rows.every(r=>Number.isFinite(r[1])));
+ assert.ok(g.next());assert.ok(g.completeCurrentStage());
+ const virtual=g.teacherSolution('virtualLoad');assert.deepEqual(virtual.rows.find(r=>r[0]==='C'),['C',1,0]);
+ assert.ok(g.completeCurrentStage());assert.equal(g.teacherSolution('virtualAxials').rows.length,6);
+ assert.ok(g.completeCurrentStage());assert.equal(g.teacherSolution('displacement').rows[0][2],g.displacements.x);
+ assert.ok(g.next());assert.ok(g.completeCurrentStage());assert.deepEqual(g.teacherSolution('castLoad').rows[0],['C','−Z',10]);
+ assert.ok(g.completeCurrentStage());const cast=g.teacherSolution('castAxials');assert.equal(cast.rows.length,6);assert.ok(cast.rows.every(r=>Number.isFinite(r[1])&&Number.isFinite(r[2])));
+ assert.ok(g.completeCurrentStage());assert.equal(g.teacherSolution('displacement').rows[0][2],g.displacements.z);
+ assert.ok(g.next());assert.equal(g.stage,'complete');
+});
