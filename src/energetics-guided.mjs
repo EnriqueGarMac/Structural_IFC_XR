@@ -292,7 +292,7 @@ export class EnergeticsGuided{
       if(this.stage!=='displacement')delete this.displacements.z;
     }
     this.node=this.stage==='castLoad'?this.parameter?.nodeId??null:null;
-    this.field=null;this.expression='';this.calcError='';this.calculator=false;
+    this.field=null;this.expression='';this.expressionPreview=null;this.calcError='';this.calculator=false;
     this.view=this.isCastigliano||early?'real':'virtual';this.diagram=false;this.deformed=false;
     this.feedback='Etapa reabierta. Revisa y vuelve a validar.';
     return true;
