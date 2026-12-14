@@ -623,11 +623,14 @@ export class StructuralXRControls {
         !this.mailBusy&&(quiz.part===2&&Boolean(this.largePractice)||!this.ptvIntro&&Boolean(this.energyGuide?.previousStage)));
       if(!this.ptvIntro&&!quiz.done)btn('ptv-statement','ENUNCIADO',522,117,208,64);
       txt('PARTE '+(quiz.part===2?'II · COMPUTACIONAL':'I · RESOLUCIÓN MANUAL'),38,213,24,'#8ce9da');
-      if(!this.ptvIntro&&!quiz.done&&!this.largePractice?.done){
-        btn(app.teacherMode?.enabled?'ptv-teacher-skip':'teacher-toggle',app.teacherMode?.enabled?'PROF. · PASAR':'MODO PROFESOR',502,190,228,42,Boolean(app.teacherMode?.enabled));
+      const teacherReview=app.teacherMode?.enabled&&!this.ptvIntro&&this.teacherSolutionTable;
+      if(!this.ptvIntro&&!quiz.done&&(!this.largePractice?.done||teacherReview)){
+        btn(app.teacherMode?.enabled?'ptv-teacher-skip':'teacher-toggle',app.teacherMode?.enabled?(teacherReview?'PROF. · SEGUIR':'PROF. · PASAR'):'MODO PROFESOR',502,190,228,42,Boolean(app.teacherMode?.enabled));
       }
       paintEnergyDiagram(c,model,{x:38,y:238,w:692,h:300});
-      if(quiz.part===2&&this.largePractice){
+      if(teacherReview){
+        this.paintTeacherSolution(btn,txt,teacherReview);
+      }else if(quiz.part===2&&this.largePractice){
         this.paintLargeStage(btn,txt);
       }else if(this.ptvIntro){
         const lines=quiz.part===2?[
@@ -955,7 +958,7 @@ export class StructuralXRControls {
   }
   beginPractice(names,email,group=''){
     this.practiceRecord=newPracticeRecord(names,email,Boolean(this.app.teacherMode?.enabled),group);this.mailCode='';this.mailCodeInput='';this.mailBusy=false;this.mailError='';this.lastMailKind=null;this.pendingMailKind=null;this.studentViewQueue=[];
-    this.largePractice=null;this.freeEnergyCalculator=new EnergeticsGuided();this.energyNodeProbe?.clear();this.ptvQuiz.reset();this.energyGuide=new EnergeticsGuided();this.ptvIntro=true;this.placeMode=false;this.hasPlacedSurface=false;
+    this.teacherSolutionTable=null;this.largePractice=null;this.freeEnergyCalculator=new EnergeticsGuided();this.energyNodeProbe?.clear();this.ptvQuiz.reset();this.energyGuide=new EnergeticsGuided();this.ptvIntro=true;this.placeMode=false;this.hasPlacedSurface=false;
     if(this.app.openEnergeticsPart?.(1,{guided:true})===true){
       this.page='ptv';this.syncGuidedVisual();this.selected='Métodos energéticos · Parte I';
       this.app.updatePracticeReportButton?.();
@@ -977,6 +980,7 @@ export class StructuralXRControls {
   }
   reopenPreviousEnergyStage(){
     if(this.mailBusy)return false;
+    this.teacherSolutionTable=null;
     const r=this.practiceRecord;
     if(this.ptvQuiz.part===2&&this.largePractice){
       const p=this.largePractice;
@@ -1168,6 +1172,15 @@ export class StructuralXRControls {
       this.spectatorPrivateFeedback=e.message;status(e.message);
       if(e.status===401){this.mailCode='';this.mailCodeInput='';this.mailError='Código incorrecto. Vuelve a introducirlo.';this.page='energy-mail-code';this.dirty=true;}
     }finally{if(this.practiceRecord===record){this.mailBusy=false;this.dirty=true;}}
+  }
+  paintTeacherSolution(btn,txt,table){
+    txt('SOLUCIÓN CORRECTA · MODO PROFESOR',38,562,22,'#8ce9da');
+    txt(table.title,38,602,23,'#f5d899');
+    const xs=table.headers.length===3?[130,380,630]:[180,555];
+    table.headers.forEach((v,i)=>txt(v,xs[i],650,20,'#8ce9da','center'));
+    const fmt=v=>typeof v==='number'?(Number.isFinite(v)?Number(v.toPrecision(6)).toLocaleString('es-ES',{useGrouping:false,maximumSignificantDigits:6}):'—'):String(v??'—');
+    table.rows.forEach((row,i)=>row.forEach((value,j)=>txt(fmt(value),xs[j],690+i*43,22,'#e7f7fa','center')));
+    btn('teacher-solution-continue','CONTINUAR',38,983,692,66,true);
   }
   paintGuidedStage(btn,txt){
     const g=this.energyGuide;if(!g)return;
@@ -1395,7 +1408,7 @@ export class StructuralXRControls {
       }
     }
     else if(id==='teacher-toggle'){
-      if(app.teacherMode?.enabled)app.teacherMode.lock();
+      if(app.teacherMode?.enabled){this.teacherSolutionTable=null;app.teacherMode.lock();}
       else if(app.teacherMode){
         this.teacherReturnPage=this.page;this.teacherPassword='';this.teacherError='';
         this.page='teacher-login';
@@ -1422,19 +1435,29 @@ export class StructuralXRControls {
         this.teacherPassword=(this.teacherPassword??'')+id.slice(12);this.teacherError='';
       }
     }
+    else if(id==='teacher-solution-continue'){
+      if(this.page==='ptv'&&app.teacherMode?.enabled)this.teacherSolutionTable=null;
+    }
     else if(id==='ptv-teacher-skip'){
       if(!app.teacherMode?.enabled||this.page!=='ptv'||this.ptvIntro||this.ptvQuiz.done)return;
+      if(this.teacherSolutionTable){this.teacherSolutionTable=null;this.dirty=true;return;}
       if(this.practiceRecord)this.practiceRecord.teacher=true;
       if(this.ptvQuiz.part===1){
         if(this.energyGuide.review)this.command('guide-next');
-        else {const stage=this.energyGuide.stage;if(this.energyGuide.completeCurrentStage()){this.syncGuidedVisual();this.captureEnergy('I · '+stage);}}
+        else {const stage=this.energyGuide.stage;if(this.energyGuide.completeCurrentStage()){this.teacherSolutionTable=this.energyGuide.teacherSolution(stage);this.syncGuidedVisual();this.captureEnergy('I · '+stage);}}
       }else if(this.largePractice){
         const p=this.largePractice,stage=p.stage;
         if(this.mailBusy)return;
         // Teacher mode must use the exact same mail gate as the normal
         // continuation button, otherwise the first email can be skipped.
         if(stage==='parameterReview'){this.command('large-continue');return;}
-        if(p.teacherPass()){this.syncLargeVisual();if(!stage.endsWith('Review'))this.captureEnergy('II · '+stage);}
+        if(p.teacherPass()){
+          if(stage==='answerZ'||stage==='answerX'){
+            const axis=stage==='answerZ'?'z':'x',o=FOOTBRIDGE.objectives.find(o=>o.axis===axis);
+            this.teacherSolutionTable={title:'DESPLAZAMIENTO · '+o.method.toUpperCase(),headers:['Nudo','Componente','u (mm)'],rows:[[o.node,axis.toUpperCase(),p.answers[axis]]]};
+          }
+          this.syncLargeVisual();if(!stage.endsWith('Review'))this.captureEnergy('II · '+stage);
+        }
       }
     }
     else if(this.page==='ptv'&&id==='energy-previous'){this.reopenPreviousEnergyStage();}
@@ -1445,7 +1468,7 @@ export class StructuralXRControls {
       this.activePracticeCalculator().key(id.slice(11));
     }
     else if(id==='ptv-begin'){this.ptvIntro=false;}
-    else if(id==='ptv-statement'){this.ptvIntro=true;if(this.energyGuide)this.energyGuide.calculator=false;}
+    else if(id==='ptv-statement'){this.teacherSolutionTable=null;this.ptvIntro=true;if(this.energyGuide)this.energyGuide.calculator=false;}
     else if(this.page==='ptv'&&this.ptvQuiz.part===2&&this.largePractice&&(id.startsWith('large-')||id.startsWith('context-'))){
       const p=this.largePractice;
       if(id==='large-begin'){this.contextStep=3;this.contextPhase=1;this.captureEnergy('II · Contexto de cargas');this.ptvIntro=false;}
