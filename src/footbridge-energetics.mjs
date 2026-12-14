@@ -71,6 +71,26 @@ export class FootbridgePractice{
   else return false;
   this.node=null;this.direction=null;this.value='';this.page=0;this.feedback='';return true;
  }
+ get previousStage(){return {realReview:'real',virtual:'real',virtualReview:'virtual',parameter:'virtual',parameterReview:'parameter',answerZ:'parameter',answerX:'answerZ',complete:'answerX'}[this.stage]??null;}
+ previous(){
+  const target=this.previousStage;if(!target)return false;
+  const oldVirtual=this.virtual,oldParam=this.param;
+  this.stage=target;this.node=null;this.direction=null;this.value='';this.page=0;
+  if(target==='real'){this.real=null;this.virtual=null;}
+  if(target==='virtual'){
+   this.node=oldVirtual?.node??null;this.direction=oldVirtual?{axis:oldVirtual.axis,sign:oldVirtual.sign}:null;this.virtual=null;
+  }
+  if(['real','virtual','parameter'].includes(target)){
+   if(target==='parameter'){this.node=oldParam?.nodeId??null;this.direction=oldParam?{axis:oldParam.axis,sign:oldParam.sign}:null;}
+   this.param=null;this.coefficients=null;this.answers={};
+  }else if(target==='answerZ'){
+   this.value=String(this.answers.z??'');this.answers={};
+  }else if(target==='answerX'){
+   this.value=String(this.answers.x??'');delete this.answers.x;
+  }
+  this.feedback='Etapa reabierta. Revisa y vuelve a validar.';
+  return true;
+ }
  expected(axis){const t=FOOTBRIDGE.objectives.find(o=>o.axis===axis);return this.real.displacements.find(d=>d.nodeId===t.node)[axis==='x'?'ux_m':'uz_m']*1000;}
  submit(){
   const axis=this.stage==='answerZ'?'z':this.stage==='answerX'?'x':null;if(!axis)return false;

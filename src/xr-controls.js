@@ -618,8 +618,10 @@ export class StructuralXRControls {
       btn('teacher-unlock','ACTIVAR MODO PROFESOR',38,980,692,72,true);
     }else if(this.page==='ptv'){
       const quiz=this.ptvQuiz,q=quiz.current,model=quiz.part===2?FOOTBRIDGE:ENERGETICS_SMALL;
-      btn('back','‹ Recursos docentes',38,117,310,64);
-      if(!this.ptvIntro&&!quiz.done)btn('ptv-statement','VER ENUNCIADO',422,117,308,64);
+      btn('back','‹ Recursos',38,117,190,64);
+      btn('energy-previous','‹ ETAPA ANTERIOR',240,117,270,64,false,
+        !this.mailBusy&&(quiz.part===2&&Boolean(this.largePractice)||!this.ptvIntro&&Boolean(this.energyGuide?.previousStage)));
+      if(!this.ptvIntro&&!quiz.done)btn('ptv-statement','ENUNCIADO',522,117,208,64);
       txt('PARTE '+(quiz.part===2?'II · COMPUTACIONAL':'I · RESOLUCIÓN MANUAL'),38,213,24,'#8ce9da');
       if(!this.ptvIntro&&!quiz.done&&!this.largePractice?.done){
         btn(app.teacherMode?.enabled?'ptv-teacher-skip':'teacher-toggle',app.teacherMode?.enabled?'PROF. · PASAR':'MODO PROFESOR',502,190,228,42,Boolean(app.teacherMode?.enabled));
@@ -972,6 +974,49 @@ export class StructuralXRControls {
     this.ptvQuiz.startPart2();this.largePractice=new FootbridgePractice();this.freeEnergyCalculator=new EnergeticsGuided();this.ptvIntro=true;
     this.contextStep=0;this.contextPhase=1;this.contextStart=null;this.selected='Métodos energéticos · Parte II';
     this.syncLargeVisual();return true;
+  }
+  reopenPreviousEnergyStage(){
+    if(this.mailBusy)return false;
+    const r=this.practiceRecord;
+    if(this.ptvQuiz.part===2&&this.largePractice){
+      const p=this.largePractice;
+      if(p.previous()){
+        this.ptvIntro=false;
+        const stages=['real','virtual','parameter','answerZ','answerX'],at=stages.indexOf(p.stage);
+        if(r){
+          r.evidence=(r.evidence??[]).filter(e=>e.part!=='II'||stages.indexOf(e.stage)<at);
+          if(r.deformedViews)delete r.deformedViews.II;
+          if(r.mailSent){delete r.mailSent.report;if(at<=2)delete r.mailSent.tables;}
+        }
+        this.syncLargeVisual();
+      }else{
+        if(this.app.openEnergeticsPart?.(1,{guided:true})!==true)return false;
+        this.ptvQuiz.reset();this.largePractice=null;this.ptvIntro=false;
+        this.energyGuide.previous();
+        if(r){
+          r.evidence=(r.evidence??[]).filter(e=>e.part!=='II');
+          if(r.deformedViews)delete r.deformedViews.II;
+          if(r.mailSent){delete r.mailSent.report;delete r.mailSent.tables;}
+        }
+        this.selected='Métodos energéticos · Parte I';
+        this.invalidateGuidedEvidence();
+        this.syncGuidedVisual();
+      }
+    }else{
+      if(!this.energyGuide.previous())return false;
+      this.ptvIntro=false;this.invalidateGuidedEvidence();this.syncGuidedVisual();
+    }
+    this.studentViewQueue=[];this.energyNodeProbe?.clear();this.dirty=true;
+    return true;
+  }
+  invalidateGuidedEvidence(){
+    const r=this.practiceRecord,g=this.energyGuide;if(!r)return;
+    const stages=['loads','realAxials','virtualLoad','virtualAxials','ptvDisplacement','castLoad','castAxials','castDisplacement'];
+    const key=(stage,cast)=>stage==='displacement'?(cast?'castDisplacement':'ptvDisplacement'):stage;
+    const at=stages.indexOf(key(g.stage,g.isCastigliano));
+    r.evidence=(r.evidence??[]).filter(e=>e.part!=='I'||stages.indexOf(key(e.stage,e.method==='Castigliano'))<at);
+    if(r.deformedViews)delete r.deformedViews.I;
+    if(r.mailSent)delete r.mailSent.report;
   }
   paintLargeStage(btn,txt){
     const p=this.largePractice,fmt=(n,d=3)=>Number.isFinite(n)?Number(n.toFixed(d)).toLocaleString('es-ES',{useGrouping:false}):'—';
@@ -1392,6 +1437,7 @@ export class StructuralXRControls {
         if(p.teacherPass()){this.syncLargeVisual();if(!stage.endsWith('Review'))this.captureEnergy('II · '+stage);}
       }
     }
+    else if(this.page==='ptv'&&id==='energy-previous'){this.reopenPreviousEnergyStage();}
     else if(this.page==='ptv'&&id.startsWith('energy-tab:')){
       this.activePracticeCalculator().calculator=id==='energy-tab:calculator';
     }
