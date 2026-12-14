@@ -270,6 +270,7 @@ export class TrussExperience {
         if(sprite)this.root.add(sprite);
       }
     }
+    const objectiveNodes=new Set(ev?(this.model.objectives??[]).map(o=>o.node):[]);
     for(const node of this.model.nodes){
       const p=moved(node);
       const isSelected=ev?.guided?node.id===ev.guidedSelectedNode:node.id===this.selectedNode;
@@ -284,8 +285,11 @@ export class TrussExperience {
       marker.visible=true;
       this.root.add(marker);if(marker.visible)this.pickNodes.push(marker);
       if(ev?.guided&&isSelected)drawGuidedSelection(this.root,{...p,id:node.id});
-      if(ev?.labels&&(this.model.nodes.length<=5||['L00','L05','L06','L10','L12','U03','U06','U07','U08'].includes(node.id))){
-        const sprite=energyLabel(node.id,marker.position.clone().add(new THREE.Vector3(.22,0,.32)),.30);
+      if(ev?.labels){
+        const target=objectiveNodes.has(node.id),small=this.model.nodes.length<=5;
+        const offset=small?new THREE.Vector3(.22,0,.32):new THREE.Vector3(0,0,node.z===0?-.52:.52);
+        const size=small?(target?.38:.30):(target?.60:.48);
+        const sprite=energyLabel(node.id,marker.position.clone().add(offset),size,target?'#ff8a8a':'#ffffff');
         if(sprite)this.root.add(sprite);
       }
       // Transparent, slightly larger hit target improves Quest controller and mobile touch.
