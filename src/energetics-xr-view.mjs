@@ -2,8 +2,10 @@ import * as THREE from 'three';
 export const ENERGY_INITIAL_SIZE=.55;
 export const ENERGY_MIN_SIZE=.06;
 export const ENERGY_MAX_SIZE=1.5;
-export function energySize(value){return Math.max(ENERGY_MIN_SIZE,Math.min(ENERGY_MAX_SIZE,Number.isFinite(value)?value:ENERGY_INITIAL_SIZE));}
-export function energyStickSize(size,y,dt){return energySize(size*Math.exp(-y*2.6*dt));}
+export const ENERGY_FOOTBRIDGE_MAX_SIZE=5;
+export function energyMaxSize(model){return model?.id==='footbridge'||model?.id==='digital'?ENERGY_FOOTBRIDGE_MAX_SIZE:ENERGY_MAX_SIZE;}
+export function energySize(value,model){return Math.max(ENERGY_MIN_SIZE,Math.min(energyMaxSize(model),Number.isFinite(value)?value:ENERGY_INITIAL_SIZE));}
+export function energyStickSize(size,y,dt,model){return energySize(size*Math.exp(-y*2.6*dt),model);}
 // Fixed physical reference, independent of decorative labels and visibility.
 export function energyModelBounds(model){
   const box=new THREE.Box3();
@@ -21,6 +23,7 @@ export function paintEnergyDiagram(c,model,{x=38,y=220,w=692,h=310,academic=fals
   const sx=x+(w-model.span_m*scale)/2,sy=y+(h+model.height_m*scale)/2-12;
   const point=n=>[sx+n.x*scale,sy-n.z*scale];
   const nodes=new Map(model.nodes.map(n=>[n.id,n]));
+  const targets=new Set(academic?[]:(model.objectives??[]).map(o=>o.node));
   c.save();
   c.fillStyle=academic?'#ffffff':'#102f3b';c.fillRect(x,y,w,h);
   const ink=color=>academic?({'#7ed6d3':'#34454e','#e7f7fa':'#242424','#ffdb98':'#414141','#efa074':'#b32924','#a0c4c6':'#6a7479','#e1c78d':'#666666'}[color]??color):color;
@@ -32,7 +35,7 @@ export function paintEnergyDiagram(c,model,{x=38,y=220,w=692,h=310,academic=fals
     const [px,py]=point(n);
     c.fillStyle=academic?'#35434a':'#e2f5f4';c.beginPath();c.arc(px,py,small?3.5:2,0,Math.PI*2);c.fill();
     if(n.fixX||n.fixZ){line([px,py+4],[px-9,py+16],'#a0c4c6',1.5);line([px-9,py+16],[px+9,py+16],'#a0c4c6',1.5);line([px+9,py+16],[px,py+4],'#a0c4c6',1.5);if(academic&&n.fixZ&&!n.fixX){for(const offset of [-5,5]){c.beginPath();c.arc(px+offset,py+20,2.5,0,Math.PI*2);c.strokeStyle=ink('#a0c4c6');c.stroke();}}}
-    if(small||['L00','L05','L06','L10','L12','U03','U06','U07','U09'].includes(n.id))text(n.id,px+9,py+(small?-13:25),'#e7f7fa',small?17:13,'left');
+    if(!targets.has(n.id)&&(small||['L00','L05','L06','L10','L12','U03','U06','U07','U09'].includes(n.id)))text(n.id,px+9,py+(small?-13:25),'#e7f7fa',small?17:13,'left');
   }
   const dim=(u,v,label,vertical=false)=>{line(u,v,'#e1c78d',1.2);for(const q of [u,v])line(vertical?[q[0]-5,q[1]]:[q[0],q[1]-5],vertical?[q[0]+5,q[1]]:[q[0],q[1]+5],'#e1c78d',1.2);text(label,(u[0]+v[0])/2+(vertical?19:0),(u[1]+v[1])/2+(vertical?0:11),'#e1c78d',16);};
   if(small){
@@ -54,6 +57,18 @@ export function paintEnergyDiagram(c,model,{x=38,y=220,w=692,h=310,academic=fals
     for(const l of model.loads){const q=point(nodes.get(l.nodeId)),norm=Math.hypot(l.fx_kN,l.fz_kN);if(norm)arrow([q[0]-22*l.fx_kN/norm,q[1]+22*l.fz_kN/norm],q);}
     dim([sx,sy+27],[sx+model.span_m*scale,sy+27],model.span_m+' m = '+(model.span_m/3)+' × 3 m');
     dim([sx+model.span_m*scale+27,sy-model.height_m*scale],[sx+model.span_m*scale+27,sy],model.height_m+' m',true);
+  }
+  // Paint objective markers last so force arrows and member lines never obscure them.
+  for(const id of targets){
+    const n=nodes.get(id);if(!n)continue;
+    const [px,py]=point(n),r=small?8:7;
+    c.beginPath();c.arc(px,py,r,0,Math.PI*2);c.fillStyle='#ff8a8a';c.fill();
+    c.strokeStyle='#fff2f2';c.lineWidth=2;c.stroke();
+    const lx=small?px+18:px,ly=small?py+12:py+(n.z===0?17:-17);
+    c.font='bold 20px system-ui';c.textAlign=small?'left':'center';c.textBaseline='middle';
+    const width=String(id).length*13+12;
+    c.fillStyle='#102f3b';c.fillRect(small?lx-4:lx-width/2,ly-12,width,24);
+    c.fillStyle='#ffb3b3';c.fillText(id,lx,ly);
   }
   c.restore();
 }
