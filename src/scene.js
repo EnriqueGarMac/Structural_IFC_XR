@@ -297,6 +297,7 @@ export class StructuralScene {
     if(energy)this.targetMeters=energySize(this.targetMeters,this.trussExperience.model);
     this.maxSize=Math.max(size.x,size.y,size.z,.1);
     this.worldRoot.scale.setScalar(this.targetMeters/this.maxSize);
+    if(energy)this.trussExperience.updateEnergyNodeLabelScale();
     if(this.isXR&&this.xrMode==='ar'&&this.arAnchorPoint)
       placeModelOnSurface(this,this.arAnchorPoint);
     // The grid now inherits the exact same worldRoot scale as the columns.
