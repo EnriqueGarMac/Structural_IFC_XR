@@ -75,7 +75,7 @@ export class EnergeticsGuided{
     this.field=field;this.expression=value===undefined?'':String(value);this.calculator=true;this.calcError='';return true;
   }
   key(key){
-    if(!this.calculator||!this.field)return;
+    if(!this.calculator)return; // Free arithmetic is allowed without a selected answer field.
     this.calcError='';
     if(key==='clear'){this.expression='';return;}
     if(key==='back'){this.expression=this.expression.slice(0,-1);return;}
@@ -201,7 +201,7 @@ export class EnergeticsGuided{
     }
     return cloneLoads(model.loads);
   }
-  visualState(){return {originalLoads:this.stage==='loads',guided:true,guidedAxes:true,guidedSelectedNode:this.loading?this.node:null,
+  visualState(){return {nodes:true,originalLoads:this.stage==='loads',guided:true,guidedAxes:true,guidedSelectedNode:this.loading?this.node:null,
     guidedParameter:this.isCastigliano&&!this.review?this.parameter:null,
     guidedDiagram:this.review&&this.diagram,guidedDeformed:this.canDeform&&this.view==='real'&&this.deformed,
     guidedLoadLabels:true};}
