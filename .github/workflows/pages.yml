@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -35,12 +36,48 @@ jobs:
         run: npm test
       - name: Construir aplicacion
         run: npm run build
+      - name: Incorporar logotipo oficial de la ETSIE
+        run: |
+          if curl --fail --location --retry 2 --max-time 25 'https://etsie.ugr.es/sites/centros/etsie/public/ficheros/documentos/identidad-visual-corporativa/ETSIE-UGR-02-02.jpg' -o dist/etsie-logo.jpg && file dist/etsie-logo.jpg | grep -q 'JPEG image'; then
+            echo 'Logotipo oficial incorporado.'
+          else
+            rm -f dist/etsie-logo.jpg
+            echo '::warning::No se ha podido obtener el logotipo oficial; se usará la cabecera institucional de texto.'
+          fi
       - name: Configurar Pages
         uses: actions/configure-pages@v5
       - name: Subir sitio construido
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
+      # GitHub's artifact API may not expose an upload immediately.
+      # Do not call deploy-pages until exactly one current-run artifact is indexed.
+      - name: Comprobar disponibilidad del artefacto
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in $(seq 1 15); do
+            count=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "github-pages" and .expired == false)] | length')
+            if [ "$count" = "1" ]; then
+              # Artifact metadata is eventually consistent across the Actions
+              # and Pages endpoints. A successful gh api listing is not yet
+              # enough for actions/deploy-pages to resolve it immediately.
+              echo "Artefacto indexado en Actions. Sincronizando con Pages..."
+              sleep 15
+              verified=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" --jq '[.artifacts[] | select(.name == "github-pages" and .expired == false)] | length')
+              if [ "$verified" = "1" ]; then
+                echo "Artefacto github-pages disponible para publicar."
+                exit 0
+              fi
+            fi
+            if [ "$count" -gt 1 ]; then
+              echo "::error::Hay varios artefactos github-pages en esta ejecución; crear una ejecución nueva."
+              exit 1
+            fi
+            sleep 3
+          done
+          echo "::error::El artefacto github-pages no se ha indexado."
+          exit 1
       - name: Publicar
         id: deployment
         uses: actions/deploy-pages@v4

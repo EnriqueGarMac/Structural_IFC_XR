@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {energyModelBounds} from './energetics-xr-view.mjs';
 
 // Work only on already-loaded IFC geometry. No extra shadow assets enter USDZ
 // or XR scenes. The same helper supports Quest controller & mobile hit-tests.
@@ -11,6 +12,11 @@ function boxForMesh(mesh){
 }
 export function modelPlacementBounds(app){
   const bounds=new THREE.Box3(),terrain=[];
+  const lesson=app.trussExperience;
+  if(lesson?.active&&lesson.energeticsVisual){
+    lesson.root.updateWorldMatrix(true,false);
+    return {bounds:energyModelBounds(lesson.model).applyMatrix4(lesson.root.matrixWorld),terrain};
+  }
   for(const part of app.parts??[]){
     if(app.hideGround&&part.terrain)continue;
     if(app.showStructureOnly&&part.structural===false)continue;
@@ -50,7 +56,12 @@ export function supportOffsetY(app){
 export function placeModelOnSurface(app,point,{clearance=.003}={}){
   if(!point||![point.x,point.y,point.z].every(Number.isFinite))return null;
   const support=supportOffsetY(app);
-  app.worldRoot.position.set(point.x,point.y-support+clearance,point.z);
+  if(app.trussExperience?.active&&app.trussExperience.energeticsVisual){
+    const {bounds}=modelPlacementBounds(app),centre=bounds.getCenter(new THREE.Vector3());
+    app.worldRoot.position.x+=point.x-centre.x;
+    app.worldRoot.position.z+=point.z-centre.z;
+    app.worldRoot.position.y=point.y-support+clearance;
+  }else app.worldRoot.position.set(point.x,point.y-support+clearance,point.z);
   return {position:app.worldRoot.position.clone(),support};
 }
 export function planeFromDetection(plane,frame,referenceSpace){

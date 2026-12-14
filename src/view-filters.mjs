@@ -14,10 +14,34 @@ export function isTerrainElement(piece={}) {
   return false;
 }
 export function displayModeVisibility({showSAPOnly=false,hideGround=true,showOriginal=true,
-  showDeformed=true,hasCases=false,terrain=false}={}) {
+  showDeformed=true,hasCases=false,terrain=false,forceLinesOnly=false}={}) {
   return {
-    original:!showSAPOnly&&showOriginal&&! (hideGround&&terrain),
-    deformed:!showSAPOnly&&hasCases&&showDeformed&&!(hideGround&&terrain),
+    original:!forceLinesOnly&&!showSAPOnly&&showOriginal&&! (hideGround&&terrain),
+    deformed:!forceLinesOnly&&!showSAPOnly&&hasCases&&showDeformed&&!(hideGround&&terrain),
     frames:true
   };
+}
+
+/**
+ * Results that represent forces/reactions need the reference geometry, not an
+ * additional coloured/deformed copy of every IFC element. Keep that copy
+ * available only for displacement and modal views (and user opt-in visibility).
+ */
+export function shouldRenderDeformedLayer({view='deformation',showDeformed=true,
+  hasCases=false,hasModalShape=false,showSAPOnly=false}={}){
+  if(showSAPOnly||!showDeformed)return false;
+  if(view==='deformation')return hasCases;
+  if(view==='modes'||view==='buckling')return hasModalShape;
+  return false;
+}
+
+/**
+ * Loads are analytical annotations, not architectural IFC entities. Show them
+ * only when the user has isolated the resisting structure or calculation
+ * model. Keep the user's showLoads preference unchanged while displaying the
+ * complete BIM, so it is restored automatically in structural-only views.
+ */
+export function shouldRenderLoadArrows({showLoads=true,showSAPOnly=false,
+  showStructureOnly=false}={}){
+  return Boolean(showLoads&&(showSAPOnly||showStructureOnly));
 }

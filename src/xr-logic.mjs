@@ -37,3 +37,9 @@ export function amplificationFromSliderX(x,left=163,right=604,max=150) {
 export function sliderXFromAmplification(value,left=163,right=604,max=150) {
   return left+clamp(value/max,0,1)*(right-left);
 }
+
+ // Meta Quest's xr-standard right-hand primary face button (A) is index 4.
+export function vrModelYawDelta(source,mode,dt,{dragging=false,competition=false}={}){
+  return mode==='vr'&&!dragging&&!competition&&source?.handedness==='right'&&source.gamepad?.buttons?.[4]?.pressed
+    ?Math.PI/3*Math.max(0,Math.min(.05,Number.isFinite(dt)?dt:0)):0;
+}

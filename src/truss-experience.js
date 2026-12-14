@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import {TRUSS_LESSON,defaultTrussLoads,normaliseTrussLoads,solveTruss2D} from './truss-solver.mjs';
 import {resultColourHex,forceSignColour} from './visual-palettes.mjs';
 import {makeAxialLabel} from './teaching-axial-label.js';
+import {drawOriginalEnergyLoads,energyLabel} from './energetics-load-visuals.js';
+import {footbridgeNodeLabelSize} from './energetics-xr-view.mjs';
+import {drawGuidedAxes,drawGuidedLoads,drawGuidedAxials,drawGuidedSelection} from './energetics-guided-visuals.js';
 
 const V=(n)=>new THREE.Vector3(n.x,0,n.z);
 
@@ -69,9 +72,14 @@ export class TrussExperience {
     this.ampFactor=1;
     this.palette='classic';
     this.showAxialLabels=false;
+    // In the manual energy exercise students see the real geometry and
+    // loads, but not the computed signs, magnitudes or deformation.
+    this.previewOnly=false;
+    this.energeticsVisual=null;
     this.result=solveTruss2D(this.model,this.loads);
     this.pickNodes=[];
     this.pickBars=[];
+    this.energyNodeLabels=[];
     this.onChange=null;
   }
   activate(){
@@ -81,12 +89,13 @@ export class TrussExperience {
   }
   deactivate(){
     this.active=false;this.root.visible=false;
-    clearGroup(this.root);this.pickNodes=[];this.pickBars=[];
-    this.selectedBarId=null;
+    clearGroup(this.root);this.pickNodes=[];this.pickBars=[];this.energyNodeLabels=[];
+    this.selectedBarId=null;this.energeticsVisual=null;this.previewOnly=false;
   }
-  setModel(model,{loads=[]}={}){
+  setModel(model,{loads=[],energeticsVisual=null}={}){
     const result=solveTruss2D(model,loads);
     this.model=model;
+    this.energeticsVisual=energeticsVisual;
     this.importedModel=true;
     this.nodeMap=new Map(model.nodes.map(n=>[n.id,n]));
     this.loads=normaliseTrussLoads(model,loads);
@@ -113,6 +122,14 @@ export class TrussExperience {
     const result=solveTruss2D(model,this.loads);
     this.model=model;this.nodeMap=new Map(model.nodes.map(n=>[n.id,n]));
     this.result=result;this.draw();
+  }
+  updateEnergyNodeLabelScale(){
+    for(const {sprite,marker,target,direction,ratio} of this.energyNodeLabels){
+      const size=footbridgeNodeLabelSize(this.app.targetMeters,target);
+      sprite.scale.set(size*ratio,size,1);
+      sprite.position.copy(marker.position);
+      sprite.position.z+=direction*(.32+size*.5);
+    }
   }
   getLoad(nodeId=this.selectedNode){
     return this.loads.find(l=>l.nodeId===nodeId)??{nodeId,fx_kN:0,fz_kN:0};
@@ -168,6 +185,11 @@ export class TrussExperience {
   }
   setPalette(palette){this.palette=palette;this.draw();}
   setAxialLabels(enabled){this.showAxialLabels=Boolean(enabled);this.draw();}
+  setPreviewOnly(enabled){
+    this.previewOnly=Boolean(enabled);
+    if(this.previewOnly)this.showAxialLabels=false;
+    this.draw();
+  }
   getSelectedBar(){
     return this.result.bars.find(b=>b.id===this.selectedBarId)??null;
   }
@@ -191,11 +213,19 @@ export class TrussExperience {
   }
   draw(){
     if(!this.active)return;
-    clearGroup(this.root);this.pickNodes=[];this.pickBars=[];
+    clearGroup(this.root);this.pickNodes=[];this.pickBars=[];this.energyNodeLabels=[];
     const result=this.result,disp=new Map(result.displacements.map(d=>[d.nodeId,d]));
+    const ev=this.energeticsVisual;
+    // Energetics nodes are permanent interaction targets, not a hideable layer.
+    if(ev)ev.nodes=true;
     const maxU=result.maxDisplacement_m;
     // Visual deformation only. Physical displacements remain unscaled.
-    const amp=(maxU>1e-12?Math.min(1200,.23/maxU):1)*this.ampFactor;
+    const guidedDeformed=Boolean(ev?.guidedDeformed);
+    // In a small VR model the physical displacement is sub-pixel. Use a
+    // clearly visible relative deformation only after successful validation.
+    const amp=this.previewOnly&&!guidedDeformed?0:guidedDeformed&&maxU>1e-12?
+      Math.min(1e6,.32/maxU)*this.ampFactor:
+      (maxU>1e-12?Math.min(1200,.23/maxU):1)*this.ampFactor;
     this.deformationAmplification=amp;
     const moved=node=>{
       const d=disp.get(node.id);
@@ -216,40 +246,75 @@ export class TrussExperience {
         const t=Math.abs(this.mode==='stress'?bar.stress_MPa:bar.strain)/maxBar;
         color=new THREE.Color(color).lerp(new THREE.Color(0xa8b6ba),.45*(1-t)).getHex();
       }
+      if(this.previewOnly)color=guidedDeformed?0x55e4d7:COLORS.base;
       const section=this.model.bars.find(b=>b.id===bar.id);
       const area=section?.A_m2??this.model.A_m2??.006;
-      const radius=Math.min(.18,Math.max(.025,Math.sqrt(area/Math.PI)*.9));
+      const radius=Math.min(.18,Math.max(.025,Math.sqrt(area/Math.PI)*.9))*(ev?.thickness??1);
       const mesh=cylinderBetween(moved(na),moved(nb),bar.id===this.selectedBarId?radius*1.32:radius,
         bar.id===this.selectedBarId?COLORS.selected:color);
       mesh.userData={trussBarId:bar.id};
-      this.root.add(mesh);this.pickBars.push(mesh);
+      if(guidedDeformed){mesh.material.emissive.setHex(0x16786c);mesh.material.emissiveIntensity=.65;mesh.name='Deformada amplificada · '+bar.id;}
+      // Reference configuration: a faint ghost behind the calculated deformation.
+      // Keep it non-pickable so interaction always targets the deformed member.
+      if((!this.previewOnly||ev?.guidedDeformed)&&ev?.bars!==false&&ev?.reference!==false&&this.ampFactor>0 && maxU>1e-12){
+        const reference=cylinderBetween(na,nb,radius*.82,COLORS.base);
+        reference.material.transparent=true;
+        reference.material.opacity=guidedDeformed?.78:.14;
+        if(guidedDeformed){reference.material.color.setHex(0xb9c4cb);reference.material.emissive.setHex(0x53656e);reference.material.emissiveIntensity=.65;reference.name='Geometría original · referencia';}
+        reference.material.depthWrite=false;
+        reference.renderOrder=-1;
+        this.root.add(reference);
+      }
+      mesh.visible=ev?.bars!==false;
+      this.root.add(mesh);if(mesh.visible)this.pickBars.push(mesh);
+      if(ev?.labels&&ev.bars!==false&&this.model.bars.length<=10){
+        const sprite=energyLabel(bar.id,mesh.position.clone().add(new THREE.Vector3(.27,0,.23)),.26,'#ffda91');
+        if(sprite)this.root.add(sprite);
+      }
       // The common force-diagram engine owns characteristic labels when
       // this exercise is attached to the main Analysis tab.
-      if(this.showAxialLabels&&!this.app.teachingAnalysis){
+      if(!this.previewOnly&&this.showAxialLabels&&!this.app.teachingAnalysis){
         const mid=mesh.position.clone().add(new THREE.Vector3(0,-.08,.12));
         const sprite=makeAxialLabel(bar.axial_kN,mid,{scale:Math.max(.14,Math.min(.3,
           this.model.bars.length>40?.14:.23))});
         if(sprite)this.root.add(sprite);
       }
     }
+    const objectiveNodes=new Set(ev?(this.model.objectives??[]).map(o=>o.node):[]);
     for(const node of this.model.nodes){
       const p=moved(node);
-      const isSelected=node.id===this.selectedNode;
+      const isSelected=ev?.guided?node.id===ev.guidedSelectedNode:node.id===this.selectedNode;
       const marker=new THREE.Mesh(
-        new THREE.SphereGeometry(isSelected?.20:.155,16,10),
+        new THREE.SphereGeometry(isSelected?.24:.155,16,10),
         new THREE.MeshStandardMaterial({color:isSelected?COLORS.selected:0xd5e4e6,
+          emissive:ev?.guided&&isSelected?0xffbd3d:0x000000,
+          emissiveIntensity:ev?.guided&&isSelected?1.1:0,
           metalness:.16,roughness:.54}));
       marker.position.set(p.x,0,p.z);
       marker.userData={trussNodeId:node.id};
-      this.root.add(marker);this.pickNodes.push(marker);
+      marker.visible=true;
+      this.root.add(marker);if(marker.visible)this.pickNodes.push(marker);
+      if(ev?.guided&&isSelected)drawGuidedSelection(this.root,{...p,id:node.id});
+      if(ev?.labels){
+        const target=objectiveNodes.has(node.id),small=this.model.nodes.length<=5;
+        const size=small?(target?.38:.30):footbridgeNodeLabelSize(this.app.targetMeters,target);
+        const direction=node.z===0?-1:1;
+        const offset=small?new THREE.Vector3(.22,0,.32):new THREE.Vector3(0,0,direction*(.32+size*.5));
+        const sprite=energyLabel(node.id,marker.position.clone().add(offset),size,target?'#ff8a8a':'#ffffff');
+        if(sprite){
+          this.root.add(sprite);
+          if(!small)this.energyNodeLabels.push({sprite,marker,target,direction,ratio:sprite.scale.x/sprite.scale.y});
+        }
+      }
       // Transparent, slightly larger hit target improves Quest controller and mobile touch.
-      const hitMesh=new THREE.Mesh(new THREE.SphereGeometry(.31,12,8),
+      const hitMesh=new THREE.Mesh(new THREE.SphereGeometry(this.model.id==='footbridge'?.55:.31,12,8),
         new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,
           opacity:.006,depthTest:false,depthWrite:false}));
       hitMesh.position.copy(marker.position);
       hitMesh.userData={trussNodeId:node.id};
-      this.root.add(hitMesh);this.pickNodes.push(hitMesh);
-      if(node.fixX||node.fixZ){
+      hitMesh.visible=true;
+      this.root.add(hitMesh);if(hitMesh.visible)this.pickNodes.push(hitMesh);
+      if(ev?.supports!==false&&(node.fixX||node.fixZ)){
         const support=new THREE.Mesh(new THREE.ConeGeometry(.24,.30,3),
           new THREE.MeshStandardMaterial({color:0x699d9c,roughness:.85}));
         support.rotation.x=Math.PI/2;
@@ -265,7 +330,17 @@ export class TrussExperience {
       }
     }
     const maxLoad=Math.max(1,...this.loads.flatMap(l=>[Math.abs(l.fx_kN),Math.abs(l.fz_kN)]));
-    for(const l of this.loads){
+    if(ev?.guidedAxes)drawGuidedAxes(this.root,this.model);
+    if(ev?.guidedDiagram)drawGuidedAxials(this.root,result,this.nodeMap,this.palette,{labels:ev.labels!==false});
+    if(ev?.loads!==false&&ev?.guided){
+      if(ev.originalLoads&&this.model.originalLoads)drawOriginalEnergyLoads(this.root,this.model,{labels:ev.labels});
+      // Loads remain global-direction forces, but their points of application
+      // must follow the exact displayed (possibly amplified) node positions.
+      const displayedNodes=amp===0?this.nodeMap:new Map(this.model.nodes.map(node=>[node.id,{...node,...moved(node)}]));
+      drawGuidedLoads(this.root,this.loads,displayedNodes,this.selectedNode,ev.guidedParameter);
+    }else if(ev?.loads!==false&&ev?.originalLoads&&this.model.originalLoads){
+      drawOriginalEnergyLoads(this.root,this.model,{labels:ev.labels});
+    }else if(ev?.loads!==false)for(const l of this.loads){
       const n=moved(this.nodeMap.get(l.nodeId));
       if(Math.abs(l.fx_kN)>1e-9)arrow(this.root,
         new THREE.Vector3(n.x,0,n.z+.23),{x:l.fx_kN,z:0},COLORS.load,maxLoad);
@@ -275,7 +350,7 @@ export class TrussExperience {
     // Do not duplicate the main application's reaction arrows. Its
     // ReactionVisuals component now draws them in Analysis → Reactions.
     const maxR=Math.max(1,...result.reactions.flatMap(r=>[Math.abs(r.rx_kN),Math.abs(r.rz_kN)]));
-    for(const r of this.app.teachingAnalysis?[]:result.reactions){
+    for(const r of this.previewOnly||this.app.teachingAnalysis?[]:result.reactions){
       const n=moved(this.nodeMap.get(r.nodeId));
       if(Math.abs(r.rx_kN)>1e-8)arrow(this.root,
         new THREE.Vector3(n.x,0,n.z-.20),{x:r.rx_kN,z:0},COLORS.reaction,maxR);

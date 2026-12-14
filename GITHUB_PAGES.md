@@ -1,4 +1,4 @@
-# Publicar IMIS Structural XR en GitHub Pages (sin compilar en Windows)
+# Publicar StrucVerse en GitHub Pages (sin compilar en Windows)
 
 Esta versión incluye un workflow de GitHub Actions que compila y publica la aplicación **cuando lo ejecutes manualmente**. **No hace falta Node.js ni Windows para ver el visor desde Meta Quest 3**.
 
@@ -7,7 +7,7 @@ Esta versión incluye un workflow de GitHub Actions que compila y publica la apl
 1. Crea un repositorio **privado** llamado `imis-structural-xr`. GitHub Pages desde un repo privado requiere GitHub Pro, Team o Enterprise. El sitio web publicado con Pages será **público** en general, a pesar de que el código del repositorio sea privado. No actives Pages si necesitas que el sitio web también sea privado.
 2. Sube **el contenido de esta carpeta**, conservando la ruta oculta `.github/workflows/deploy.yml`, a la rama `main` del repositorio. Se puede hacer mediante GitHub Desktop, git desde cualquier sistema o la web de GitHub.
 3. En GitHub, abre **Settings > Pages > Build and deployment > Source** y elige **GitHub Actions**.
-4. Abre la pestaña **Actions**, selecciona el workflow de Pages y ejecútalo manualmente. El proceso llamado «Publicar IMIS Structural XR en GitHub Pages» instalará dependencias, ejecutará las pruebas, compilará la aplicación y publicará la carpeta `dist`.
+4. Abre la pestaña **Actions**, selecciona el workflow de Pages y ejecútalo manualmente. El proceso llamado «Publicar StrucVerse en GitHub Pages» instalará dependencias, ejecutará las pruebas, compilará la aplicación y publicará la carpeta `dist`.
 5. La URL final será, habitualmente, `https://TU-USUARIO.github.io/imis-structural-xr/`. GitHub mostrará la URL definitiva en **Settings > Pages**. Si cambia el nombre del repositorio, cambia también el segmento de la URL.
 6. Abre esa URL en **Meta Quest Browser** y pulsa **Quest 3 RM**. La aplicación comprueba si el navegador admite `immersive-ar`. Puede haber limitaciones de controles y tamaño de modelos: hay que comprobarlo físicamente.
 
@@ -21,7 +21,7 @@ Desde la carpeta extraída:
 git init
 git branch -M main
 git add .
-git commit -m "Publicar IMIS Structural XR"
+git commit -m "Publicar StrucVerse"
 git remote add origin https://github.com/TU-USUARIO/imis-structural-xr.git
 git push -u origin main
 ```
@@ -44,4 +44,4 @@ Para evitar errores, crea primero el repositorio vacío **sin** seleccionar READ
 
 ## Actualizar la web
 
-La publicación está configurada como **manual** para evitar una publicación pública accidental. Cuando decidas desplegarla, ve a **Actions > Publicar IMIS Structural XR en GitHub Pages > Run workflow**. No es necesario compilar manualmente en un PC.
+La publicación está configurada como **manual** para evitar una publicación pública accidental. Cuando decidas desplegarla, ve a **Actions > Publicar StrucVerse en GitHub Pages > Run workflow**. No es necesario compilar manualmente en un PC.

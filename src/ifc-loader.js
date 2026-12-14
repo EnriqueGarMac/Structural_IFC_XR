@@ -16,6 +16,9 @@ export async function readIFC(file,onProgress=()=>{}) {
   const modelId = api.OpenModel(data);
   openedModel = modelId;
   const items = [];
+  // Keep the source mesh for repeated IFC geometry, as well as an analytical
+  // world-coordinate copy. Quest reuses source meshes with instance matrices.
+  const sourceGeometries = new Map();
   let count=0;
   try {
     api.StreamAllMeshes(modelId,(flatMesh,idx,total)=>{
@@ -32,28 +35,41 @@ export async function readIFC(file,onProgress=()=>{}) {
       } catch { /* some geometries are not IFC products */ }
       for(let k=0;k<flatMesh.geometries.size();k++){
         const pg=flatMesh.geometries.get(k);
-        const wasmGeometry=api.GetGeometry(modelId,pg.geometryExpressID);
-        const verts=api.GetVertexArray(wasmGeometry.GetVertexData(),wasmGeometry.GetVertexDataSize());
-        const faces=api.GetIndexArray(wasmGeometry.GetIndexData(),wasmGeometry.GetIndexDataSize());
-        const n=Math.floor(verts.length/6);
-        if(!n || !faces.length) {wasmGeometry.delete?.();continue;}
-        const pos=new Float32Array(n*3), normal=new Float32Array(n*3);
-        for(let v=0;v<n;v++){
-          pos[3*v]=verts[6*v]; pos[3*v+1]=verts[6*v+1]; pos[3*v+2]=verts[6*v+2];
-          normal[3*v]=verts[6*v+3]; normal[3*v+1]=verts[6*v+4]; normal[3*v+2]=verts[6*v+5];
+        let source=sourceGeometries.get(pg.geometryExpressID);
+        if(!source){
+          const wasmGeometry=api.GetGeometry(modelId,pg.geometryExpressID);
+          const verts=api.GetVertexArray(wasmGeometry.GetVertexData(),wasmGeometry.GetVertexDataSize());
+          const faces=api.GetIndexArray(wasmGeometry.GetIndexData(),wasmGeometry.GetIndexDataSize());
+          const n=Math.floor(verts.length/6);
+          if(!n||!faces.length){wasmGeometry.delete?.();continue;}
+          const pos=new Float32Array(n*3),normal=new Float32Array(n*3);
+          for(let v=0;v<n;v++){
+            pos[3*v]=verts[6*v];pos[3*v+1]=verts[6*v+1];pos[3*v+2]=verts[6*v+2];
+            normal[3*v]=verts[6*v+3];normal[3*v+1]=verts[6*v+4];normal[3*v+2]=verts[6*v+5];
+          }
+          source=new THREE.BufferGeometry();
+          source.setAttribute('position',new THREE.BufferAttribute(pos,3));
+          source.setAttribute('normal',new THREE.BufferAttribute(normal,3));
+          source.setIndex(new THREE.BufferAttribute(new Uint32Array(faces),1));
+          sourceGeometries.set(pg.geometryExpressID,source);
+          wasmGeometry.delete?.();
         }
-        const g=new THREE.BufferGeometry();
-        g.setAttribute('position',new THREE.BufferAttribute(pos,3));
-        g.setAttribute('normal',new THREE.BufferAttribute(normal,3));
-        g.setIndex(new THREE.BufferAttribute(new Uint32Array(faces),1));
-        g.applyMatrix4(new THREE.Matrix4().fromArray(pg.flatTransformation));
-        wasmGeometry.delete?.();
+        const instanceMatrix=new THREE.Matrix4().fromArray(pg.flatTransformation);
+        const g=source.clone().applyMatrix4(instanceMatrix);
         const c=pg.color;
         const col=new THREE.Color(Math.max(0,Math.min(1,c?.x??.71)),Math.max(0,Math.min(1,c?.y??.78)),Math.max(0,Math.min(1,c?.z??.84)));
-        items.push({geometry:g,name,guid,ifcType,expressId:flatMesh.expressID,color:col});
+        items.push({geometry:g,name,guid,ifcType,expressId:flatMesh.expressID,color:col,
+          geometryExpressID:pg.geometryExpressID,instanceGeometry:source,instanceMatrix});
       }
     });
-  } catch(e){ for(const it of items)it.geometry.dispose(); throw e; }
-  if(!items.length)throw new Error('El IFC no contiene geometría renderizable.');
+  } catch(e){
+    for(const it of items)it.geometry.dispose();
+    for(const geom of sourceGeometries.values())geom.dispose();
+    throw e;
+  }
+  if(!items.length){
+    for(const geom of sourceGeometries.values())geom.dispose();
+    throw new Error('El IFC no contiene geometría renderizable.');
+  }
   return {items,modelId,elementCount:count};
 }

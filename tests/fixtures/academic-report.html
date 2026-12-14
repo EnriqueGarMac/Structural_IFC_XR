@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><title>Academic report fixture</title><pre id="output">PENDING</pre>
+<script type="module">
+import {buildPracticePDF} from '/src/academic-practice-report.js';
+import {recordPart1} from '/src/energetics-report.js';
+import {EnergeticsGuided} from '/src/energetics-guided.mjs';
+import {FootbridgePractice,FOOTBRIDGE} from '/src/footbridge-energetics.mjs';
+import {ENERGETICS_SMALL} from '/src/energetics-practice.mjs';
+import {solveTruss2D} from '/src/truss-solver.mjs';
+import {setLanguage} from '/src/i18n.mjs';
+const output=document.getElementById('output');
+function illustration(model){
+ const result=solveTruss2D(model,model.loads),canvas=document.createElement('canvas');canvas.width=1000;canvas.height=460;const ctx=canvas.getContext('2d');
+ const dx=Math.max(...model.nodes.map(n=>n.x))-Math.min(...model.nodes.map(n=>n.x)),dz=Math.max(...model.nodes.map(n=>n.z))-Math.min(...model.nodes.map(n=>n.z)),s=Math.min(850/dx,350/dz);
+ const amp=.16*model.height_m/Math.max(1e-12,result.maxDisplacement_m),map=new Map(model.nodes.map(n=>[n.id,n])),disp=new Map(result.displacements.map(d=>[d.nodeId,d]));
+ ctx.fillStyle='#f7f9fa';ctx.fillRect(0,0,1000,460);
+ for(const moved of [false,true]){ctx.strokeStyle=moved?'#b42220':'#a9b5b9';ctx.lineWidth=moved?4:2;
+ for(const bar of model.bars){ctx.beginPath();for(const [index,id] of [bar.i,bar.j].entries()){const n=map.get(id),d=disp.get(id),x=500+(n.x-dx/2+(moved?amp*d.ux_m:0))*s,y=230-(n.z-dz/2+(moved?amp*d.uz_m:0))*s;index?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.stroke();}}
+ ctx.font='20px Arial';ctx.fillStyle='#555';ctx.fillText('Esquema de referencia / Reference diagram',25,35);return {model:canvas.toDataURL('image/jpeg',.9),amplification:amp};
+}
+try{
+const lang=new URLSearchParams(location.search).get('lang')==='en'?'en':'es';setLanguage(lang,{persist:false});
+const record={group:'B',names:['Ana Pérez García','David Martín López','Lucía Ruiz Torres','Pablo Molina Díaz'],email:'grupo.ejemplo@gmail.com',started:'2026-12-03',part1:{},deformedViews:{I:illustration(ENERGETICS_SMALL),II:illustration(FOOTBRIDGE)}};
+const g=new EnergeticsGuided();for(let j=0;j<20&&g.stage!=='complete';j++){if(g.review)g.next();else g.completeCurrentStage();recordPart1(record,g);}
+const large=new FootbridgePractice();while(!large.done){if(!large.teacherPass())throw Error('Model fixture failed');}
+const pdf=await buildPracticePDF(record,large,{logoURL:'/etsie-logo.jpg',quality:.85,scale:.85});
+const reader=new FileReader();reader.onload=()=>{output.textContent=reader.result;};reader.readAsDataURL(pdf);
+}catch(e){output.textContent='ERROR '+e.stack;}
+</script>

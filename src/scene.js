@@ -1,8 +1,20 @@
 import * as THREE from 'three';
+import {PERFORMANCE_DIAGNOSTICS} from './feature-flags.mjs';
+import {loadChoice} from './load-selection.mjs';
+import {analyticalGlyphScale,clampBarThickness} from './analytical-glyph-scale.mjs';
+import {xrSceneInventory} from './xr-scene-inventory.mjs';
+import {XRDrawSampler} from './xr-draw-sampler.mjs';
+import {XRStaticBIMBatch} from './xr-static-bim-batch.js';
+import {LoadGlyphBatch} from './load-glyph-batch.js';
+import {withXRTestMode} from './xr-ab-diagnostics.mjs';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import {LineSegments2} from 'three/addons/lines/LineSegments2.js';
+import {LineSegmentsGeometry} from 'three/addons/lines/LineSegmentsGeometry.js';
+import {LineMaterial} from 'three/addons/lines/LineMaterial.js';
 import { caseNodes, makeDisplacementSampler, maxDisplacement, selectedLoads, loadMagnitude, analyticalNodePositions, areaEdges } from './results.mjs';
 import { StructuralXRControls } from './xr-controls.js';
-import {isTerrainElement,displayModeVisibility} from './view-filters.mjs';
+import {isTerrainElement,displayModeVisibility,shouldRenderDeformedLayer,
+  shouldRenderLoadArrows} from './view-filters.mjs';
 import {makeStructuralGroundGrid,makeColumnFootMarkers} from './ground-reference.js';
 import {makeBeamFieldSampler} from './beam-field.mjs';
 import {sessionOptions} from './xr-session-config.mjs';
@@ -13,7 +25,8 @@ import {visibleModelBounds,fitPerspectiveToBounds} from './camera-framing.mjs';
 import {resultColourHex,cssResultGradient} from './visual-palettes.mjs';
 import {WebSun} from './web-sun.js';
 import {placeModelOnSurface,matchingTablePlane,tableFitSize} from './ar-placement.mjs';
-import {detectBridgeTableGap,applyBridgeGapPlacement,
+import {energyModelBounds,energySize} from './energetics-xr-view.mjs';
+import {applyBridgeGapPlacement,
   bridgeGapFromHitPoints} from './bridge-table-detection.mjs';
 const vector=(n)=>new THREE.Vector3(n.x,n.y,n.z);
 const lerp=(a,b,t)=>a.clone().lerp(b,t);
@@ -27,7 +40,8 @@ export class StructuralScene {
     this.camera.position.set(4.6,3.5,5.8);
     this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:false});
     this.renderer.setClearColor(0x07131d,0);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+    // Quest XR uses the headset's native render target; avoid oversampling the 2D canvas.
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
     this.renderer.xr.enabled=true;
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;
     this.renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -83,8 +97,9 @@ export class StructuralScene {
     this.groundMarkers=new THREE.Group();
     this.worldRoot.add(this.groundMarkers);
     this.axes=new THREE.AxesHelper(1.5);this.contentRoot.add(this.axes);
-    this.parts=[];this.results=null;this.caseName='';this.pattern='all';this.offset=[0,0,0];this.maxU=0;this.bounds=null;
-    this.amp=25;this.targetMeters=2.5;this.showLoads=true;this.showDeformed=true;this.showOriginal=true;
+    this.parts=[];this.results=null;this.caseName='';this.loadSelection='';this.pattern=null;this.offset=[0,0,0];this.maxU=0;this.bounds=null;
+    this.amp=25;this.targetMeters=2.5;this.showLoads=true;this.showDeformed=false;this.showOriginal=true;
+    this.showResultInspection=false;this.barThickness=1;
     this.showFrames=true;this.showSupports=true;this.showStructureOnly=false;this.ifcOpacity=1;this.ifcOpacityScope='envelope';this.showAxes=true;this.hideGround=true;this.showSAPOnly=false;this.isXR=false;this.xrSession=null;this.xrMode=null;
     this.mobileAR=false;this.mobileARState=null;this.webcamActive=false;this.arAnchorPoint=null;
     this.mobileOriginalShadowMap=false;this.mobileCastShadowState=new Map();
@@ -93,16 +108,90 @@ export class StructuralScene {
     this.renderer.domElement.addEventListener('pointerdown',(evt)=>this.pickStart={x:evt.clientX,y:evt.clientY});
     this.renderer.domElement.addEventListener('pointerup',(evt)=>this.pickElement(evt));
     this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(container);
+    this.xrPerf={fps:0,calls:0,triangles:0,geometries:0,textures:0};
+    this.xrInventory=null;
+    this.xrTestMode='normal';
+    this.xrDrawSampler=new XRDrawSampler(this);
+    this.xrStaticBatch=new XRStaticBIMBatch(this);
+    // Spatially partitioned IFC batches; disable in Quest menu for A/B tests.
+    this.xrStaticBatchEnabled=true;
+    this.loadBatchStats=null;
+    this._xrPerfStart=0;this._xrPerfFrames=0;
     this.renderer.setAnimationLoop((time,frame)=>{
       if(this.isXR){
         if(this.mobileAR)this.updateMobileAR(frame);
         else this.xrControls.update(time,frame);
-      }else this.controls.update();
+      }else if(!this.vrSpectator?.following)this.controls.update();
+      this.vrSpectator?.beforeFrame(time);
+      // Competition is a standalone experience. Never render the house/IFC
+      // behind the bridge: it shares worldRoot and can appear enormous in AR.
+      const bridgeActive=Boolean(this.bridgeCompetition?.active);
+      if(bridgeActive&&!this._bridgeHiddenGroups){
+        this._bridgeHiddenGroups=new Map();
+        for(const child of this.contentRoot.children){
+          if(child===this.bridgeCompetition.root)continue;
+          this._bridgeHiddenGroups.set(child,child.visible);
+          child.visible=false;
+        }
+      }else if(!bridgeActive&&this._bridgeHiddenGroups){
+        for(const [child,visible] of this._bridgeHiddenGroups)child.visible=visible;
+        this._bridgeHiddenGroups=null;
+      }
+      if(bridgeActive&&this._bridgeHiddenGroups){
+        for(const child of this._bridgeHiddenGroups.keys())child.visible=false;
+      }
+      // The competition's XR geometry is independent of house/IFC scale.
+      if(bridgeActive&&this.bridgeCompetition.root.parent===this.scene){
+        this.worldRoot.visible=false;
+      }else if(!bridgeActive&&this.worldRoot.visible===false){
+        this.worldRoot.visible=true;
+      }
+      // Return the bridge to its normal parent outside the XR competition.
+      if(!bridgeActive&&this.bridgeCompetition?.root.parent===this.scene){
+        this.contentRoot.add(this.bridgeCompetition.root);
+        this.bridgeCompetition.root.position.set(0,0,0);
+        this.bridgeCompetition.root.quaternion.identity();
+        this.bridgeCompetition.root.scale.setScalar(1);
+        this.bridgeCompetition.detectedGap=null;
+      }
       this.sapVisuals?.updateModalAnimation(time);
       if(this.isXR&&this.xrMode==='ar'&&this.bridgeCompetition?.breakAnimation)
         this.bridgeCompetition.observeFloor(frame,this.renderer.xr.getReferenceSpace());
       this.bridgeCompetition?.animate(time);
-      this.renderer.render(this.scene,this.camera);
+      this.benchmark?.beforeFrame();
+      // One sampled frame per benchmark stage; ordinary XR sampling remains
+      // at 5-second intervals outside the benchmark.
+      const benchmarking=Boolean(this.benchmark?.active);
+      const capture=benchmarking?
+        (this.benchmark.wantsDrawSample()?this.xrDrawSampler.sample():null):
+        (PERFORMANCE_DIAGNOSTICS&&(this.isXR||this.desktopQuestPreview)&&time-(this._xrLastDrawCapture||0)>=5000
+          ?this.xrDrawSampler.sample():null);
+      withXRTestMode(this,()=>this.renderer.render(this.scene,this.camera));
+      this.vrSpectator?.afterFrame(time);
+      // Capture only after the XR camera has been updated and the normal frame rendered.
+      this.xrControls.captureQueuedStudentView?.();
+      if(capture){
+        const draws=capture();
+        if(benchmarking)this.benchmark.noteDrawSample(draws);
+        else this._xrLastDrawCapture=time;
+      }
+      this.benchmark?.afterFrame(time);
+      if(PERFORMANCE_DIAGNOSTICS&&(this.isXR||this.desktopQuestPreview)){
+        if(!this._xrPerfStart)this._xrPerfStart=time;
+        this._xrPerfFrames++;
+        if(time-this._xrPerfStart>=1000){
+          const info=this.renderer.info;
+          this.xrPerf={fps:Math.round(this._xrPerfFrames*1000/(time-this._xrPerfStart)),
+            calls:info.render.calls,triangles:info.render.triangles,
+            geometries:info.memory.geometries,textures:info.memory.textures};
+          // Count actual visible objects by layer once per second. This is
+          // independent of the GPU draw-call counter and never changes the scene.
+          this.xrInventory=xrSceneInventory(this);
+          this._xrPerfStart=time;this._xrPerfFrames=0;
+          if(this.xrControls)this.xrControls.dirty=true;
+        }
+      }else{this._xrPerfStart=0;this._xrPerfFrames=0;}
+      this.questDesktopPreviewUI?.onFrame(time);
     });
     this.resize();
   }
@@ -111,12 +200,21 @@ export class StructuralScene {
     for(const child of [...group.children]){
       group.remove(child);
       child.traverse(o=>{
+        if(o.isInstancedMesh)o.dispose();
         if(o.geometry&&disposeGeometry)o.geometry.dispose();
         if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.dispose());}
       });
     }
   }
   setModel(items){
+    this.benchmark?.cancel();
+    // Remove any XR-only merged mesh before disposing the original model.
+    this.xrStaticBatch?.clear();
+    // Shared source geometries live across IFC realignment, but are released
+    // when an entirely different model replaces them.
+    const nextSources=new Set(items.map(p=>p.instanceGeometry).filter(Boolean));
+    for(const source of this._instanceSources||[])if(!nextSources.has(source))source.dispose();
+    this._instanceSources=nextSources;
     this.clearGroup(this.originalGroup);this.clearGroup(this.deformedGroup);this.clearGroup(this.loadsGroup);this.clearGroup(this.framesGroup);
     this.parts=[];
     const bbox=new THREE.Box3(),allBounds=new THREE.Box3();
@@ -124,8 +222,8 @@ export class StructuralScene {
     for(const piece of items){
       const originalGeom=piece.geometry;
       const copiedGeom=originalGeom.clone();
-      const origMat=new THREE.MeshStandardMaterial({color:piece.color??0xb2c7d1,side:THREE.DoubleSide,roughness:.77,transparent:true,opacity:1,depthWrite:true});
-      const displacedMat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide,roughness:.54,metalness:.04});
+      const origMat=new THREE.MeshStandardMaterial({color:piece.color??0xb2c7d1,side:THREE.DoubleSide,roughness:.77,transparent:false,opacity:1,depthWrite:true,forceSinglePass:true});
+      const displacedMat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide,roughness:.54,metalness:.04,forceSinglePass:true});
       const a=new THREE.Mesh(originalGeom,origMat),b=new THREE.Mesh(copiedGeom,displacedMat);
       a.userData={name:piece.name,guid:piece.guid,expressId:piece.expressId,ifcType:piece.ifcType,
         faceNames:piece.faceNames,faceAreaIds:piece.faceAreaIds};
@@ -150,6 +248,9 @@ export class StructuralScene {
         ifcType:piece.ifcType??null,
         analysisIncluded:piece.analysisIncluded??null,
         baseColor:piece.color??0xb2c7d1,
+        instanceGeometry:piece.instanceGeometry??null,
+        instanceMatrix:piece.instanceMatrix??null,
+        geometryExpressID:piece.geometryExpressID??null,
         base:originalGeom.getAttribute('position').array.slice(),name:piece.name});
     }
     if(allBounds.isEmpty())throw new Error('No se ha recibido geometría 3D.');
@@ -191,13 +292,16 @@ export class StructuralScene {
   }
   updateScale(){
     if(!this.bounds)return;
-    const size=this.bounds.getSize(new THREE.Vector3());
+    const energy=this.trussExperience?.active&&this.trussExperience.energeticsVisual;
+    const size=(energy?energyModelBounds(this.trussExperience.model):this.bounds).getSize(new THREE.Vector3());
+    if(energy)this.targetMeters=energySize(this.targetMeters,this.trussExperience.model);
     this.maxSize=Math.max(size.x,size.y,size.z,.1);
     this.worldRoot.scale.setScalar(this.targetMeters/this.maxSize);
+    if(energy)this.trussExperience.updateEnergyNodeLabelScale?.();
     if(this.isXR&&this.xrMode==='ar'&&this.arAnchorPoint)
       placeModelOnSurface(this,this.arAnchorPoint);
     // The grid now inherits the exact same worldRoot scale as the columns.
-    this.grid.visible=this.showAxes&&!this.showSAPOnly&&!this.isXR;
+    this.grid.visible=this.showAxes&&!this.showSAPOnly&&!this.forceLinesOnly&&!this.isXR;
     this.groundMarkers.visible=this.grid.visible;
   }
   recenterCamera(){
@@ -213,8 +317,14 @@ export class StructuralScene {
     this.controls.maxDistance=Math.max(150,result.distance*8);
     this.controls.update();
   }
-  setResults(results){this.results=results;this.caseName=results?.cases?.[0]?.name||'';this.pattern='all';this.updateVisualization();}
-  setCase(name){this.caseName=name;this.updateVisualization();}
+  setResults(results){this.results=results;this.caseName='';this.loadSelection='';this.showDeformed=false;this.pattern=null;this.updateVisualization();}
+  setLoadSelection(value,view=this.sapVisuals?.view??'deformation'){
+    const selected=loadChoice(this.results,value,view);
+    this.loadSelection=selected.value;this.caseName=selected.caseName;this.pattern=selected.pattern;
+    if(view==='deformation')this.showDeformed=Boolean(this.caseName);
+    this.updateVisualization();
+  }
+  setCase(name){this.setLoadSelection(name);}
   setPattern(name){this.pattern=name;this.updateVisualization();}
   setOffset(offset){this.offset=offset;this.updateVisualization();}
   setHideGround(enabled){this.hideGround=!!enabled;this.updateVisualization();}
@@ -229,8 +339,16 @@ export class StructuralScene {
     this.updateVisualization();
     return true;
   }
+  setBarThickness(value){
+    this.barThickness=clampBarThickness(value);
+    // Update the wide-line uniform directly: no geometry allocations or FEM work.
+    const width=analyticalGlyphScale(this.results,this.barThickness).width;
+    this.framesGroup.traverse(obj=>{if(obj.isLineSegments2&&obj.name==='Barras analíticas')obj.material.linewidth=width;});
+    if(this.xrControls)this.xrControls.dirty=true;
+  }
+  get forceLinesOnly(){return this.sapVisuals?.view==='forces'&&Boolean(this.results?.frames?.length);}
   updateVisualization(rebuildOverlays=true){
-    const hasCases=!!this.results?.cases?.length;
+    const hasCases=Boolean(this.results?.cases?.some(c=>c.name===this.caseName));
     const nodes=hasCases?caseNodes(this.results,this.caseName,this.offset):[];
     this.maxU=maxDisplacement(nodes);
     const view=this.sapVisuals?.view||'deformation';
@@ -243,14 +361,15 @@ export class StructuralScene {
       makeBeamFieldSampler(this.results,{caseName:this.caseName,offset:this.offset}):
       nodeSample;
     const deform=hasCases&&this.showDeformed&&view==='deformation';
-    this.axes.visible=this.showAxes&&!this.showSAPOnly;
-    this.grid.visible=this.showAxes&&!this.isXR&&!this.showSAPOnly;
+    this.axes.visible=this.showAxes&&!this.showSAPOnly&&!this.forceLinesOnly;
+    this.grid.visible=this.showAxes&&!this.isXR&&!this.showSAPOnly&&!this.forceLinesOnly;
     this.groundMarkers.visible=this.grid.visible;
-    const visibility=displayModeVisibility({showSAPOnly:this.showSAPOnly,
+    const visibility=displayModeVisibility({showSAPOnly:this.showSAPOnly,forceLinesOnly:this.forceLinesOnly,
       hideGround:this.hideGround,showOriginal:this.showOriginal,
       showDeformed:this.showDeformed,hasCases:hasCases||isModal});
     this.originalGroup.visible=visibility.original;
-    this.deformedGroup.visible=isModal&&!this.showSAPOnly?this.showDeformed:visibility.deformed;
+    this.deformedGroup.visible=shouldRenderDeformedLayer({view,showDeformed:this.showDeformed,
+      hasCases,hasModalShape:isModal,showSAPOnly:this.showSAPOnly});
     for(const part of this.parts){
       const visible=!(this.hideGround&&part.terrain)&&
         (!this.showStructureOnly||part.structural!==false);
@@ -308,7 +427,8 @@ export class StructuralScene {
       part.deformed.geometry.computeVertexNormals();
       part.deformed.geometry.computeBoundingSphere();
     }
-    if(rebuildOverlays){this.updateOverlays();this.sapVisuals?.refresh();this.reactionVisuals?.refresh();this.nodeProbe?.refresh();}
+    if(rebuildOverlays){this.updateOverlays();this.sapVisuals?.refresh();this.reactionVisuals?.refresh();
+      if(this.showResultInspection)this.nodeProbe?.refresh();else this.nodeProbe?.clear();}
     // The loop above reset modal meshes; a static buckling shape is not
     // redrawn by the render loop, so restore it here.
     else if(isModal)this.sapVisuals?.updateModalAnimation(0,true);
@@ -325,22 +445,31 @@ export class StructuralScene {
     this.sapVisuals?.updateLegend();
     this.reactionVisuals?.updateLegend();
     this.webSun?.update();
+    // Keep XR batching synchronized after materials and visibility are set.
+    // The existing merged geometry is reused when only amplitude changes.
+    if(this.xrStaticBatchEnabled)this.xrStaticBatch?.sync();
+    else if(this.xrStaticBatch?.mesh)this.xrStaticBatch.clear();
   }
   updateOverlays(){
     this.clearGroup(this.loadsGroup);this.clearGroup(this.framesGroup);this.clearGroup(this.supportGroup);
+    this.loadBatchStats=null;
+    // Keep architectural IFC views clean. In structural/calculation-only
+    // views, restore the requested load symbols without changing the model.
+    this.loadsGroup.visible=shouldRenderLoadArrows(this)&&!this.forceLinesOnly&&
+      (this.sapVisuals?.view==='buckling'||this.pattern!==null);
     if(!this.results)return;
     const nodes=caseNodes(this.results,this.caseName,this.offset);
     const size=Math.max(.08,Math.min(.6,(this.maxSize||8)*.028));
-    const symbols=buildSupportSymbols(this.results.nodes,this.offset,size,this.results.supports);
-    for(const symbol of [...symbols.children])this.supportGroup.add(symbol);
-    this.supportGroup.visible=this.showSupports;
+    this.supportGroup.visible=this.showSupports&&!this.forceLinesOnly;
+    if(this.supportGroup.visible)this.supportGroup.add(buildSupportSymbols(this.results.nodes,this.offset,size,this.results.supports));
     const showAnalyticalDeformation=this.sapVisuals?.view==='deformation'&&this.showSAPOnly&&this.showDeformed&&
-      Boolean(this.results.cases?.length);
+      Boolean(this.results.cases?.some(c=>c.name===this.caseName));
     const displayedNodes=analyticalNodePositions(nodes,this.amp,showAnalyticalDeformation);
     const nodeMap=new Map(displayedNodes.map(n=>[n.id,vector(n)]));
     const frameMap=new Map(this.results.frames.map(f=>[f.id,f]));
-    if(this.showFrames){
+    if(this.showFrames||this.forceLinesOnly){
       const points=[],colors=[];
+      const glyphScale=analyticalGlyphScale(this.results,this.barThickness);
       const scaledColors=showAnalyticalDeformation&&this.maxU>0;
       const heat=new Map(displayedNodes.map(n=>[
         n.id,scaledColors?colorMap(n.magnitude/this.maxU,this.sapVisuals?.palette):new THREE.Color(0x53f0e1)
@@ -351,7 +480,21 @@ export class StructuralScene {
         points.push(...a.toArray(),...b.toArray());
         colors.push(...heat.get(f.i).toArray(),...heat.get(f.j).toArray());
       }
-      for(const [i,j] of areaEdges(this.results.areas)){
+      // In calculation-only mode use one batched world-space wide line for
+      // the frame members, not one mesh per bar. Shell edges remain thin.
+      if(this.showSAPOnly&&!this.forceLinesOnly&&points.length){
+        const g=new LineSegmentsGeometry();
+        g.setPositions(points);g.setColors(colors);
+        const m=new LineMaterial({color:0xffffff,vertexColors:true,
+          worldUnits:true,linewidth:glyphScale.width,
+          toneMapped:false});
+        const bars=new LineSegments2(g,m);
+        bars.name='Barras analíticas';
+        bars.castShadow=false;bars.receiveShadow=false;
+        this.framesGroup.add(bars);
+        points.length=0;colors.length=0;
+      }
+      for(const [i,j] of (this.forceLinesOnly?[]:areaEdges(this.results.areas))){
         const a=nodeMap.get(i),b=nodeMap.get(j);
         if(!a||!b)continue;
         points.push(...a.toArray(),...b.toArray());
@@ -368,16 +511,26 @@ export class StructuralScene {
       // and one sphere per joint would multiply the draw calls on Quest.
       const plateOnly=new Set((this.results.areas??[]).flatMap(a=>a.joints));
       for(const f of this.results.frames){plateOnly.delete(f.i);plateOnly.delete(f.j);}
-      for(const n of displayedNodes){
-        if(plateOnly.has(n.id))continue;
-        const dot=new THREE.Mesh(new THREE.SphereGeometry(this.maxSize*.008,7,5),
-          new THREE.MeshBasicMaterial({color:heat.get(n.id)}));
-        dot.position.copy(vector(n));this.framesGroup.add(dot);
+      const joints=this.forceLinesOnly?[]:displayedNodes.filter(n=>!plateOnly.has(n.id));
+      if(joints.length){
+        const dots=new THREE.InstancedMesh(new THREE.SphereGeometry(this.showSAPOnly?glyphScale.jointRadius:this.maxSize*.008,7,5),
+          new THREE.MeshBasicMaterial({color:0xffffff}),joints.length);
+        const transform=new THREE.Matrix4();
+        joints.forEach((n,i)=>{
+          transform.makeTranslation(n.x,n.y,n.z);
+          dots.setMatrixAt(i,transform);dots.setColorAt(i,heat.get(n.id));
+        });
+        dots.instanceMatrix.needsUpdate=true;
+        dots.instanceColor.needsUpdate=true;dots.computeBoundingSphere();
+        dots.name='Nudos analíticos agrupados';
+        this.framesGroup.add(dots);
       }
     }
-    this.framesGroup.visible=this.showFrames&&!['modes','buckling'].includes(this.sapVisuals?.view);
-    // Immersive scenes do not inject virtual shadow casters.
-    if(!this.showLoads)return;
+    this.framesGroup.visible=(this.showFrames||this.forceLinesOnly)&&!['modes','buckling'].includes(this.sapVisuals?.view);
+    // Do not generate any load glyphs when the full IFC is visible.
+    // Avoiding this draw work also saves geometry and material allocations.
+    if(!this.loadsGroup.visible)return;
+    const glyphs=new LoadGlyphBatch();
     // In the buckling view, show the reference loads of the selected mode.
     const buckling=this.sapVisuals?.view==='buckling'?
       this.sapVisuals.activeModes(this.results)[this.sapVisuals.modeIndex]:null;
@@ -394,8 +547,8 @@ export class StructuralScene {
       const tip=new THREE.Vector3(...p.xyz_m).add(new THREE.Vector3(...this.offset));
       const length=this.maxSize*(.08+.1*magnitude/maxP);
       const c=colorMap(magnitude/maxP,this.sapVisuals?.palette);
-      this.loadsGroup.add(new THREE.ArrowHelper(dir,tip.clone().addScaledVector(dir,-length),length,
-        c.getHex(),length*.28,length*.12));
+      const origin=tip.clone().addScaledVector(dir,-length);
+      glyphs.addArrow(dir,origin,length,c,length*.28,length*.12);
     }
     const loads=(reference?this.results.loads.filter(inPattern):selectedLoads(this.results,this.pattern))
       .filter(l=>l.type==='force_per_length');
@@ -419,16 +572,17 @@ export class StructuralScene {
             const axis=l.dir===4?new THREE.Vector3(1,0,0):l.dir===5?new THREE.Vector3(0,1,0):new THREE.Vector3(0,0,1);
             axis.multiplyScalar(Math.sign(intensity));
             const length=this.maxSize*(.035+.15*Math.abs(intensity)/maxW);
-            const arrow=new THREE.ArrowHelper(axis,base,length,c.getHex(),length*.28,length*.12);
-            this.loadsGroup.add(arrow);arrowCount++;
+            glyphs.addArrow(axis,base,length,c,length*.28,length*.12);
+            arrowCount++;
           }
         }
       }
-      if(pts.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-        this.loadsGroup.add(new THREE.LineSegments(g,new THREE.LineBasicMaterial({vertexColors:true,linewidth:3})));}
+      if(pts.length)glyphs.addLineSegments(pts,colors);
     }
+    this.loadBatchStats=glyphs.build(this.loadsGroup);
   }
   pickElement(evt){
+    if(this.vrSpectator?.watching)return;
     if(this.isXR||!this.pickStart||Math.hypot(this.pickStart.x-evt.clientX,this.pickStart.y-evt.clientY)>4)return;
     const r=this.renderer.domElement.getBoundingClientRect();this.mouse.set((evt.clientX-r.left)/r.width*2-1,-(evt.clientY-r.top)/r.height*2+1);
     this.pickRaycaster.setFromCamera(this.mouse,this.camera);
@@ -439,6 +593,7 @@ export class StructuralScene {
       return;
     }
     if(this.trussExperience?.active){
+      if(this.desktopQuestPreview&&this.xrControls?.page==='ptv')return;
       const selected=this.trussExperience.pick(this.pickRaycaster);
       if(selected?.kind==='node')this.trussExperience.selectNode(selected.id);
       else if(selected?.kind==='bar')this.trussExperience.selectBar(selected.id);
@@ -446,13 +601,15 @@ export class StructuralScene {
     }
     // Question mode: the click answers "where does it buckle?".
     if(this.bucklingTeaching?.pickWhere(this.pickRaycaster))return;
-    if(this.sapVisuals?.view==='forces'&&this.sapVisuals.pickForce(this.pickRaycaster))return;
-    if(this.sapVisuals?.view==='deformation'&&this.nodeProbe?.pick(this.pickRaycaster))return;
+    if(this.showResultInspection&&this.sapVisuals?.view==='forces'&&this.sapVisuals.pickForce(this.pickRaycaster))return;
+    if(this.showResultInspection&&this.sapVisuals?.view==='deformation'&&this.nodeProbe?.pick(this.pickRaycaster))return;
     // Support symbols carry their teaching description as name.
     const support=this.supportGroup.visible&&
       this.pickRaycaster.intersectObjects(this.supportGroup.children,true)[0];
     if(support?.object?.userData?.support){this.onSelection?.(support.object.name);return;}
-    const hit=this.pickRaycaster.intersectObjects([...this.originalGroup.children,...this.deformedGroup.children],false)[0];
+    const hit=this.pickRaycaster.intersectObjects([
+      ...(this.originalGroup.visible?this.originalGroup.children:[]),
+      ...(this.deformedGroup.visible?this.deformedGroup.children:[])],false)[0];
     if(hit){const u=hit.object.userData;const id=u.guid?` · GUID ${u.guid}`:'';
       // Merged plate meshes name each triangle after its SAP area.
       this.onSelection?.(`${u.faceNames?.[hit.faceIndex]??u.name}${id}`);}
@@ -462,11 +619,11 @@ export class StructuralScene {
     // shadows). Add invisible cylinder surrogates only to the shadow pass.
     const group=this.mobileSAPShadowGroup;
     this.clearGroup(group);
-    group.visible=Boolean(this.mobileAR&&this.showSAPOnly&&this.showFrames&&this.results?.frames?.length);
+    group.visible=Boolean(this.mobileAR&&this.showSAPOnly&&!this.forceLinesOnly&&this.showFrames&&this.results?.frames?.length);
     if(!group.visible)return;
     const original=caseNodes(this.results,this.caseName,this.offset);
     const nodes=analyticalNodePositions(original,this.amp,
-      this.showDeformed&&Boolean(this.results.cases?.length));
+      this.showDeformed&&Boolean(this.results.cases?.some(c=>c.name===this.caseName)));
     const pointMap=new Map(nodes.map(n=>[n.id,new THREE.Vector3(n.x,n.y,n.z)]));
     const material=new THREE.MeshBasicMaterial({color:0xffffff,colorWrite:false,depthWrite:false});
     const geometry=new THREE.CylinderGeometry(Math.max(.005,(this.maxSize||8)*.004),
@@ -498,7 +655,7 @@ export class StructuralScene {
         obj.castShadow=true;
       });
     }
-    this.framesGroup.traverse(obj=>{if(obj.isMesh)obj.castShadow=true;});
+    this.framesGroup.traverse(obj=>{if(obj.isMesh&&!obj.isLineSegments2)obj.castShadow=true;});
   }
   disableMobileCastShadows(){
     for(const [obj,original] of this.mobileCastShadowState)obj.castShadow=original;
@@ -542,7 +699,7 @@ export class StructuralScene {
     if(!capability){
       st.hitTestError='El navegador no permite hit-test en esta sesión.';
       if(status)status.textContent=st.hitTestError+
-        ' Para el concurso, introduce manualmente el vano fuera de AR.';
+        ' Para el concurso, se requiere seleccionar dos apoyos; puedes practicar fuera de AR.';
       return;
     }
     try{
@@ -553,7 +710,7 @@ export class StructuralScene {
     }catch(e){
       st.hitTestError='No se pudo iniciar hit-test: '+e.message;
       if(status)status.textContent=st.hitTestError+
-        '. Comprueba los permisos de AR o introduce el vano manualmente.';
+        '. Comprueba los permisos de AR para seleccionar los apoyos.';
     }
   }
   setMobileBridgeStatus(message){
@@ -569,28 +726,23 @@ export class StructuralScene {
     if(st?.bridgeGuide){
       button.textContent=st.bridgeGuide.points.length?
         'Marcar borde de mesa B':'Marcar borde de mesa A';
-    }else button.textContent=st?.bridgeScan?
-      'Medir señalando los bordes':'Detectar hueco entre mesas';
+    }else button.textContent='Seleccionar dos apoyos';
   }
   startMobileBridgeScan({guided=false}={}){
     const st=this.mobileARState;
     if(!st||!this.mobileAR||!this.bridgeCompetition?.active)return false;
     st.scanning=true;st.placeRequested=false;
     st.bridgeStable=0;st.bridgeLast=null;st.bridgeScanFrames=0;
-    const canUsePlanes=st.planeDetection&&!guided;
-    st.bridgeScan=canUsePlanes;
-    st.bridgeGuide=canUsePlanes?null:{points:[]};
+    st.bridgeScan=false;
+    st.bridgeGuide={points:[]};st.placed=false;
     this.mobileBridgeButton();
     if(!st.source){
       this.setMobileBridgeStatus(st.hitTestError||
         'La detección por cámara aún no está disponible. '+
-        'Prueba a mover el móvil lentamente o introduce el vano manualmente.');
+        'Prueba a mover el móvil lentamente y revisa los permisos de AR.');
       return false;
     }
-    this.setMobileBridgeStatus(canUsePlanes?
-      'Buscando dos contornos de mesas… También puedes medir '+
-      'señalando sus bordes con el botón.':
-      'Medición guiada: apunta al borde interior de la primera mesa '+
+    this.setMobileBridgeStatus('Medición guiada: apunta al borde interior de la primera mesa '+
       'hasta que aparezca el marcador y pulsa «Marcar borde de mesa A».');
     return true;
   }
@@ -613,15 +765,14 @@ export class StructuralScene {
       return true;
     }
     try{
-      const gap=bridgeGapFromHitPoints(st.bridgeGuide.points[0],candidate);
+      const gap=bridgeGapFromHitPoints(st.bridgeGuide.points[0],candidate,{maxGap:3});
       const span=applyBridgeGapPlacement(this,gap,this.bridgeCompetition);
       st.bridgeGuide=null;st.bridgeScan=false;st.scanning=false;st.placed=true;
       this.xrControls.reticle.visible=false;
-      const input=$('bridge-span');if(input)input.value=String(Number(span.toFixed(3)));
+      const input=$('bridge-span');if(input)input.value='1.2';
       this.mobileBridgeButton();
       this.onMobileARPlacementChange?.();
-      this.setMobileBridgeStatus('Vano medido entre dos bordes señalados: '+
-        span.toFixed(2)+' m. No se han detectado los contornos completos de las mesas.');
+      this.setMobileBridgeStatus('Distancia física: '+span.toFixed(2)+' m. Luz de cálculo fija: 1,20 m.');
       return true;
     }catch(e){
       this.setMobileBridgeStatus(e.message+
@@ -633,40 +784,6 @@ export class StructuralScene {
     const st=this.mobileARState;
     if(!frame||!st||!this.xrSession)return;
     const ref=this.renderer.xr.getReferenceSpace();
-    if(st.bridgeScan&&ref&&this.bridgeCompetition?.active){
-      st.bridgeScanFrames++;
-      const gap=detectBridgeTableGap(frame,ref);
-      const previous=st.bridgeLast;
-      const consistent=gap&&previous&&Math.abs(previous.span_m-gap.span_m)<.035&&
-        previous.start.distanceTo(gap.start)<.06&&previous.end.distanceTo(gap.end)<.06;
-      st.bridgeStable=gap?(consistent?st.bridgeStable+1:1):0;
-      st.bridgeLast=gap;
-      if(st.bridgeStable>=7){
-        const span=applyBridgeGapPlacement(this,gap,this.bridgeCompetition);
-        st.bridgeScan=false;st.bridgeGuide=null;
-        st.scanning=false;st.placed=true;
-        this.mobileBridgeButton();
-        this.onMobileARPlacementChange?.();
-        this.xrControls.reticle.visible=false;
-        const input=$('bridge-span');if(input)input.value=String(Number(span.toFixed(3)));
-        const message='Dos mesas detectadas: hueco '+span.toFixed(2)+' m. Pasarela anclada entre los bordes.';
-        const status=$('mobile-ar-status');if(status)status.textContent=message;
-        const feedback=$('bridge-detection-status');if(feedback)feedback.textContent=message;
-      }else if(st.bridgeScanFrames>150&&!gap){
-        // Plane-detection was requested but returned no suitable polygon
-        // pair. Android often supports hit-tests without polygonal planes.
-        // Continue with a guided two-point measurement, not a false claim
-        // of automatic tabletop edge detection.
-        this.startMobileBridgeScan({guided:true});
-      }else{
-        this.setMobileBridgeStatus(gap?
-          'Dos mesas identificadas. Estabilizando medición ('+
-            st.bridgeStable+'/7)…':
-          'Buscando contornos de dos mesas ('+
-            Math.min(100,Math.round(st.bridgeScanFrames/150*100))+
-            '%). Si no aparecen, se ofrecerá medición guiada.');
-      }
-    }
     if(st.scanning&&st.source&&ref){
       try{
         let candidate=null,normal=null;
@@ -698,20 +815,17 @@ export class StructuralScene {
     }
     this.mobileBridgeButton();
     const place=document.getElementById('mobile-ar-place');
-    if(place)place.disabled=st.placed||!st.preview||
+    if(place)place.disabled=Boolean(this.bridgeCompetition?.active)||st.placed||!st.preview||
       Boolean(st.bridgeGuide||st.bridgeScan);
     if(st.placeRequested){
       st.placeRequested=false;
-      if(st.preview){
+      if(st.preview&&!this.bridgeCompetition?.active){
         this.worldRoot.quaternion.copy(this.xrControls.baseQuat);
         if(st.previewPlane){
           const fitted=tableFitSize(this,st.previewPlane);
           if(fitted){
             this.targetMeters=fitted;this.updateScale();
-            const slider=$('model-size');
-            if(slider)slider.value=String(fitted);
-            const output=$('size-value');
-            if(output)output.textContent=fitted.toFixed(2)+' m';
+
           }
         }
         this.arAnchorPoint=st.preview.clone();
@@ -754,6 +868,8 @@ export class StructuralScene {
     this.xrControls.reticle.visible=false;this.xrControls.contact.visible=false;
   }
   async enterXR({mobile=false,mode='ar'}={}){
+    // Avoid two independent GUI modes controlling the same scene.
+    this.questDesktopPreviewUI?.close();
     if(!navigator.xr)throw new Error(
       'Este navegador no dispone de WebXR. Para la realidad virtual abre HTTPS con Quest Browser.');
     if(this.xrSession){await this.xrSession.end();return;}
@@ -778,6 +894,10 @@ export class StructuralScene {
     this.mobileAR=mobile;
     this.xrSession=session;
     this.isXR=true;
+    // Refresh force label density for headset rendering without changing the
+    // force values or the ability to inspect every station with the ray.
+    if(this.sapVisuals?.view==='forces')this.sapVisuals.refresh();
+    if(this.teachingForceRenderer?.view==='forces')this.teachingForceRenderer.refresh();
     this.renderer.shadowMap.enabled=false;
     this.webSun.update();
     this.vrEnvironment.visible=mode==='vr';
@@ -785,11 +905,15 @@ export class StructuralScene {
     this.groundMarkers.visible=false;
     this.controls.enabled=false;
     session.addEventListener('end',()=>{
+      this.benchmark?.cancel();
+      this.xrStaticBatch.clear();
       this.xrSession=null;this.isXR=false;this.xrMode=null;this.arAnchorPoint=null;
       this.vrEnvironment.visible=false;
       this.stopMobileAR();
       this.xrControls.stop();
-      this.grid.visible=this.showAxes&&!this.showSAPOnly;
+      if(this.sapVisuals?.view==='forces')this.sapVisuals.refresh();
+      if(this.teachingForceRenderer?.view==='forces')this.teachingForceRenderer.refresh();
+      this.grid.visible=this.showAxes&&!this.showSAPOnly&&!this.forceLinesOnly;
       this.groundMarkers.visible=this.grid.visible;
       this.controls.enabled=true;
       this.renderer.shadowMap.enabled=true;
@@ -804,6 +928,8 @@ export class StructuralScene {
         this.worldRoot.quaternion.copy(this.xrControls.baseQuat);
         await this.startMobileAR(session);
       }else this.xrControls.start(session);
+      // Built once on session entry, not every rendered frame.
+      if(this.xrStaticBatchEnabled)this.xrStaticBatch.refresh();
     }catch(err){
       await session.end().catch(()=>{});
       throw err;

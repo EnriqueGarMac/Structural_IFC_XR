@@ -1,17 +1,26 @@
+import {setupLanguage} from './i18n.mjs';
 import './style.css';
 import './studio-theme.css';
 import {setupWorkspaceTabs} from './workspace-tabs.js';
 import {setupTrussLesson} from './truss-lesson-ui.js';
+import {setupPTVCastigliano} from './ptv-castigliano-ui.js';
 import {setupBridgeCompetition} from './bridge-competition-ui.js';
 import {setupMobileBridgeEditor} from './mobile-bridge-editor.js';
 import {setupTeachingAnalysis} from './teaching-analysis-ui.js';
 import { StructuralScene } from './scene.js';
+import {setupPerformanceBenchmark} from './performance-benchmark-ui.js';
+import {setupQuestDesktopPreview} from './quest-desktop-preview-ui.js';
+import {setupTeacherMode} from './teacher-mode-ui.js';
+import {setupVRSpectator} from './vr-spectator.js';
+import {setupEnergeticsReport} from './energetics-report.js';
 import { readIFC } from './ifc-loader.js';
 import { demoGeometry, demoResults, buildingTeaching } from './demo.js';
 import {roofDemoGeometry,roofDemoResults,ROOF_DEMO,industrialTeaching} from './roof-demo.js';
 import {exportEducationalIFC} from './ifc4-export.mjs';
 import { normalizeResults, bucklingSummary } from './results.mjs';
 import { isControlActive } from './view-controls.mjs';
+import {loadChoices,loadSelectionLabel} from './load-selection.mjs';
+import {shouldRenderLoadArrows} from './view-filters.mjs';
 import { SAPVisuals, makeSAPGeometry } from './sap-visuals.js';
 import { ReactionVisuals } from './reaction-visuals.js';
 import { NodeDisplacementProbe,displacementLabel } from './node-displacement-probe.js';
@@ -23,7 +32,13 @@ import {deformationScale,clampAmplification,formatAmplification} from './deforma
 const $=(id)=>document.getElementById(id);
 const workspace=setupWorkspaceTabs();
 const app=new StructuralScene($('canvas-wrap'));
+setupTeacherMode(app);
+setupEnergeticsReport(app);
+setupPTVCastigliano(app,{modelLabel:setModelLabel});
+setupPerformanceBenchmark(app);
+setupQuestDesktopPreview(app);
 setupTeachingAnalysis(app,{selectWorkspace:name=>workspace.selectTab(name)});
+setupLanguage(app);
 app.sapVisuals=new SAPVisuals(app);
 app.reactionVisuals=new ReactionVisuals(app);
 app.nodeProbe=new NodeDisplacementProbe(app);
@@ -68,10 +83,17 @@ function alignIFC(results,notify=true){
     findBestAlignment(originalIFC,results,mode);
   const matrix=educationalPair?new THREE.Matrix4():
     new THREE.Matrix4().set(...makeIFCTransformElements(fit));
-  const transformed=originalIFC.map(piece=>({...piece,geometry:piece.geometry.clone().applyMatrix4(matrix)}));
+  const transformed=originalIFC.map(piece=>({
+    ...piece,
+    geometry:piece.geometry.clone().applyMatrix4(matrix),
+    // Keep GPU instances aligned to the same engineering coordinate system.
+    instanceMatrix:piece.instanceMatrix?matrix.clone().multiply(piece.instanceMatrix):null
+  }));
+  const selection=app.results===results?app.loadSelection:'',displaced=app.showDeformed;
   app.setResults(null);
   app.setModel(transformed);
   app.setResults(results);
+  if(selection){app.setLoadSelection(selection);app.showDeformed=displaced;app.updateVisualization();}
   sapGeometryActive=false;
   const label=educationalPair?'Coordenadas coincidentes':mode==='auto'?('Automática ('+fit.rotation.key+')'):(mode+' ('+fit.rotation.key+')');
   const confidence=fit.confidence!==null&&fit.confidence<.02?' · orientación ambigua':'';
@@ -91,7 +113,10 @@ function status(message){$('status-summary').textContent=message;}
 function setModelLabel(text){$('model-state').textContent=`Modelo: ${text}`;$('scene-label').textContent=text.toUpperCase();}
 function updateStats(count){$('num-elements').textContent=count.toLocaleString('es-ES');}
 function setResults(results,label){
+  app.sapVisuals.view='deformation';
+  app.showLoads=true;$('show-loads').checked=true;
   app.setResults(results);
+  $('show-displaced').checked=false;
   $('sap-state').textContent=`Resultados: ${label}`;
   $('num-nodes').textContent=results.nodes.length.toLocaleString('es-ES');
   $('num-frames').textContent=results.frames.length.toLocaleString('es-ES');
@@ -104,14 +129,25 @@ function setResults(results,label){
   $('legend').classList.remove('force-legend','reaction-legend');
   $('force-readout').hidden=true;
   setSafeDeformationScale();
-  const cases=$('case-select');cases.innerHTML='';
-  if(!results.cases.length)cases.add(new Option('Sin deformadas', ''));
-  results.cases.forEach(c=>cases.add(new Option(c.name,c.name)));
-  const patterns=$('pattern-select');patterns.innerHTML='';patterns.add(new Option('Todos los patrones','all'));
-  for(const pattern of [...new Set([...results.loads,...results.pointLoads??[]].map(l=>l.pattern))].sort())patterns.add(new Option(pattern,pattern));
+  populateLoadChoices('deformation');
+  applyViewControls('deformation');
   const rawFrameCount=results.loads.length;
   status(`${results.cases.length} caso(s) de cálculo disponibles`);
   app.bucklingTeaching.onResults();
+}
+function populateLoadChoices(view){
+  const cases=$('case-select'),options=loadChoices(app.results,view);
+  cases.replaceChildren(...options.map(o=>new Option(o.label,o.value)));
+  cases.value=options.some(o=>o.value===app.loadSelection)?app.loadSelection:'';
+  $('load-selection-label').textContent=loadSelectionLabel(app.results);
+  $('load-selection-help').textContent=loadSelectionLabel(app.results)==='Patrón de cargas'?
+    'Selecciona la acción para ver su respuesta.':
+    'Los resultados y los patrones importados sin correspondencia verificada aparecen en esta misma lista. No se dibujan cargas asociadas sin conocer esa relación.';
+}
+function syncDisplayMode(){
+  $('display-mode').value=app.showSAPOnly?'analytical':app.showStructureOnly?'resistant':'bim';
+  $('show-sap-only').checked=app.showSAPOnly;
+  $('show-resistance-only').checked=app.showStructureOnly;
 }
 // The same selector lists vibration modes or buckling modes for the active view.
 function populateModes(kind){
@@ -127,18 +163,67 @@ function populateModes(kind){
 }
 // Panel inputs governed by the active results view (see view-controls.mjs).
 const VIEW_INPUTS={case:['case-select'],component:['force-component'],mode:['mode-select','modal-amplitude'],
-  pattern:['pattern-select'],amplification:['amp'],loads:['show-loads'],displaced:['show-displaced']};
+  amplification:['amp'],loads:['show-loads'],displaced:['show-displaced']};
 function applyViewControls(view){
+  syncDisplayMode();
+  const forceView=view==='forces'&&Boolean(app.results?.frames?.length);
+  $('display-mode').disabled=forceView;
+  if(forceView)$('display-mode').value='forces';
+  const opacity=$('ifc-transparency').closest('.ifc-opacity-controls');
+  if(opacity)opacity.hidden=forceView||app.showSAPOnly;
+  $('display-mode-help').textContent=forceView?'En esfuerzos se muestran únicamente los ejes y diagramas.':'Elige el nivel de detalle.';
+  const inspection=$('toggle-result-inspection').closest('.teaching-shared-control');
+  if(inspection)inspection.hidden=!['forces','deformation'].includes(view);
+  const options=$('analysis-view').options;
+  if(!app.teachingAnalysis?.active)for(const option of options){
+    option.disabled=option.value==='modes'?!app.results?.modes?.length:
+      option.value==='buckling'?!app.results?.bucklingModes?.length:
+      option.value==='forces'?!Object.keys(app.results?.forces??{}).length:
+      option.value==='reactions'?!Object.keys(app.results?.jointReactions??{}).length:false;
+  }
+  const thickness=$('bar-thickness');
+  if(thickness){
+    const enabled=app.showSAPOnly&&app.showFrames&&Boolean(app.results?.frames?.length)&&!['forces','modes','buckling'].includes(view);
+    thickness.disabled=!enabled;
+    const row=thickness.closest('.range-control');if(row)row.hidden=!enabled;
+    row?.classList.toggle('is-frozen',!enabled);
+  }
+  const forceLines=view==='forces'&&Boolean(app.results?.frames?.length);
+  for(const id of ['show-original','show-frames','show-supports','show-sap-only','show-resistance-only','show-axes','hide-ground']){
+    const input=$(id);if(!input)continue;
+    input.disabled=forceLines||(app.showSAPOnly&&['show-original','hide-ground'].includes(id));
+    const row=input.closest('.checkrow');
+    if(row)row.hidden=input.disabled;
+    row?.classList.toggle('is-frozen',forceLines);
+    if(row)row.title=forceLines?'La vista de esfuerzos muestra solo los ejes de las barras y los diagramas.':'';
+  }
   for(const [control,ids] of Object.entries(VIEW_INPUTS)){
-    const active=isControlActive(view,control);
+    const active=isControlActive(view,control)&&
+      !(view==='deformation'&&['amplification','displaced'].includes(control)&&!app.caseName);
     for(const id of ids){
       const input=$(id);if(!input)continue;
       input.disabled=!active;
       const row=input.closest('.control,.range-control,.checkrow');
       if(!row)continue;
+      row.hidden=!active;
       row.classList.toggle('is-frozen',!active);
       row.title=active?'':'No aplica a esta vista de resultados';
     }
+  }
+  // An IFC with its architectural context must not display analytical
+  // arrows, even if the user's load preference remains enabled.
+  const allowed=shouldRenderLoadArrows({showLoads:true,
+    showSAPOnly:app.showSAPOnly,showStructureOnly:app.showStructureOnly});
+  const loadInput=$('show-loads');
+  const relevant=isControlActive(view,'loads');
+  loadInput.disabled=!allowed||!relevant||(view==='deformation'&&app.pattern===null);
+  const loadRow=loadInput.closest('.control,.range-control,.checkrow');
+  if(loadRow){
+    loadRow.hidden=!relevant||!allowed||(view==='deformation'&&app.pattern===null);
+    loadRow.classList.toggle('is-frozen',!allowed||!relevant);
+    loadRow.title=!allowed?
+      'Las cargas se muestran únicamente al activar Solo estructura resistente o Solo modelo de cálculo.':
+      relevant?'':'No aplica a esta vista de resultados';
   }
 }
 const demos={
@@ -183,10 +268,10 @@ function showDemo(kind='frame'){
   demoActive=true;syntheticResults=true;sapGeometryActive=false;originalIFC=null;importedIFCName='';activeDemo=kind;
   $('alignment-status').textContent='Importa un IFC y un JSON para alinear.';
   // Start with legible combined views, without inheriting an empty SAP-only mode.
-  app.showSAPOnly=false;app.showOriginal=true;app.showDeformed=true;
+  app.showSAPOnly=false;app.showOriginal=true;app.showDeformed=false;
   app.showFrames=true;app.showSupports=true;app.showLoads=true;app.hideGround=false;app.showStructureOnly=false;
   for(const [id,checked] of [
-    ['show-sap-only',false],['show-original',true],['show-displaced',true],
+    ['show-sap-only',false],['show-original',true],['show-displaced',false],
     ['show-frames',true],['show-supports',true],['show-resistance-only',false],['show-loads',true],['hide-ground',false]
   ])$(id).checked=checked;
   app.setResults(null); // Never interpolate the previous demo's result field.
@@ -245,7 +330,7 @@ $('ifc-input').addEventListener('change',async(e)=>{
     leaveTrussLesson();
     app.setModel(res.items);
     // Never accidentally apply synthetic example results to a real IFC.
-    if(syntheticResults){app.setResults(null);$('sap-state').textContent='Resultados: carga un archivo JSON';$('num-nodes').textContent='—';$('num-frames').textContent='—';$('case-select').innerHTML='<option>Sin resultados</option>'; $('pattern-select').innerHTML='<option value="all">Todos</option>';}
+    if(syntheticResults){app.setResults(null);$('sap-state').textContent='Resultados: carga un archivo JSON';$('num-nodes').textContent='—';$('num-frames').textContent='—';populateLoadChoices('deformation');app.sapVisuals.setView('deformation');$('analysis-view').value='deformation';applyViewControls('deformation');}
     demoActive=false;sapGeometryActive=false;
     if(!syntheticResults&&app.results?.frames?.length)alignIFC(app.results,false);
     for(const config of Object.values(demos)){
@@ -270,9 +355,9 @@ $('sap-input').addEventListener('change',async(e)=>{
       app.setResults(null);
       app.setModel(geometry);
       demoActive=false;sapGeometryActive=true;
-      app.showSAPOnly=false;app.showOriginal=true;app.showDeformed=true;app.showFrames=true;
+      app.showSAPOnly=false;app.showOriginal=true;app.showDeformed=false;app.showFrames=true;
       $('show-sap-only').checked=false;
-      $('show-original').checked=true;$('show-displaced').checked=true;$('show-frames').checked=true;
+      $('show-original').checked=true;$('show-displaced').checked=false;$('show-frames').checked=true;
       for(const config of Object.values(demos)){
         $(config.button).classList.remove('is-current');
         $(config.button).setAttribute('aria-pressed','false');
@@ -296,9 +381,13 @@ $('analysis-view').addEventListener('change',e=>{
   }
   const kind=e.target.value;
   // The buckling view keeps the loads visible: it shows the reference loads.
-  app.showDeformed=kind==='deformation'||kind==='modes'||kind==='buckling';
+  app.showDeformed=(kind==='deformation'&&Boolean(app.caseName))||kind==='modes'||kind==='buckling';
   app.showLoads=kind==='deformation'||kind==='buckling';
   if(kind==='modes'||kind==='buckling')populateModes(kind);
+  else{
+    populateLoadChoices(kind);
+    if($('case-select').value!==app.loadSelection)app.setLoadSelection('',kind);
+  }
   applyViewControls(kind);
   $('show-displaced').checked=app.showDeformed;
   $('show-loads').checked=app.showLoads;
@@ -342,8 +431,12 @@ $('modal-amplitude').addEventListener('input',e=>{
   app.sapVisuals.setAmplitude(e.target.value);
   $('modal-amplitude-value').textContent=Number(e.target.value).toFixed(2)+' m · visualización';
 });
-$('case-select').addEventListener('change',e=>{app.setCase(e.target.value);setSafeDeformationScale();});
-$('pattern-select').addEventListener('change',e=>app.setPattern(e.target.value));
+$('case-select').addEventListener('change',e=>{
+  app.setLoadSelection(e.target.value);
+  $('show-displaced').checked=app.showDeformed;
+  setSafeDeformationScale();
+  applyViewControls($('analysis-view').value);
+});
 $('ifc-transparency').addEventListener('input',e=>{
   const transparency=Number(e.target.value);
   app.setIFCOpacity(1-transparency/100);
@@ -376,21 +469,37 @@ $('ifc-opacity-scope').addEventListener('change',e=>{
   app.setIFCOpacityScope(e.target.value);
   if(app.xrControls)app.xrControls.dirty=true;
 });
+$('display-mode').addEventListener('change',e=>{
+  const mode=e.target.value;
+  if(mode==='analytical'&&!app.setSAPOnly(true)){syncDisplayMode();info('Carga resultados para mostrar el modelo de cálculo.',true);return;}
+  if(mode!=='analytical')app.setSAPOnly(false);
+  app.showStructureOnly=mode==='resistant';
+  $('show-frames').checked=app.showFrames;
+  app.updateVisualization();
+  applyViewControls($('analysis-view').value);
+});
 $('show-resistance-only').addEventListener('change',e=>{
   app.showStructureOnly=e.target.checked;
+  if(app.showStructureOnly)app.setSAPOnly(false);
   app.updateVisualization();
+  applyViewControls($('analysis-view').value);
   if(!demoActive)info('El filtro solo tiene clasificación resistente completa en los ejemplos docentes.');
 });
 const showControls={ 'show-loads':'showLoads','show-displaced':'showDeformed','show-original':'showOriginal','show-frames':'showFrames','show-supports':'showSupports','show-axes':'showAxes' };
 for(const [id,key]of Object.entries(showControls)){
-  $(id).addEventListener('change',e=>{app[key]=e.target.checked;app.axes.visible=app.showAxes;
+  $(id).addEventListener('change',e=>{
+    if(id==='show-displaced'&&e.target.checked&&app.sapVisuals.view==='deformation'&&!app.caseName){
+      e.target.checked=false;info('Selecciona un caso de carga para ver la deformada.');return;
+    }
+    app[key]=e.target.checked;app.axes.visible=app.showAxes;
     if(id==='show-axes'){
-      app.axes.visible=app.showAxes&&!app.showSAPOnly;
-      app.grid.visible=app.showAxes&&!app.isXR&&!app.showSAPOnly;
+      app.axes.visible=app.showAxes&&!app.showSAPOnly&&!app.forceLinesOnly;
+      app.grid.visible=app.showAxes&&!app.isXR&&!app.showSAPOnly&&!app.forceLinesOnly;
       app.groundMarkers.visible=app.grid.visible;
       return;
     }
     app.updateVisualization();
+    if(id==='show-frames')applyViewControls($('analysis-view').value);
   });
 }
 $('show-sap-only').addEventListener('change',e=>{
@@ -399,7 +508,10 @@ $('show-sap-only').addEventListener('change',e=>{
     info('Carga un modelo con barras y sus resultados para activar esta vista.',true);
     return;
   }
+  if(app.showSAPOnly)app.showStructureOnly=false;
   $('show-frames').checked=app.showFrames;
+  app.updateVisualization();
+  applyViewControls($('analysis-view').value);
   info(app.showSAPOnly?'Solo estructura visible.':'Modelo BIM y resultados visibles.');
 });
 $('hide-ground').addEventListener('change',e=>app.setHideGround(e.target.checked));
@@ -412,10 +524,17 @@ $('amp').addEventListener('input',e=>{
   showAmplitude();
   app.updateVisualization(app.showSAPOnly);
 });
-$('model-size').addEventListener('input',e=>{app.targetMeters=Number(e.target.value);$('size-value').textContent=`${app.targetMeters.toFixed(2)} m`;app.updateScale();if(!app.isXR)app.recenterCamera();});
+$('bar-thickness').addEventListener('input',e=>{
+  app.setBarThickness(e.target.value);
+  e.target.value=String(app.barThickness);
+  $('bar-thickness-value').textContent='×'+app.barThickness.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+});
 $('ifc-rotation').addEventListener('change',()=>{
-  if(originalIFC?.length&&app.results?.frames?.length){const current=app.caseName;
-    alignIFC(app.results);if(current)app.setCase(current);
+  if(originalIFC?.length&&app.results?.frames?.length){
+    const displaced=app.showDeformed,selection=app.loadSelection;
+    alignIFC(app.results);if(selection)app.setLoadSelection(selection);
+    app.showDeformed=displaced;$('show-displaced').checked=displaced;
+    app.updateVisualization();
   }
 });
 $('fit-ifc').addEventListener('click',()=>{
@@ -429,7 +548,25 @@ $('apply-offset').addEventListener('click',()=>{
 });
 
 const forceReadout=$('force-readout');
+const inspectionButton=$('toggle-result-inspection');
+inspectionButton.addEventListener('click',()=>{
+  app.showResultInspection=!app.showResultInspection;
+  inspectionButton.setAttribute('aria-pressed',String(app.showResultInspection));
+  inspectionButton.textContent=app.showResultInspection?
+    'Desactivar consulta con el cursor':'Activar consulta con el cursor';
+  if(app.showResultInspection)app.nodeProbe?.refresh();
+  else{
+    forceReadout.hidden=true;
+    app.nodeProbe?.clear();
+    app.sapVisuals?.hideXRHover();
+    app.sapVisuals?.clearPinnedSection();
+    app.teachingForceRenderer?.clearPinnedSection?.();
+    app.teachingAnalysis?.hideXRHover();
+  }
+  if(app.xrControls)app.xrControls.dirty=true;
+});
 app.renderer.domElement.addEventListener('pointermove',event=>{
+  if(app.vrSpectator?.watching)return;
   if(!app.isXR&&app.teachingAnalysis?.active&&
       ['forces','reactions'].includes($('analysis-view').value)){
     const rect=app.renderer.domElement.getBoundingClientRect();
@@ -437,7 +574,7 @@ app.renderer.domElement.addEventListener('pointermove',event=>{
       app.mouse.set((event.clientX-rect.left)/rect.width*2-1,
         -(event.clientY-rect.top)/rect.height*2+1);
       app.pickRaycaster.setFromCamera(app.mouse,app.camera);
-      const section=app.teachingAnalysis.pickForce(app.pickRaycaster);
+      const section=app.showResultInspection?app.teachingAnalysis.pickForce(app.pickRaycaster):null;
       const reaction=app.teachingAnalysis.pickReaction(app.pickRaycaster);
       app.teachingAnalysis.hoverForce(section);
       if(section||reaction){
@@ -467,6 +604,7 @@ app.renderer.domElement.addEventListener('pointermove',event=>{
       -(event.clientY-rect.top)/rect.height*2+1);
     app.pickRaycaster.setFromCamera(app.mouse,app.camera);
     app.bridgeCompetition.updatePreviewRay(app.pickRaycaster);
+    if(!app.showResultInspection){forceReadout.hidden=true;return;}
     const bridge=app.bridgeCompetition;
     const hit=bridge.addMode?
       bridge.pickDesignNode(app.pickRaycaster):
@@ -484,7 +622,7 @@ app.renderer.domElement.addEventListener('pointermove',event=>{
     forceReadout.hidden=false;return;
   }
   if(app.trussExperience?.active){
-    if(app.isXR){forceReadout.hidden=true;return;}
+    if(app.isXR||!app.showResultInspection||(app.trussExperience.previewOnly&&!app.xrControls.guidedNodeInspectionActive())){forceReadout.hidden=true;return;}
     const rect=app.renderer.domElement.getBoundingClientRect();
     if(rect.width<=0||rect.height<=0)return;
     app.mouse.set((event.clientX-rect.left)/rect.width*2-1,
@@ -498,7 +636,7 @@ app.renderer.domElement.addEventListener('pointermove',event=>{
       result.bars.find(b=>b.id===hit.id);
     forceReadout.textContent=hit.kind==='node'?
       'Nodo '+hit.id+' · Ux '+(entry.ux_m*1000).toFixed(3)+' mm'+
-      '\nUz '+(entry.uz_m*1000).toFixed(3)+' mm · |u| '+(entry.magnitude_m*1000).toFixed(3)+' mm':
+      '\nUz '+(entry.uz_m*1000).toFixed(3)+' mm'+(app.trussExperience.energeticsVisual?'':' · |u| '+(entry.magnitude_m*1000).toFixed(3)+' mm'):
       'Barra '+hit.id+' · N '+entry.axial_kN.toFixed(3)+' kN'+
       '\nσ '+entry.stress_MPa.toFixed(3)+' MPa · ε '+entry.strain.toExponential(3);
     const stage=$('stage').getBoundingClientRect();
@@ -508,6 +646,9 @@ app.renderer.domElement.addEventListener('pointermove',event=>{
     return;
   }
   const view=app.sapVisuals.view;
+  if(!app.showResultInspection&&['forces','deformation'].includes(view)){
+    forceReadout.hidden=true;return;
+  }
   if(app.isXR||(view!=='forces'&&view!=='reactions'&&view!=='deformation')){
     forceReadout.hidden=true;app.nodeProbe?.hideXRHover();
     app.sapVisuals?.setHoverSection(null);return;
@@ -554,19 +695,21 @@ app.renderer.domElement.addEventListener('pointerleave',()=>{
   app.nodeProbe?.hideXRHover();
 });
 app.renderer.domElement.addEventListener('pointerup',event=>{
+  if(app.vrSpectator?.watching)return;
   if(app.isXR||!app.pickStart||
     Math.hypot(app.pickStart.x-event.clientX,app.pickStart.y-event.clientY)>4)return;
   const rect=app.renderer.domElement.getBoundingClientRect();
   app.mouse.set((event.clientX-rect.left)/rect.width*2-1,
     -(event.clientY-rect.top)/rect.height*2+1);
   app.pickRaycaster.setFromCamera(app.mouse,app.camera);
-  if(app.teachingAnalysis?.active&&$('analysis-view').value==='forces'){
+  if(app.showResultInspection&&app.teachingAnalysis?.active&&$('analysis-view').value==='forces'){
     const section=app.teachingAnalysis.pickForce(app.pickRaycaster);
     if(section){app.teachingAnalysis.pinForce(section);return;}
   }
   if(app.trussExperience?.active){
     const hit=app.trussExperience.pick(app.pickRaycaster);
     if(hit){
+      if(hit.kind==='node'&&app.xrControls.selectPracticeNode(hit.id))return;
       if(hit.kind==='bar')app.trussExperience.selectBar(hit.id);
       else app.trussExperience.selectNode(hit.id);
     }
@@ -587,6 +730,7 @@ app.renderer.domElement.addEventListener('pointerup',event=>{
     }
     return;
   }
+  if(!app.showResultInspection)return;
   if(app.sapVisuals.view==='forces'){
     const section=app.sapVisuals.pickForce(app.pickRaycaster);
     if(section)app.sapVisuals.pinSection(section);
@@ -649,8 +793,7 @@ $('mobile-ar-bridge-scan').addEventListener('click',()=>{
 });
 function adjustMobileSize(delta){
   app.targetMeters=Math.max(.12,Math.min(5,Math.round((app.targetMeters+delta)*100)/100));
-  $('model-size').value=String(app.targetMeters);
-  $('model-size').dispatchEvent(new Event('input'));
+  app.updateScale();if(!app.isXR)app.recenterCamera();
 }
 $('mobile-ar-smaller').addEventListener('click',()=>adjustMobileSize(-.2));
 $('mobile-ar-larger').addEventListener('click',()=>adjustMobileSize(.2));
@@ -757,3 +900,4 @@ for(const [name,buttonId,cardId] of [
     'Para usar realidad virtual o mixta, abre la aplicación en Quest Browser';
 })();
 showDemo('frame');
+setupVRSpectator(app);

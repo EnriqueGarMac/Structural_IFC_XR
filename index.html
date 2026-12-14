@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0a1721" />
   <link rel="icon" type="image/svg+xml" href="./imis-structural-xr-mark.svg" />
-  <title>IMIS Structural XR · Visor de estructuras</title>
+  <title>StrucVerse · Visor de estructuras</title>
 </head>
 <body>
   <div id="app" class="app">
     <aside class="panel">
       <div class="brand">
           <div class="brand-logo"><img src="./imis-structural-xr-mark.svg" alt="" width="40" height="40" /></div>
-          <div class="brand-copy"><strong>IMIS Structural XR</strong><small>Laboratorio de análisis estructural</small></div>
+          <div class="brand-copy"><strong>StrucVerse</strong><small>Aprende estructuras en realidad extendida</small></div>
           <span class="brand-affiliation">UGR</span>
         </div>
         <nav class="workspace-tabs" role="tablist" aria-label="Herramientas del visor">
@@ -58,7 +58,7 @@
             <option value="modes">Modos de vibración</option>
             <option value="buckling">Modos de pandeo</option>
           </select></div>
-        <div class="control"><label for="case-select">Caso / combinación</label><select id="case-select"><option value="">Sin resultados</option></select></div>
+        <div class="control"><label for="case-select" id="load-selection-label">Patrón de cargas</label><select id="case-select"><option value="">Sin cargas / geometría original</option></select><p class="field-help" id="load-selection-help"></p></div>
         <div class="control"><label for="force-component">Componente de esfuerzo (ejes locales)</label>
           <select id="force-component">
             <option value="P">P · Axial (kN)</option>
@@ -72,17 +72,15 @@
           <button id="toggle-reaction-values" type="button" class="secondary-btn" aria-pressed="false">Mostrar valores de reacciones</button>
           <p class="field-help">Reacciones calculadas en los nudos · F (kN) y M (kN·m) en ejes globales XYZ. Las longitudes de las flechas son ilustrativas.</p>
         </div>
+        <div class="teaching-shared-control"><button id="toggle-result-inspection" type="button" class="secondary-btn" aria-pressed="false">Activar consulta con el cursor</button><p class="field-help">Muestra valores al apuntar a nudos o diagramas de esfuerzos. Desactivada inicialmente.</p></div>
         <div id="force-values-controls" class="force-values-controls" hidden><button id="toggle-force-values" type="button" class="secondary-btn force-values-btn" aria-pressed="false">Mostrar valores característicos</button><p class="field-help">Valores máximos, mínimos y de extremo de barra.</p></div>
         <div class="control"><label id="mode-select-label" for="mode-select">Modo propio</label><select id="mode-select"><option value="">Sin modos</option></select></div>
         <div class="range-control"><div class="range-head"><label id="modal-amplitude-label" for="modal-amplitude">Amplitud de vibración</label><output id="modal-amplitude-value">0.30 m · visualización</output></div>
           <input id="modal-amplitude" type="range" min="0" max="1" value="0.30" step="0.02" />
         </div>
-        <div class="control"><label for="pattern-select">Patrón de carga</label><select id="pattern-select"><option value="all">Todos</option></select></div>
-        <label class="checkrow"><input id="show-loads" type="checkbox" checked><span>Distribución de cargas <small>Flechas + intensidad de color</small></span></label>
-        <label class="checkrow"><input id="show-displaced" type="checkbox" checked><span>Deformada <small>Desplazamientos amplificados para ver mejor su forma</small></span></label>
-        <label class="checkrow"><input id="show-original" type="checkbox" checked><span>Posición original <small>Referencia de la estructura sin deformar</small></span></label>
+        <label class="checkrow"><input id="show-loads" type="checkbox" checked><span>Mostrar flechas de carga <small>Solo en las vistas de estructura resistente o de cálculo</small></span></label>
+        <label class="checkrow"><input id="show-displaced" type="checkbox"><span>Deformada <small>Desplazamientos amplificados para ver mejor su forma</small></span></label>
         <div class="range-control"><div class="range-head"><label for="amp">Amplificación de la deformada</label><output id="amp-value">×25</output></div><input id="amp" type="range" min="0" max="150" value="25" step="1" /></div>
-        <div class="range-control"><div class="range-head"><label for="model-size">Tamaño del modelo (lado mayor)</label><output id="size-value">2.5 m</output></div><input id="model-size" type="range" min="0.12" max="5" value="2.5" step="0.1" /></div>
         </section>
         <section id="panel-advanced" class="workspace-panel" role="tabpanel" aria-labelledby="tab-advanced" hidden>
           <div class="panel-heading"><span class="panel-eyebrow">Coordenadas</span><h2>Alineación</h2><p>Ajusta la orientación y la posición de los modelos importados.</p></div>
@@ -105,8 +103,18 @@
         </section>
         <section id="panel-view" class="workspace-panel" role="tabpanel" aria-labelledby="tab-view" hidden>
           <div class="panel-heading"><span class="panel-eyebrow">Presentación</span><h2>Visualización</h2><p>Elige las capas y el nivel de detalle que quieres mostrar.</p></div>
+        <div class="control"><label for="display-mode">Representación del modelo</label><select id="display-mode">
+          <option value="bim">Modelo BIM completo</option><option value="resistant">Estructura resistente (IFC)</option><option value="analytical">Modelo de cálculo (barras y nudos)</option><option value="forces" hidden disabled>Ejes de barras y diagramas</option>
+        </select><p class="field-help" id="display-mode-help">Elige el nivel de detalle.</p></div>
+        <div hidden><label class="checkrow compact"><input id="show-resistance-only" type="checkbox"><span>Solo estructura resistente <small>Oculta fachadas, tabiques, puertas, ventanas y mobiliario de los ejemplos</small></span></label><label class="checkrow compact"><input id="show-sap-only" type="checkbox"><span>Solo modelo de cálculo (barras, nodos y cargas)</span></label></div>
+        <div class="section-label viewer-section-label">Elementos visibles</div>
+        <label class="checkrow"><input id="show-original" type="checkbox" checked><span>Geometría original <small>Referencia sin deformar</small></span></label>
         <label class="checkrow compact"><input id="show-axes" type="checkbox" checked><span>Ejes y cuadrícula</span></label>
-        <label class="checkrow compact"><input id="show-frames" type="checkbox" checked><span>Barras del modelo estructural</span></label>
+        <label class="checkrow compact"><input id="show-frames" type="checkbox" checked><span>Ejes y nudos del modelo de cálculo</span></label>
+        <label class="checkrow compact"><input id="show-supports" type="checkbox" checked><span>Apoyos 3D <small>Empotramientos, articulaciones y apoyos móviles</small></span></label>
+        <label class="checkrow compact"><input id="hide-ground" type="checkbox" checked><span>Ocultar terreno y cimentación (mantener forjados)</span></label>
+        <div class="range-control"><div class="range-head"><label for="bar-thickness">Grosor de las barras estructurales</label><output id="bar-thickness-value">×1,00</output></div><input id="bar-thickness" type="range" min="0.25" max="3" value="1" step="0.25" /><p class="field-help">Solo modelo de cálculo. No modifica las secciones ni los resultados.</p></div>
+        <div class="section-label viewer-section-label">Aspecto del IFC</div>
         <div class="ifc-opacity-controls">
           <div class="range-head"><label for="ifc-transparency">Transparencia del IFC</label><output id="ifc-transparency-value">0 %</output></div>
           <input id="ifc-transparency" type="range" min="0" max="100" step="5" value="0"
@@ -118,11 +126,6 @@
           </select>
           <p class="field-help">La transparencia es solo visual. Las cargas, reacciones y deformadas no cambian.</p>
         </div>
-        <label class="checkrow compact"><input id="show-resistance-only" type="checkbox"><span>Solo estructura resistente <small>Oculta fachadas, tabiques, puertas, ventanas y mobiliario de los ejemplos</small></span></label>
-        <label class="checkrow compact"><input id="show-supports" type="checkbox" checked><span>Apoyos 3D <small>Empotramientos, articulaciones y apoyos móviles</small></span></label>
-        <label class="checkrow compact"><input id="show-sap-only" type="checkbox"><span>Solo modelo de cálculo (barras, nodos y cargas)</span></label>
-        <label class="checkrow compact"><input id="hide-ground" type="checkbox" checked><span>Ocultar terreno y cimentación (mantener forjados)</span></label>
-        <div class="notice-box"><strong>Nota de modelo</strong> Los ejemplos utilizan pórticos planos simplificados. Los elementos arquitectónicos no participan en ese cálculo. Al importar archivos propios, comprueba unidades y coordenadas.</div>
         </section>
         <section id="panel-teaching" class="workspace-panel" role="tabpanel" aria-labelledby="tab-teaching" hidden>
           <div class="panel-heading">
@@ -143,7 +146,15 @@
             <p>Añade barras rígidas y tirantes entre nodos de una retícula. Menor peso y resistencia suficiente mejoran el diseño.</p>
             <button id="bridge-start" type="button" class="secondary-btn teaching-primary" aria-pressed="false">Elegir concurso de pasarelas</button>
           </article>
+          <article class="teaching-resource teaching-choice" id="teaching-choice-ptv">
+            <span class="teaching-resource-index">EXPERIENCIA 03 · MÉTODOS ENERGÉTICOS</span>
+            <h3>Trabajos virtuales y Castigliano</h3>
+            <p>Dos partes: cálculo manual de una celosía de seis barras y análisis computacional de una pasarela Pratt de 41 barras.</p>
+            <button type="button" id="ptv-castigliano-start" class="secondary-btn teaching-primary">Comenzar práctica en dos partes</button>
+          </article>
           </div>
+          <section id="ptv-castigliano-root" class="truss-controls" hidden aria-label="Práctica de métodos energéticos en dos partes">
+          </section>
           <div id="truss-controls" class="truss-controls" hidden>
             <div class="teaching-active-head"><strong>Cálculo de celosías</strong><span>Experimenta con cargas nodales y esfuerzos</span></div>
             <div class="truss-method-note">Celosía plana 2D · Barras biarticuladas · Cargas nodales · Unidades: kN, m, MPa</div>
@@ -192,10 +203,10 @@
           <div id="bridge-controls" class="bridge-controls" hidden>
             <div class="teaching-active-head"><strong>Concurso de pasarelas</strong><span>Diseña, calcula y optimiza por peso</span></div>
             <div class="truss-method-note">Modelo docente 2D de celosía articulada. Dos apoyos extremos con desplazamiento horizontal y vertical impedidos. Barras: tracción o compresión, comprobadas por límite elástico. Tirantes: solo tracción. Peso propio incluido. No se estudia el pandeo.</div>
-            <button id="bridge-detect" type="button" class="secondary-btn">Detectar dos mesas (Quest RM / Android AR)</button>
-            <p id="bridge-detection-status" class="field-help" role="status">En Android AR se intentará detectar dos superficies. Si el navegador no proporciona contornos, podrás señalar con la cámara el borde interior de cada mesa y medir el vano mediante hit-test. También puedes introducir el vano manualmente. En iPhone (Quick Look) el navegador no devuelve las superficies a esta aplicación.</p>
+            <button id="bridge-detect" type="button" class="secondary-btn">Seleccionar dos apoyos (Quest RM / Android AR)</button>
+            <p id="bridge-detection-status" class="field-help" role="status">Marca manualmente un punto en cada mesa. La distancia física determina solo la escala de la representación. La luz de cálculo es siempre 1,20 m. En iPhone (Quick Look) no se pueden seleccionar superficies desde esta aplicación.</p>
             <div class="truss-load-grid">
-              <label for="bridge-span">Vano entre mesas (m)<input id="bridge-span" type="number" min=".3" max="3" step=".05" value="1.2" inputmode="decimal"></label>
+              <label for="bridge-span">Luz de cálculo fija (m)<input id="bridge-span" type="number" value="1.2" readonly></label>
               <label for="bridge-load">Carga central (kN)<input id="bridge-load" type="number" min="0" max="50" step=".5" value="3" inputmode="decimal"></label>
             </div>
             <label class="truss-label" for="bridge-section">Elemento a colocar</label>
@@ -209,7 +220,7 @@
             <div class="truss-actions">
               <button id="bridge-remove" type="button" class="secondary-btn">Eliminar seleccionado</button>
               <button id="bridge-undo" type="button" class="secondary-btn">Deshacer última barra</button>
-              <button id="bridge-example" type="button" class="secondary-btn">Ejemplo resistente</button>
+              <button id="bridge-example" type="button" class="secondary-btn">Cargar ejemplo editable</button>
               <button id="bridge-clear" type="button" class="secondary-btn">Vaciar diseño</button>
             </div>
             <div class="truss-method-note">En Quest puedes señalar dos nodos consecutivos con el gatillo para crear el elemento seleccionado. También puedes seleccionar una barra para eliminarla. Los tirantes son más ligeros al utilizar secciones menores.</div>
@@ -221,20 +232,46 @@
             <div id="bridge-members" class="truss-table-scroll"></div>
             <div class="truss-subheading">Resultados y reacciones</div>
             <div id="bridge-detail" class="truss-table-scroll"></div>
-            <button type="button" id="bridge-open-analysis" class="secondary-btn teaching-primary">Ver resultados en Análisis</button>
+            <button type="button" id="bridge-open-analysis" class="secondary-btn teaching-primary" disabled>Visualizar esfuerzos, tensiones y deformada</button>
             <button type="button" id="bridge-export" class="secondary-btn">Exportar diseño y resultados (JSON)</button>
             <p class="truss-method-note">La animación de fallo es ilustrativa: superar el límite elástico no implica una rotura instantánea real. Se comprueban límite elástico axial, flexión simplificada si hay cargas entre nudos y flecha. No se comprueba el pandeo ni se certifica la seguridad de una pasarela real.</p>
           </div>
         </section>
 
       </div>
-      <div class="panel-footer"><span class="connection-dot" aria-hidden="true"></span><span>IMIS-Lab · Universidad de Granada</span></div>
+      <div class="panel-footer project-footer">
+        <img class="xr-edu-logo" src="./xr-edu-logo.png" alt="Logo XR-EDU" width="56" height="49">
+        <div class="xr-edu-credit">
+          <strong>XR-EDU - Integración curricular de la realidad extendida en ingeniería civil, edificación, arquitectura y patrimonio construido.</strong>
+          <small>Proyecto de Innovación Docente 2026 · Universidad de Granada</small>
+          <small>IMIS-Lab · Universidad de Granada</small>
+        </div>
+      </div>
     </aside>
     <section class="viewer-pane">
-      <header class="topbar"><div class="topbar-title"><strong>Visor estructural</strong><span>Espacio de análisis</span></div><span class="top-status" id="xr-status">Realidad virtual y mixta</span></header>
+      <header class="topbar"><div class="topbar-title"><strong>Visor estructural</strong><span>Espacio de análisis</span></div><button type="button" id="quest-desktop-open" aria-pressed="false" aria-controls="quest-desktop-panel" title="Usar el menú Quest con ratón, sin visor ni extensión">Simular Quest en PC</button><button type="button" id="teacher-mode-toggle" class="teacher-mode-button" aria-pressed="false">Modo profesor</button><button type="button" id="energy-report-open" class="teacher-mode-button" hidden>Guion PDF</button><button type="button" id="language-toggle" class="teacher-mode-button" data-no-translate aria-label="Switch to English" title="Español / English">English</button><span class="top-status" id="xr-status">Realidad virtual y mixta</span></header>
       <div class="stage" id="stage">
         <video id="webcam" playsinline muted autoplay></video>
         <div class="canvas-wrap" id="canvas-wrap"></div>
+        <aside id="quest-desktop-panel" class="quest-desktop-panel" aria-label="Simulación Quest en PC" hidden>
+          <div class="quest-desktop-head">
+            <div><strong>Quest · Simulación en PC</strong>
+              <p>Menú XR real, botones HTML con ratón</p></div>
+            <button type="button" id="quest-desktop-close" aria-label="Cerrar simulación Quest">✕</button>
+          </div>
+          <div id="quest-desktop-metrics" hidden class="quest-desktop-metrics" role="status" aria-live="off">Métricas de Chrome</div>
+          <p class="quest-desktop-note">Esta vista usa la GPU de tu ordenador, no la de las gafas. Puedes orbitar y acercar la maqueta con el ratón.</p>
+          <div id="quest-desktop-shortcuts" class="quest-desktop-shortcuts" role="group" aria-label="Navegar por el menú Quest">
+            <button type="button" data-quest-page="main">Inicio</button>
+            <button type="button" data-quest-page="results">Resultados</button>
+            <button type="button" data-quest-page="layers">Capas</button>
+            <button type="button" data-quest-page="teaching">Docencia</button>
+          </div>
+          <h3 id="quest-desktop-page" class="quest-desktop-page">Menú principal</h3>
+          <div id="quest-desktop-commands" class="quest-desktop-commands" aria-label="Controles Quest"></div>
+          <p id="quest-desktop-feedback" class="quest-desktop-feedback" aria-live="polite"></p>
+          <p id="quest-desktop-layers" hidden class="quest-desktop-layers">Desglose BIM y llamadas de dibujo</p>
+        </aside>
         <div class="viewer-top"><div class="scene-pill"><span id="scene-label">MODELO DE EJEMPLO</span></div></div>
         <div class="legend" id="legend">
           <button type="button" class="legend-palette-toggle" id="legend-palette-toggle"
@@ -267,10 +304,28 @@
         <div class="viewer-controls-row">
           <div class="mode-tabs"><button type="button" class="tab active" id="btn-3d">Vista 3D</button><button type="button" class="tab" id="btn-cam">Cámara</button><button type="button" class="tab accent" id="btn-xr" title="Realidad mixta: ver el modelo sobre tu entorno real">Quest RM</button><button type="button" class="tab accent" id="btn-vr" title="Realidad virtual: entrar en un estudio 3D inmersivo sin passthrough">Quest VR</button><button type="button" class="tab accent" id="btn-mobile-ar">AR móvil</button></div>
           <div class="help-text" id="help-text">Arrastrar: orbitar · Rueda: zoom · Botón derecho: desplazar</div>
-          <div class="nav-tools"><button type="button" id="reset-view" title="Centrar cámara">⌖</button></div>
+          <div class="nav-tools"><button type="button" id="benchmark-open" hidden aria-expanded="false" aria-controls="benchmark-panel" title="Medir FPS, draw calls y geometría en una ruta reproducible">Benchmark FPS</button><button type="button" id="reset-view" title="Centrar cámara">⌖</button></div>
         </div>
         <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
       </div>
+      <section id="benchmark-panel" class="benchmark-panel" aria-label="Benchmark de rendimiento" hidden>
+        <div class="benchmark-heading">
+          <div><strong>Benchmark · Renderizado IFC / Quest</strong>
+            <p>Compara una misma maqueta desde tres vistas, con y sin agrupación BIM,
+              y mide los costes de IFC, resultados y escena vacía.</p></div>
+          <div class="benchmark-actions">
+            <button type="button" id="benchmark-start">Iniciar medición</button>
+            <button type="button" id="benchmark-cancel" disabled>Cancelar</button>
+            <button type="button" id="benchmark-json" disabled>Descargar JSON</button>
+            <button type="button" id="benchmark-csv" disabled>Descargar CSV</button>
+          </div>
+        </div>
+        <p id="benchmark-status" role="status" aria-live="polite">Listo para medir.</p>
+        <div id="benchmark-summary" class="benchmark-summary"></div>
+        <p class="benchmark-footnote">En ordenador, FPS y tiempos son del navegador local o emulador.
+          Solo una medición en Quest Browser refleja el rendimiento del visor físico.
+          Mientras se mide, no muevas la cámara ni los mandos.</p>
+      </section>
       <footer class="footer-metrics"><div class="metric"><small>ELEMENTOS BIM</small><strong id="num-elements">—</strong></div><div class="metric"><small>NODOS</small><strong id="num-nodes">—</strong></div><div class="metric"><small>BARRAS</small><strong id="num-frames">—</strong></div><div class="metric"><small>DESPLAZ. MÁX.</small><strong id="max-u">—</strong></div><div class="metric highlight"><small>ESTADO</small><strong id="status-summary">Inicializando…</strong></div></footer>
     </section>
   </div>
@@ -279,7 +334,7 @@
       aria-label="Toca los nudos de la pasarela para crear barras"></div>
     <div class="mobile-ar-crosshair" aria-hidden="true">＋</div>
     <div class="mobile-ar-toolbar">
-      <strong>IMIS Structural XR · AR móvil</strong>
+      <strong>StrucVerse · AR móvil</strong>
       <span id="mobile-ar-status" aria-live="polite">Busca una mesa o el suelo con la cámara.</span>
       <span id="mobile-ar-bridge-legend" hidden></span>
       <div id="mobile-ar-bridge-editor" class="mobile-ar-bridge-editor" hidden>
@@ -315,7 +370,7 @@
       <div class="mobile-ar-actions">
         <button type="button" id="mobile-ar-place">Colocar aquí</button>
         <button type="button" id="mobile-ar-redetect">Buscar plano</button>
-        <button type="button" id="mobile-ar-bridge-scan" hidden>Detectar hueco entre mesas</button>
+        <button type="button" id="mobile-ar-bridge-scan" hidden>Seleccionar dos apoyos</button>
         <button type="button" id="mobile-ar-smaller">− Tamaño</button>
         <button type="button" id="mobile-ar-larger">+ Tamaño</button>
         <label class="mobile-ar-range">Deformada: <output id="mobile-ar-amp-value">×25</output>
@@ -333,6 +388,32 @@
     <p id="mobile-ios-status" role="status"></p>
     <button type="button" id="mobile-ios-close">Cerrar</button>
   </div>
+  <dialog id="teacher-mode-dialog" class="teacher-mode-dialog" aria-labelledby="teacher-mode-title">
+    <form id="teacher-mode-form">
+      <h2 id="teacher-mode-title">Modo profesor</h2>
+      <p>Introduce la clave para habilitar los controles de depuración.</p>
+      <label for="teacher-mode-password">Clave</label>
+      <input id="teacher-mode-password" type="password" autocomplete="off" required />
+      <p id="teacher-mode-error" role="alert"></p>
+      <div class="teacher-mode-actions"><button type="button" id="teacher-mode-cancel" class="secondary-btn">Cancelar</button><button type="submit" class="secondary-btn teaching-primary">Activar</button></div>
+    </form>
+  </dialog>
+  <dialog id="energy-registration-dialog" class="teacher-mode-dialog" aria-labelledby="energy-register-title">
+    <form id="energy-registration">
+      <h2 id="energy-register-title">Identificación del grupo</h2><p>El guion se genera en este navegador. Solo se envían los datos y adjuntos si solicitas el correo.</p>
+      <label>Estudiante 1 · nombre y apellidos<input data-member required autocomplete="off"></label>
+      <label>Estudiante 2 · opcional<input data-member autocomplete="off"></label>
+      <label>Estudiante 3 · opcional<input data-member autocomplete="off"></label>
+      <label>Estudiante 4 · opcional<input data-member autocomplete="off"></label>
+      <label>Grupo de docencia<select id="energy-course-group" required><option value="" selected disabled>Selecciona A, B o C</option><option value="A">Grupo A</option><option value="B">Grupo B</option><option value="C">Grupo C</option></select></label><label>Correo de Gmail (obligatorio para recibir los archivos)<input id="energy-group-email" type="email" placeholder="usuario@gmail.com" required></label><p>Utilizad una cuenta @gmail.com y revisad también el correo no deseado.</p>
+      <p id="energy-register-error" role="alert"></p>
+      <div class="teacher-mode-actions"><button type="button" id="energy-register-cancel" class="secondary-btn">Cancelar</button><button type="button" id="energy-register-skip" class="secondary-btn">Omitir</button><button type="submit" class="secondary-btn teaching-primary">Comenzar</button></div>
+    </form>
+  </dialog>
+  <dialog id="energy-report-dialog" class="teacher-mode-dialog">
+    <h2>Guion de prácticas · PDF y tablas</h2><p id="energy-report-status" role="status"></p><label>Código de clase para enviar correo<input id="energy-class-code" type="password" inputmode="numeric" autocomplete="off"></label>
+    <div class="energy-report-actions"><button type="button" id="energy-pdf-download" class="secondary-btn teaching-primary" disabled>Descargar PDF</button><button type="button" id="energy-csv-download" class="secondary-btn" disabled>Descargar axiles (CSV)</button><button type="button" id="energy-nodes-download" class="secondary-btn" disabled>Descargar cargas y desplazamientos (CSV)</button><button type="button" id="energy-share" class="secondary-btn" disabled>Compartir archivos</button><button type="button" id="energy-mail" class="secondary-btn" disabled>Enviar guion por correo</button><button type="button" id="energy-mail-tables" class="secondary-btn" disabled>Enviar tablas CSV por correo</button><button type="button" id="energy-mail-test" class="secondary-btn" hidden disabled>Probar correo (modo profesor)</button><button type="button" id="energy-report-close" class="secondary-btn">Cerrar / continuar práctica</button></div>
+  </dialog>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

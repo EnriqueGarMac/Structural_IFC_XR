@@ -1,4 +1,4 @@
-/* IMIS Structural XR — Scientific Workbench
+/* StrucVerse — Scientific Workbench
    Flat, restrained engineering software language. Visual-only changes.
    Original component classes and IDs remain fully compatible with the viewer. */
 :root{
@@ -190,6 +190,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,
 .panel-footer .connection-dot{
   width:6px;height:6px;flex:0 0 6px;border-radius:50%;background:#48968a;
 }
+.workspace-panel [hidden]{display:none!important}
+.viewer-section-label{margin-top:22px;color:#52717a;letter-spacing:1.1px}
 .control{margin:0 0 16px}
 .control label,.range-head,.ifc-opacity-controls>label{
   font-size:11.5px;
@@ -540,3 +542,240 @@ select:focus-visible,.offset-inputs input:focus-visible{border-color:#267a86}
 .teaching-active-head strong{color:#29444c;font-size:14px;font-weight:730}
 .teaching-active-head span{color:#75828a;font-size:10.5px}
 @media(max-width:700px){.workspace-tab{font-size:10px;padding:10px 2px}}
+
+/* Reproducible, opt-in performance measurements; does not obscure the canvas. */
+.nav-tools #benchmark-open{width:auto;min-width:106px;padding:7px 11px;font-size:12px;white-space:nowrap}
+#benchmark-panel[hidden]{display:none!important}
+.benchmark-panel{margin:10px 12px 12px;padding:14px;border:1px solid #416d79;
+  border-radius:12px;background:#102936;color:#e8f4f6;max-height:360px;overflow:auto}
+.benchmark-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.benchmark-heading strong{font-size:15px;color:#a0f4e3}
+.benchmark-heading p,.benchmark-footnote{font-size:12px;line-height:1.55;color:#b8d1d8;margin:6px 0}
+.benchmark-actions{display:flex;flex-wrap:wrap;gap:6px}
+.benchmark-actions button{background:#1b5966;color:#edfaff;border:1px solid #528896;
+  border-radius:7px;padding:8px 10px;font-size:12px}
+.benchmark-actions button:disabled{opacity:.42;cursor:not-allowed}
+#benchmark-status{font-size:13px;font-weight:650;margin:10px 0;color:#7fe9d9}
+.benchmark-summary{overflow-x:auto}
+.benchmark-summary table{border-collapse:collapse;width:100%;font-size:12px;min-width:570px}
+.benchmark-summary th,.benchmark-summary td{padding:7px 8px;text-align:left;border-bottom:1px solid #395e6b}
+.benchmark-summary th{color:#c3e9ee}
+.benchmark-summary p{margin:8px 0;font-size:12px;color:#bedce2;line-height:1.5}
+
+/* Actual Quest menu actions shown as readable HTML beside the desktop model. */
+#quest-desktop-panel[hidden]{display:none!important}
+#quest-desktop-open{background:#1b5962;color:#ecfcf9;border:1px solid #65a6ad;
+  border-radius:8px;font-size:12px;font-weight:720;letter-spacing:0;
+  white-space:nowrap;padding:9px 13px;cursor:pointer}
+#quest-desktop-open[aria-pressed=true]{background:#e2f5ee;color:#16535e;border-color:#e2f5ee}
+.stage.quest-desktop-active #canvas-wrap{right:min(364px,42%)}
+.stage.quest-desktop-active .viewer-top,
+.stage.quest-desktop-active .legend{right:min(385px,44%)}
+.quest-desktop-panel{--quest-width:min(350px,40%);position:absolute;z-index:18;
+  right:10px;top:10px;bottom:76px;width:var(--quest-width);
+  display:flex;flex-direction:column;min-width:255px;padding:13px;
+  overflow:hidden;border:1px solid #5b8891;border-radius:12px;
+  background:#102a38f5;color:#e6f4f5;box-shadow:0 12px 35px #06141b9e}
+.quest-desktop-head{display:flex;align-items:flex-start;justify-content:space-between;gap:6px}
+.quest-desktop-head strong{font-size:14px;color:#99fae1;letter-spacing:0}
+.quest-desktop-head p{font-size:11px;color:#a6c5cc;margin:4px 0 7px}
+.quest-desktop-head button{background:#284e5d;color:#e7f6f7;
+  border:1px solid #6b9da7;border-radius:7px;min-width:36px;min-height:36px;font-size:15px}
+.quest-desktop-metrics{font:700 12px/1.5 ui-monospace,Consolas,monospace;
+  color:#d5fff2;background:#163e49;border:1px solid #3b7281;
+  border-radius:8px;padding:9px;overflow-wrap:anywhere}
+.quest-desktop-note{font-size:10px;line-height:1.55;color:#b9cdd5;margin:8px 0}
+.quest-desktop-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.quest-desktop-shortcuts button{font-size:10px;font-weight:750;padding:9px 3px;color:#bcd8db;
+  background:#1b3d4c;border:1px solid #456b76;border-radius:6px;min-width:0}
+.quest-desktop-shortcuts button[aria-pressed=true]{color:#102f3a;background:#9be9d8;border-color:#b4fae9}
+.quest-desktop-page{font-size:14px;color:#e3fbf9;margin:11px 0 7px}
+.quest-desktop-commands{overflow-y:auto;overscroll-behavior:contain;
+  flex:1;min-height:0;display:grid;grid-auto-rows:max-content;gap:7px;padding:2px 3px 4px 0}
+.quest-desktop-action{font-size:12px;font-weight:640;line-height:1.35;
+  padding:12px 10px;text-align:left;overflow-wrap:anywhere;min-height:43px;
+  color:#e7f7f7;background:#1a4352;border:1px solid #507a86;border-radius:8px}
+.quest-desktop-action:hover{background:#2c6672;border-color:#96ebda}
+.quest-desktop-action.primary{background:#206777;border-color:#55a5a9;font-weight:750}
+.quest-desktop-action:disabled{opacity:.42;cursor:not-allowed}
+.quest-desktop-slider{display:grid;gap:7px;font-size:12px;font-weight:650;
+  color:#e7f7f7;background:#193948;padding:10px;border-radius:8px}
+.quest-desktop-slider input{width:100%;accent-color:#6ce4d0}
+.quest-desktop-feedback,.quest-desktop-layers{font-size:10.5px;line-height:1.5;color:#c4e3e3;
+  overflow-wrap:anywhere;margin:8px 0 0}
+.quest-desktop-layers{color:#8fbdc6;max-height:55px;overflow:auto}
+@media(max-width:850px){
+  .quest-desktop-panel{width:56%;min-width:240px;bottom:96px}
+  .stage.quest-desktop-active #canvas-wrap{right:56%}
+  .stage.quest-desktop-active .viewer-top,
+  .stage.quest-desktop-active .legend{right:58%}
+  #quest-desktop-open{padding:7px;font-size:11px}
+  .top-status{display:none}
+}
+@media(max-width:550px){
+  .quest-desktop-panel{width:min(315px,82%);bottom:74px}
+  .stage.quest-desktop-active #canvas-wrap{right:0}
+  .stage.quest-desktop-active .viewer-top,
+  .stage.quest-desktop-active .legend{right:12px}
+}
+
+/* Energetic-methods exercise: two genuine structural cases, one hand-solvable
+   and one deliberately too large for convenient joint-by-joint calculation. */
+.energetics-practice{color:#263d43;max-width:980px}
+.energetics-practice .teaching-active-head{margin-bottom:13px}
+.energetics-group{display:grid;gap:6px;color:#496771;font-size:12px;
+  max-width:440px;margin-bottom:12px}
+.energetics-group input{padding:10px 12px;border:1px solid #b9cdd0;
+  border-radius:7px;background:#fff;color:#25414a}
+.energetics-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:7px;margin:12px 0 16px}
+.energetics-tabs button{min-width:0;padding:13px 10px;text-align:center;
+  border-radius:9px;border:1px solid #b6d2d7;background:#f3f8f8;
+  color:#295362;font-size:12px;font-weight:720}
+.energetics-tabs button[aria-selected=true]{background:#266873;color:#fff;
+  border-color:#266873}
+.energetics-lead{font-size:13px;color:#344f58;line-height:1.55}
+.energetics-diagram{display:block;width:100%;max-width:800px;height:auto;
+  border-radius:12px;margin:13px 0;background:#0d2b37}
+.energetics-given,.energetics-loads{font-size:12px;line-height:1.65;
+  color:#3e5860;background:#f0f7f6;border-left:3px solid #61adb1;
+  padding:10px 14px;border-radius:4px}
+.energetics-loads{padding-left:31px}
+.energetics-task{font-size:12.5px;line-height:1.55;padding:11px 12px;
+  border-bottom:1px solid #dfe9e9}
+.energetics-task strong{color:#176673}
+.energetics-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:11px;margin:12px 0}
+.energetics-field{display:flex;flex-direction:column;gap:7px;font-size:11.5px;
+  color:#355964;font-weight:650;margin:10px 0}
+.energetics-field.wide{grid-column:1/-1}
+.energetics-field input,.energetics-field textarea,.energetics-field select{
+  width:100%;min-width:0;min-height:37px;border:1px solid #b8cbd0;
+  border-radius:7px;background:white;color:#243f49;padding:9px;
+  font-size:12px;font-weight:490}
+.energetics-input-wrap{display:flex;gap:6px;align-items:center}
+.energetics-input-wrap small{min-width:25px;color:#5e7d86;font-size:11px}
+.energetics-table-scroll{overflow:auto;max-width:100%;
+  border:1px solid #d4e5e8;border-radius:8px;margin:14px 0}
+.energetics-table{width:100%;border-collapse:collapse;min-width:770px}
+.energetics-table td,.energetics-table th{border-bottom:1px solid #dce8e8;
+  padding:7px;text-align:left;color:#395764;font-size:11px}
+.energetics-table th{background:#e8f4f4;color:#1b5660;font-weight:720}
+.energetics-table .energetics-field{min-width:105px;margin:0;font-size:10px}
+.energetics-table .energetics-field span{display:none}
+.energetics-table input{min-height:35px;padding:7px;min-width:90px}
+.energetics-actions{display:flex;gap:7px;flex-wrap:wrap;margin:15px 0}
+.energetics-actions .secondary-btn{width:auto;min-width:160px;margin:0;
+  padding:11px 13px;font-size:11px}
+#energetics-feedback{border-radius:8px;padding:11px;font-size:12px;
+  line-height:1.55;background:#eef5f5;color:#2c6672}
+#energetics-feedback:empty{display:none}
+#energetics-feedback[data-ok=true]{background:#def4ed;color:#155f50}
+.energetics-caution{font-size:11px;line-height:1.55;color:#66808a}
+.energetics-computed{background:#ebf6f5;padding:12px;margin:10px 0;
+  border-radius:9px;color:#295660;font-size:12px}
+.energetics-computed[hidden]{display:none}
+@media(max-width:620px){
+  .energetics-fields{grid-template-columns:1fr}
+  .energetics-tabs button{font-size:10px;padding:11px 5px}
+  .energetics-actions .secondary-btn{flex:1}
+}
+
+/* Institutional acknowledgement, outside the 3D viewport. */
+.project-footer{align-items:center;gap:12px;padding:12px 14px}
+.xr-edu-logo{width:56px;height:auto;flex:0 0 56px;object-fit:contain}
+.xr-edu-credit{min-width:0;line-height:1.35}
+.xr-edu-credit strong{display:block;color:#34434c;font-size:10px;font-weight:650}
+.xr-edu-credit small{display:block;color:#697981;font-size:9px;margin-top:4px}
+#toggle-result-inspection[aria-pressed="true"]{background:#dcefeb;border-color:#659e96;color:#245a54}
+
+#benchmark-open[hidden],#quest-desktop-metrics[hidden],#quest-desktop-layers[hidden]{display:none!important}
+
+/* Only the new teacher access control; the viewer layout remains unchanged. */
+.teacher-mode-button{font:inherit;font-size:11px;color:#d9e8e9;background:transparent;border:1px solid #687c85;border-radius:6px;padding:7px 10px;cursor:pointer;white-space:nowrap}
+.teacher-mode-button[aria-pressed=true]{background:#146c72;color:#fff;border-color:#76d3c7}
+.teacher-mode-dialog{width:min(380px,calc(100vw - 32px));border:1px solid #c5d3d5;border-radius:12px;padding:24px;color:#202b33;background:#fff;box-shadow:0 12px 60px #0005}
+.teacher-mode-dialog::backdrop{background:#091b2b99}
+.teacher-mode-dialog h2{margin:0 0 12px;font-size:18px}
+.teacher-mode-dialog p{font-size:13px;line-height:1.5}
+.teacher-mode-dialog label{display:block;font-size:13px;margin:12px 0 6px}
+.teacher-mode-dialog input{width:100%;padding:10px;border:1px solid #9baeb3;border-radius:5px;font:inherit;box-sizing:border-box}
+#teacher-mode-error{color:#a5362d;min-height:20px}
+.teacher-mode-actions{display:flex;gap:8px;justify-content:flex-end}
+@media(max-width:700px){.teacher-mode-button{font-size:10px;padding:6px}.topbar:has(.teacher-mode-button) .top-status{display:none}}
+
+#energy-registration-dialog{max-height:calc(100vh - 60px);overflow:auto}#energy-register-error{color:#a5362d;min-height:20px}.energy-report-actions{display:grid;gap:8px}.teacher-mode-button[hidden]{display:none}
+
+/* Read-only companion view. Keep the existing single Three.js renderer. */
+.vr-spectator-panel{
+  position:fixed;top:64px;right:14px;z-index:2000;width:min(370px,calc(100vw - 28px));
+  padding:16px;display:grid;gap:10px;background:#102633;color:#e8f4f4;
+  border:1px solid #477785;border-radius:12px;box-shadow:0 12px 40px #0007;
+  max-height:calc(100dvh - 82px);overflow:auto;font-size:13px;
+}
+.vr-spectator-panel[hidden],.vr-spectator-panel [hidden],.vr-spectator-overlay[hidden]{display:none!important}
+.vr-spectator-panel p{margin:0;line-height:1.45;color:#bfd6d9}
+.vr-spectator-panel label{display:grid;gap:5px;font-size:12px}
+.vr-spectator-panel input{
+  width:100%;padding:9px;border:1px solid #477785;border-radius:7px;
+  background:#081924;color:#f2ffff;min-width:0;font:inherit;
+}
+.vr-spectator-panel button,.vr-spectator-overlay button{
+  border:1px solid #477785;border-radius:8px;padding:10px;
+  background:#183946;color:#e7f6f7;font-size:12px;font-weight:650;
+}
+.vr-spectator-panel button:disabled{opacity:.5;cursor:default}
+.vr-spectator-overlay{
+  position:absolute;z-index:10;left:12px;right:12px;top:max(12px,env(safe-area-inset-top));
+  display:grid;gap:8px;padding:12px;max-width:460px;margin:0 auto;
+  border:1px solid #477785;border-radius:12px;background:#102633eb;color:#e8f4f4;
+}
+.vr-spectator-overlay span{font-size:12px;color:#b9d1d6}
+.vr-spectator-overlay div{display:flex;flex-wrap:wrap;gap:6px}
+.vr-spectator-overlay button[aria-pressed=true]{background:#246d72;border-color:#95d8d1}
+body.vr-spectator-watching{overflow:hidden}
+body.vr-spectator-watching .app{height:100dvh;min-height:0;overflow:hidden}
+body.vr-spectator-watching #stage{
+  position:fixed!important;inset:0!important;z-index:1500;min-height:0;width:100vw;height:100dvh;
+}
+body.vr-spectator-watching #stage > :not(#canvas-wrap):not(.vr-spectator-overlay){display:none!important}
+body.vr-spectator-watching #stage #canvas-wrap{inset:0!important}
+body.vr-spectator-watching .panel,body.vr-spectator-watching .topbar,
+body.vr-spectator-watching .footer-metrics{visibility:hidden}
+@media(max-width:700px){
+  #vr-spectator-open{white-space:nowrap;letter-spacing:0;font-size:10px}
+  .topbar:has(#vr-spectator-open){flex-wrap:wrap;gap:4px;padding-block:6px}
+}
+
+/* PC invitations: large, vertically separated codes and a single-code scan mode. */
+.vr-spectator-panel:has([data-qr-group]:not([hidden])){width:min(650px,calc(100vw - 28px))}
+.vr-room-qr-grid{display:grid;grid-template-columns:1fr;gap:40px;margin:12px 0}
+.vr-room-qr-grid>div{display:grid;gap:12px;justify-items:center;text-align:center;padding:20px 14px;border:1px solid #477785;border-radius:12px;background:#0f2230}
+.vr-room-qr-grid strong{font-size:16px;letter-spacing:.04em}
+.vr-room-qr-grid canvas{display:block;width:min(420px,100%);height:auto;max-width:none;aspect-ratio:1;margin:auto;image-rendering:pixelated;background:#fff;cursor:zoom-in}
+.vr-spectator-panel .vr-qr-expand{background:#246d72;border-color:#95d8d1;font-size:14px;padding:12px 20px}
+.vr-qr-dialog{position:fixed;inset:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;border:0;border-radius:0;padding:16px;background:#fff;color:#102633;overflow:auto}
+.vr-qr-dialog[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.vr-qr-dialog::backdrop{background:#fff}
+.vr-qr-dialog header{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:16px;text-align:center}
+.vr-qr-dialog h2{margin:0;font-size:clamp(18px,2.4vw,30px);letter-spacing:.03em}
+.vr-qr-dialog button{font:inherit;font-weight:650;font-size:14px;padding:12px 18px;border:1px solid #477785;border-radius:8px;background:#183946;color:#fff;cursor:pointer}
+.vr-qr-dialog canvas{display:block;width:min(780px,calc(100vw - 32px),calc(100dvh - 180px));height:auto;aspect-ratio:1;image-rendering:pixelated;background:#fff;flex:none}
+.vr-qr-dialog p{margin:0;font-size:clamp(12px,1.5vw,17px);text-align:center}
+@media(max-height:360px){.vr-qr-dialog[open]{justify-content:flex-start}.vr-qr-dialog canvas{width:min(85vw,200px)}}
+
+.vr-spectator-panel.has-room [data-action=host],.vr-spectator-panel.has-room [data-action=direct],.vr-spectator-panel.has-room [data-action=join],.vr-spectator-panel.has-room [data-action=present],.vr-spectator-panel.has-room [data-manual-label],.vr-spectator-panel.has-room [data-room-label]{display:none}
+
+/* Never show the default house while waiting for the first remote scene. */
+body.vr-spectator-watching #stage:has(.vr-view-pending) #canvas-wrap{visibility:hidden}
+body.vr-spectator-watching #stage:has(.vr-view-pending){background:#102633}
+.vr-spectator-overlay.vr-view-pending [data-follow],.vr-spectator-overlay.vr-view-pending [data-free]{display:none}
+
+/* Compact spectator controls: keep the live viewport unobstructed. */
+.vr-spectator-overlay{top:auto;left:auto;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));width:max-content;max-width:calc(100% - 16px);margin:0;padding:4px;gap:4px;border-radius:9px;background:#102633e8}
+.vr-spectator-overlay [data-watch-toggle]{justify-self:end;padding:6px 9px;min-height:32px;font-size:12px}
+.vr-spectator-overlay:not(.vr-watch-expanded):not(.vr-view-pending) [data-watch-status],.vr-spectator-overlay:not(.vr-watch-expanded):not(.vr-view-pending) [data-watch-actions]{display:none}
+.vr-spectator-overlay.vr-watch-expanded,.vr-spectator-overlay.vr-view-pending{padding:8px;max-width:min(330px,calc(100% - 16px))}
+.vr-spectator-overlay [data-watch-actions]{gap:4px}
+.vr-spectator-overlay [data-watch-actions] button{padding:7px 9px;font-size:12px}
+@media (max-width:700px){.vr-spectator-overlay{right:6px;bottom:max(6px,env(safe-area-inset-bottom))}}

@@ -28,7 +28,7 @@ test('existing viewer, IFC, structural and XR controls keep stable unique IDs',(
   for(const id of [
     'ifc-input','sap-input','demo-btn','roof-demo-btn','download-demo-ifc',
     'download-demo-json','analysis-view','case-select','force-component',
-    'mode-select','amp','model-size','show-frames','show-original',
+    'mode-select','amp','bar-thickness','show-frames','show-original',
     'show-displaced','show-sap-only','ifc-rotation','fit-ifc','apply-offset',
     'ifc-transparency','ifc-opacity-scope','hide-ground','show-supports',
     'legend','legend-palette-toggle','result-palette','canvas-wrap',
@@ -97,7 +97,13 @@ test('interface retains scientific status, result legend and direct AR entry',()
 
 test('bridge contest is a selectable resource nested inside teaching, not a top-level tab',()=>{
   const teachingStart=html.indexOf('id="panel-teaching" class="workspace-panel"');
-  const teachingEnd=html.indexOf('        </section>',teachingStart);
+  // Locate the matching closing section, not the first nested section close.
+  let teachingEnd=-1,depth=1;
+  for(const match of html.slice(html.indexOf('>',teachingStart)+1).matchAll(/<\/?section\b[^>]*>/g)){
+    const tag=match[0];
+    depth+=tag.startsWith('</')?-1:1;
+    if(depth===0){teachingEnd=html.indexOf('>',teachingStart)+1+match.index+tag.length;break;}
+  }
   const contestCard=html.indexOf('id="teaching-choice-bridge"',teachingStart);
   const trussCard=html.indexOf('id="teaching-choice-truss"',teachingStart);
   const contestControls=html.indexOf('id="bridge-controls"',teachingStart);
@@ -118,5 +124,5 @@ test('bridge contest is a selectable resource nested inside teaching, not a top-
   assert.match(main,/selectTeachingExperience\(null\)/);
   assert.match(xr,/btn\('teaching-menu','RECURSOS DOCENTES/);
   assert.match(xr,/this\.page==='teaching'/);
-  assert.match(xr,/\['bridge','truss'\]\.includes\(this\.page\)\?'teaching':'main'/);
+  assert.match(xr,/\['bridge','truss','ptv'\]\.includes\(this\.page\)\?'teaching':'main'/);
 });

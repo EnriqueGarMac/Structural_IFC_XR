@@ -349,18 +349,43 @@ test('automatic mobile plane detection accepts a tabletop below the XR local ori
   near(gap.start.y,-.8);
 });
 test('Quest placement maps exact measured endpoints without inventing scale',()=>{
-  const app={worldRoot:new THREE.Object3D(),targetMeters:1,arAnchorPoint:null,
-    updateScale(){this.updated=true;}};
-  const experience={span_m:1.2,defaultWorldQuaternion:
-    new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,0)),
-    setSpan(x){this.span_m=x;}};
+  const scene=new THREE.Scene();
+  const worldRoot=new THREE.Object3D();
+  const app={scene,worldRoot,arAnchorPoint:new THREE.Vector3(0,0,0)};
+  const root=new THREE.Group();
+  const experience={root,span_m:1.2,setSpan(x){this.span_m=x;}};
   const gap={span_m:.8,start:new THREE.Vector3(1,.8,0),
     end:new THREE.Vector3(1.8,.8,0),direction:new THREE.Vector3(1,0,0)};
   near(applyBridgeGapPlacement(app,gap,experience),.8);
-  near(app.worldRoot.position.x,1);
-  near(app.worldRoot.position.y,.8);
-  near(app.targetMeters,.8);
+  near(experience.span_m,1.2);
+  assert.equal(root.parent,scene);
+  near(root.scale.x,2/3);
+  const a=root.localToWorld(new THREE.Vector3(0,0,-.075));
+  const b=root.localToWorld(new THREE.Vector3(1.2,0,-.075));
+  near(a.x,gap.start.x);near(b.x,gap.end.x);
+  near(a.y,gap.start.y+.003);near(b.y,gap.end.y+.003);
+  near(experience.supportPlacementError_m,0);
   assert.equal(app.arAnchorPoint,null);
-  assert.equal(app.updated,true);
   assert.equal(experience.detectedGap,gap);
+});
+
+test('placement keeps the lowest support faces above the higher tabletop',()=>{
+  const scene=new THREE.Scene(),root=new THREE.Group(),app={scene};
+  const experience={root,setSpan(x){this.span_m=x;}};
+  const gap=bridgeGapFromHitPoints(new THREE.Vector3(0,.80,0),new THREE.Vector3(1.2,.83,0));
+  applyBridgeGapPlacement(app,gap,experience);
+  near(root.position.y,.908);
+  near(root.localToWorld(new THREE.Vector3(0,0,-.075)).y,.833);
+  near(gap.surfaceStartY,.80);near(gap.surfaceEndY,.83);
+});
+
+test('changing selected physical points does not change calculation geometry or invalidate results',()=>{
+ const scene=new THREE.Scene(),root=new THREE.Group(),result={};
+ const experience={root,span_m:1.2,result,setSpan(){assert.fail('Mechanical span must not be changed by placement');}};
+ for(const physical of [.6,1.8]){
+  const gap=bridgeGapFromHitPoints(new THREE.Vector3(0,.8,0),new THREE.Vector3(physical,.8,0));
+  near(applyBridgeGapPlacement({scene},gap,experience),physical);
+  near(experience.span_m,1.2);near(root.scale.x,physical/1.2);
+  assert.equal(experience.result,result);
+ }
 });

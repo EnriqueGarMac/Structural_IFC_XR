@@ -5,6 +5,7 @@ import {FORCE_COMPONENTS,readForceStations,forceSegments,characteristicStations,
   makeForcePatchCoordinates,forceReadoutFromPoint} from './force-diagrams.mjs';
 import {forcePalette,forceSignColour,FORCE_PALETTES,cssForceGradient,resultColourHex,cssResultGradient} from './visual-palettes.mjs';
 import {forceSectionMarker} from './force-section-marker.mjs';
+import {shouldDrawForceLabel} from './xr-force-label-budget.mjs';
 
 // Fallback geometry: analytical frame rods, not exact section extrusions.
 export function makeSAPGeometry(results){
@@ -161,7 +162,10 @@ export class SAPVisuals{
     const nodes=this.nodePositions(r);
     const unit=FORCE_COMPONENTS[this.component]?.unit??'';
     const colours=forcePalette(this.palette);
-    for(const f of r.frames){
+    // One visible mesh for every force-sign zone, plus one draw call per line
+    // layer. Keep individual hidden patch meshes for exact element picking.
+    const filledPositions=[],filledColours=[],allOutlines=[],allStems=[];
+    for(const [frameIndex,f] of r.frames.entries()){
       const a=nodes.get(f.i),b=nodes.get(f.j);
       if(!a||!b)continue;
       const beam=b.clone().sub(a),L=beam.length();if(L<1e-10)continue;
@@ -188,11 +192,20 @@ export class SAPVisuals{
         geometry.computeVertexNormals();
         const colour=forceSignColour(seg.sign,this.palette);
         const material=new THREE.MeshBasicMaterial({
-          color:colour,transparent:true,opacity:.62,side:THREE.DoubleSide,
-          depthWrite:false,depthTest:true
+          color:colour,transparent:false,opacity:1,side:THREE.DoubleSide,
+          depthWrite:true,depthTest:true,
+          polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4
         });
         const mesh=new THREE.Mesh(geometry,material);
         mesh.renderOrder=12;
+        // Invisible meshes remain raycastable in Three.js, retaining
+        // per-frame, per-station metadata without a draw call per patch.
+        mesh.visible=false;
+        const tint=new THREE.Color(colour);
+        for(let i=0;i<positions.length;i+=3){
+          filledPositions.push(positions[i],positions[i+1],positions[i+2]);
+          filledColours.push(tint.r,tint.g,tint.b);
+        }
         mesh.userData.forceSegment={segment:seg,frameId:f.id,
           component:this.component,caseName:this.app.caseName,
           origin:a.toArray(),axis:axis.toArray(),
@@ -207,18 +220,13 @@ export class SAPVisuals{
         outline.push(tip);
         stems.push(base,tip);
       }
-      if(outline.length>1)this.group.add(new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(outline),
-        new THREE.LineBasicMaterial({color:colours.outline,transparent:true,opacity:.84,
-          depthTest:false})
-      ));
-      if(stems.length)this.group.add(new THREE.LineSegments(
-        new THREE.BufferGeometry().setFromPoints(stems),
-        new THREE.LineBasicMaterial({color:colours.stems,transparent:true,opacity:.24,
-          depthTest:false})
-      ));
-      if(this.showCharacteristics&&typeof document!=='undefined'){
-        for(const p of characteristicStations(stations,3)){
+      for(let i=1;i<outline.length;i++)allOutlines.push(outline[i-1],outline[i]);
+      allStems.push(...stems);
+      const questPreview=Boolean(this.app.isXR||this.app.desktopQuestPreview);
+      if(shouldDrawForceLabel(frameIndex,r.frames.length,
+        {isXR:questPreview,enabled:this.showCharacteristics})&&
+        typeof document!=='undefined'){
+        for(const p of characteristicStations(stations,questPreview?1:3)){
           const value=Math.abs(p.value)<1e-9?0:p.value;
           const sign=value>0?'+':'';
           const line='B'+f.id+' '+p.role+' · '+sign+value.toFixed(2)+' '+unit;
@@ -236,6 +244,28 @@ export class SAPVisuals{
         }
       }
     }
+    if(filledPositions.length){
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(filledPositions,3));
+      geometry.setAttribute('color',new THREE.Float32BufferAttribute(filledColours,3));
+      geometry.computeVertexNormals();
+      const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({
+        vertexColors:true,side:THREE.DoubleSide,transparent:true,opacity:.84,
+        depthWrite:false,depthTest:true,forceSinglePass:true,
+        polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4
+      }));
+      mesh.name='Force diagrams - combined visible patches';
+      mesh.renderOrder=12;
+      this.group.add(mesh);
+    }
+    if(allOutlines.length)this.group.add(new THREE.LineSegments(
+      new THREE.BufferGeometry().setFromPoints(allOutlines),
+      new THREE.LineBasicMaterial({color:colours.outline,depthTest:true,depthWrite:false})
+    ));
+    if(allStems.length)this.group.add(new THREE.LineSegments(
+      new THREE.BufferGeometry().setFromPoints(allStems),
+      new THREE.LineBasicMaterial({color:colours.stems,depthTest:true,depthWrite:false})
+    ));
   }
   makeLabel(label,foreground='#f9e9c1'){
     const canvas=document.createElement('canvas');
@@ -250,7 +280,7 @@ export class SAPVisuals{
     const texture=new THREE.CanvasTexture(canvas);
     texture.colorSpace=THREE.SRGBColorSpace;
     const material=new THREE.SpriteMaterial({map:texture,transparent:true,
-      depthTest:false,depthWrite:false});
+      depthTest:true,depthWrite:false});
     return new THREE.Sprite(material);
   }
   // Pointer and WebXR ray intersections use the exact same SAP station data.
@@ -319,18 +349,20 @@ export class SAPVisuals{
     const label=this.makeLabel('Esfuerzo','#e8fbff');
     // World-space billboard attached to the XR scene, not the transformed SAP root.
     label.scale.set(.55,.14,1);
-    label.material.depthTest=false;label.renderOrder=25000;
+    label.material.depthTest=false;label.material.depthWrite=false;
+    label.renderOrder=25000;
     label.visible=false;this.app.scene.add(label);
     this.xrTooltip=label;
   }
   inspectXRRay(raycaster){
     const data=this.pickForce(raycaster);
     if(!data){this.hideXRHover();return null;}
+    // Hover markers and labels are throttled by XR controls (350 ms).
     this.setHoverSection(data);
     this.ensureXRTooltip();
     const sign=data.value>0?'+':'';
     const line='B'+data.frameId+'  '+data.component+' '+sign+data.value.toFixed(2)+' '+data.unit+
-      '  ·  s='+data.station.toFixed(2)+' m';
+      '  ·  s='+data.station.toFixed(1)+' m';
     if(this.xrTooltip){
       if(this.xrTooltipText!==line){
         const color='#'+forceSignColour(data.value,this.palette).toString(16).padStart(6,'0');

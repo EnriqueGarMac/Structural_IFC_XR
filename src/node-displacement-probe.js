@@ -24,7 +24,8 @@ export class NodeDisplacementProbe {
     this.group.add(this.highlight);
     this.xrTooltip=null;this.xrTooltipText='';
   }
-  active(){return this.app.sapVisuals?.view==='deformation'&&Boolean(this.app.results?.cases?.length);}
+  active(){return this.app.sapVisuals?.view==='deformation'&&
+    Boolean(this.app.results?.cases?.some(c=>c.name===this.app.caseName));}
   clear(){
     for(const mesh of this.pickers){
       this.group.remove(mesh);
@@ -119,13 +120,14 @@ export class NodeDisplacementProbe {
     this.xrTooltip.visible=false;
     this.app.scene.add(this.xrTooltip);
   }
+  formatLabel(data){return displacementLabel(data,data.caseName);}
   inspectXRRay(raycaster){
     const data=this.pick(raycaster);
     if(!data){this.hideXRHover();return null;}
     this.showHover(data);
     this.ensureXRTooltip();
     if(this.xrTooltip){
-      const text=displacementLabel(data,data.caseName);
+      const text=this.formatLabel(data);
       if(text!==this.xrTooltipText){
         const sprite=this.makeLabel(text);
         this.xrTooltip.material.map?.dispose();
@@ -133,7 +135,7 @@ export class NodeDisplacementProbe {
         sprite.material.map=null;sprite.material.dispose();
         this.xrTooltip.material.needsUpdate=true;this.xrTooltipText=text;
       }
-      this.xrTooltip.position.copy(data.point).add(new THREE.Vector3(0,.19,0));
+      this.xrTooltip.position.copy(data.point).add(new THREE.Vector3(0,this.tooltipOffset??.19,0));
       this.xrTooltip.visible=true;
     }
     return data;

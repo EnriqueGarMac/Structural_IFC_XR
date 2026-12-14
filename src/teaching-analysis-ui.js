@@ -1,6 +1,7 @@
 // Adapter for educational results: reuses the main Analysis selectors,
 // amplification slider, force-value toggle and stage legend. The original
 // result tables remain in Resources, where the exercises are edited.
+import * as THREE from 'three';
 import {cssForceGradient,cssResultGradient} from './visual-palettes.mjs';
 import {teachingResultsToViewer,TEACHING_CASE} from './teaching-results-adapter.mjs';
 import {SAPVisuals} from './sap-visuals.js';
@@ -44,6 +45,7 @@ export function setupTeachingAnalysis(app,{selectWorkspace}={}){
   // Dedicated renderers but the SAME implementations as the main SAP view.
   // The proxy prevents teaching data from overwriting the imported SAP model.
   const proxy={contentRoot:app.contentRoot,worldRoot:app.worldRoot,
+    get isXR(){return app.isXR;},
     scene:app.scene,offset:[0,0,0],maxSize:1,caseName:TEACHING_CASE,
     results:null,xrControls:app.xrControls,
     clearGroup:group=>app.clearGroup(group),
@@ -55,6 +57,21 @@ export function setupTeachingAnalysis(app,{selectWorkspace}={}){
   const reactionRenderer=app.contentRoot?new ReactionVisuals(proxy):{
     group:{visible:false},showValues:false,refresh(){},clear(){},
     setValues(enabled){this.showValues=Boolean(enabled);},pick(){return null;}
+  };
+  // A sibling of the bridge, not a child of its regenerated geometry.
+  const bridgeOverlay=app.contentRoot?.isObject3D?new THREE.Group():null;
+  if(bridgeOverlay)bridgeOverlay.name='Diagramas del concurso anclados';
+  const syncOverlay=()=>{
+    const root=current?.kind==='bridge'?current.experience.root:null;
+    const target=bridgeOverlay&&root?.parent?bridgeOverlay:app.contentRoot;
+    if(!target?.isObject3D)return;
+    if(target===bridgeOverlay){
+      if(bridgeOverlay.parent!==root.parent)root.parent.add(bridgeOverlay);
+      bridgeOverlay.position.copy(root.position);bridgeOverlay.quaternion.copy(root.quaternion);bridgeOverlay.scale.copy(root.scale);
+      bridgeOverlay.updateWorldMatrix(true,true);
+    }else bridgeOverlay?.removeFromParent();
+    for(const renderer of [forceRenderer,reactionRenderer])if(renderer.group.parent!==target)target.add(renderer.group);
+    proxy.contentRoot=target;proxy.worldRoot=target===bridgeOverlay?target:app.worldRoot;
   };
   proxy.sapVisuals=forceRenderer;
   forceRenderer.group.visible=false;reactionRenderer.group.visible=false;
@@ -73,9 +90,13 @@ export function setupTeachingAnalysis(app,{selectWorkspace}={}){
   const refresh=()=>{
     if(!current)return;
     const {kind,result,experience}=current;
+    syncOverlay();
     document.body.classList.add('teaching-results-active');
     // A previous SAP mode may have frozen these controls.
     view.disabled=false;amp.disabled=false;componentSelect.disabled=false;
+    const ampRow=amp.closest('.range-control');if(ampRow)ampRow.hidden=current.view!=='deformation';
+    const inspection=$('toggle-result-inspection')?.closest('.teaching-shared-control');
+    if(inspection)inspection.hidden=!['forces','deformation'].includes(current.view);
     reactionButton.disabled=false;
     view.closest('.control')?.classList.remove('is-frozen');
     amp.closest('.range-control')?.classList.remove('is-frozen');
@@ -119,8 +140,9 @@ export function setupTeachingAnalysis(app,{selectWorkspace}={}){
     }
     forceRenderer.palette=experience.palette??'classic';
     forceRenderer.showCharacteristics=Boolean(experience.showAxialLabels);
-    const diagrams=current.view==='forces';
-    const reactions=current.view==='reactions';
+    const validResults=kind!=='bridge'||result?.status==='stable';
+    const diagrams=validResults&&current.view==='forces';
+    const reactions=validResults&&current.view==='reactions';
     forceRenderer.view=diagrams?'forces':reactions?'reactions':'deformation';
     reactionRenderer.group.visible=reactions;
     forceRenderer.group.visible=diagrams;
@@ -216,7 +238,7 @@ export function setupTeachingAnalysis(app,{selectWorkspace}={}){
   for(const id of ['truss-open-analysis','bridge-open-analysis'])
     $(id)?.addEventListener('click',()=>selectWorkspace?.('analysis'));
   const leave=()=>{
-    current=null;
+    current=null;syncOverlay();
     document.body.classList.remove('teaching-results-active');
     delete view.dataset.teachingKind;
     setOptions(baseViews);

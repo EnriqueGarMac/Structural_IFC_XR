@@ -55,6 +55,13 @@ export function setupTrussLesson(app,{
   };
   function update(result){
     if(!lesson.active)return;
+    // Visibility toggles and selections must never expose numerical answers in Part I.
+    if(lesson.previewOnly){
+      $('max-u').textContent='—';
+      if(app.teachingAnalysis?.active)app.clearTeachingAnalysis?.();
+      app.xrControls.dirty=true;
+      return;
+    }
     inputs();
     const rx=result.reactions.reduce((t,r)=>t+r.rx_kN,0),
       rz=result.reactions.reduce((t,r)=>t+r.rz_kN,0);
@@ -176,6 +183,9 @@ export function setupTrussLesson(app,{
   $('truss-member-area').addEventListener('keydown',e=>{
     if(e.key==='Enter')$('truss-member-apply').click();
   });
+  // Reuse the same activation path from multi-part teaching exercises.
+  // Never synthesize a DOM click just to activate the renderable model.
+  app.startTrussLesson=start;
   $('truss-start').addEventListener('click',start);
   select.addEventListener('change',e=>lesson.selectNode(e.target.value));
   $('truss-apply').addEventListener('click',()=>{

@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {ENERGETICS_SMALL} from '../src/energetics-practice.mjs';
+import {originalEnergyArrows,drawOriginalEnergyLoads} from '../src/energetics-load-visuals.js';
+import {TrussExperience} from '../src/truss-experience.js';
+test('distributed arrows and a single inclined force replace the equivalent nodal arrows only visually',()=>{
+  const arrows=originalEnergyArrows(ENERGETICS_SMALL);
+  const distributed=arrows.filter(a=>a.kind==='distributed');
+  assert.equal(distributed.length,13);
+  assert.deepEqual([distributed[0].x,distributed[0].z,distributed.at(-1).x,distributed.at(-1).z],[0,0,0,8]);
+  assert.ok(distributed.every(a=>a.fx===3&&a.fz===0));
+  const points=arrows.filter(a=>a.kind==='point');
+  assert.deepEqual(points.map(a=>[a.fx,a.fz]),[[0,-10],[-10,-10]]);
+  assert.equal(ENERGETICS_SMALL.loads.find(l=>l.nodeId==='B').fx_kN,12);
+  const g=new THREE.Group();drawOriginalEnergyLoads(g,ENERGETICS_SMALL,{labels:false});
+  assert.equal(g.children.length,15);
+});
+test('manual visibility options change rendering, not the mechanical solution',()=>{
+  const app={contentRoot:new THREE.Group(),xrControls:{}};
+  const lesson=new TrussExperience(app);
+  lesson.previewOnly=true;
+  lesson.setModel(ENERGETICS_SMALL,{loads:ENERGETICS_SMALL.loads,energeticsVisual:{originalLoads:true,loads:true,labels:false}});
+  lesson.activate();
+  assert.equal(lesson.root.children.filter(o=>o.userData.energyLoadKind).length,15);
+  assert.equal(lesson.deformationAmplification,0);
+  const result=lesson.result;
+  lesson.energeticsVisual.loads=false;lesson.draw();
+  assert.equal(lesson.root.children.filter(o=>o.userData.energyLoadKind).length,0);
+  assert.equal(lesson.result,result);
+});

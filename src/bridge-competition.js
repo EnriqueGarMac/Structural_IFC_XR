@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {planeFromDetection} from './ar-placement.mjs';
+import {SUPPORT_BOTTOM,SUPPORT_CLEARANCE,supportPlacementElevation} from './bridge-placement-geometry.mjs';
+import {energyLabel} from './energetics-load-visuals.js';
 import {forceSignColour,resultColourHex} from './visual-palettes.mjs';
 import {makeAxialLabel} from './teaching-axial-label.js';
 import {createBridgeCollapseDynamics,stepBridgeCollapseDynamics,
@@ -69,7 +71,7 @@ export class BridgeCompetitionExperience {
     this.breakAnimation=null;
     this.loadRamp=null;
     this.rampBars=[];this.rampMarkers=[];
-    this.detectedGap=null;
+    this.detectedGap=null;this.heightAdjustment_m=0;
     this.collisionFloorZ=null;
     this.floorSurface=null;
     this.bestEligibleMass_kg=null;
@@ -88,14 +90,30 @@ export class BridgeCompetitionExperience {
     clear(this.root);this.pickers=[];this.floorSurface=null;this.previewMesh=null;
   }
   setSpan(value){
-    const span=Number(value);
-    if(!Number.isFinite(span)||span<.3||span>3)throw Error('Vano entre 0,30 y 3,00 m.');
+    // Legacy callers may request another span; all contest designs use 1.20 m.
+    const span=BRIDGE_DEFAULTS.span_m;
     this.span_m=span;this.bestEligibleMass_kg=null;this.result=null;this.breakAnimation=null;
     this.collisionFloorZ=null;
     if(this.app?.maxSize){
       this.app.targetMeters=span;this.app.updateScale();
     }
     this.draw();
+  }
+  adjustPlacementHeight(delta){
+    if(!this.detectedGap)return;
+    this.heightAdjustment_m=clamp(this.heightAdjustment_m+delta,-.04,.10);
+    this.root.position.y=supportPlacementElevation(this.detectedGap,this.root.scale.z*BASE,this.heightAdjustment_m);
+    this.root.updateMatrixWorld(true);
+    this.app.teachingAnalysis?.refresh?.();
+    this.app.xrControls&&(this.app.xrControls.dirty=true);
+  }
+  releasePlacement(){
+    this.detectedGap=null;this.heightAdjustment_m=0;
+    if(this.root.parent!==this.app.contentRoot){
+      this.app.contentRoot.add(this.root);this.root.position.set(0,0,0);
+      this.root.quaternion.identity();this.root.scale.setScalar(1);
+    }
+    this.app.worldRoot&&(this.app.worldRoot.visible=true);
   }
   setLoad(value){
     if(!Number.isFinite(value)||value<0||value>50)throw Error('Carga de 0 a 50 kN.');
@@ -121,7 +139,12 @@ export class BridgeCompetitionExperience {
   }
   setMode(mode){
     if(!['axial','stress','utilization','displacement'].includes(mode))return;
-    this.mode=mode;this.draw();
+    this.mode=mode;
+    if(this.result?.status==='stable'){
+      this.undeformedView=mode!=='displacement';
+      if(this.loadRamp)this.loadRamp.complete=true;
+    }
+    this.draw();
   }
   setSection(id){
     if(!BRIDGE_SECTIONS[id])return;
@@ -154,14 +177,14 @@ export class BridgeCompetitionExperience {
   reset(){
     this.members=[];this.result=null;this.breakAnimation=null;
     this.startNode=null;this.addMode=false;this.previewPoint=null;
-    this.selectedMemberId=null;this.detectedGap=null;
+    this.selectedMemberId=null;this.removeMode=false;this.editMode=true;
     this.collisionFloorZ=null;
     this.draw();
   }
   sample(){
     this.members=bridgeSampleMembers();
     this.result=null;this.breakAnimation=null;this.startNode=null;
-    this.addMode=false;this.previewPoint=null;
+    this.addMode=false;this.previewPoint=null;this.removeMode=false;this.selectedMemberId=null;this.undeformedView=true;this.showAxialLabels=false;
     this.draw();
   }
   evaluate(){
@@ -328,9 +351,13 @@ export class BridgeCompetitionExperience {
       const p=world(n,span);
       const material=new THREE.MeshStandardMaterial({
         color:0x77a79e,metalness:.10,roughness:.76});
-      const support=new THREE.Mesh(new THREE.BoxGeometry(.10,.03,.042),material);
+      const gap=this.detectedGap;
+      const top=gap?(n.id==='B0'?(gap.surfaceStartY??gap.start.y):(gap.surfaceEndY??gap.end.y)):0;
+      const high=gap?Math.max(gap.surfaceStartY??gap.start.y,gap.surfaceEndY??gap.end.y):0;
+      const extension=gap?Math.max(0,high-top)/Math.max(this.root.scale.z,1e-8):0;
+      const support=new THREE.Mesh(new THREE.BoxGeometry(.10,.03,.042+extension),material);
       support.name='Apoyo fijo '+n.id;
-      support.position.copy(p).add(new THREE.Vector3(0,0,-.054));
+      support.position.copy(p).add(new THREE.Vector3(0,0,-.054-extension/2));
       this.root.add(support);
       for(const side of [-1,1]){
         const bolt=new THREE.Mesh(new THREE.SphereGeometry(.009,8,6),
@@ -338,6 +365,20 @@ export class BridgeCompetitionExperience {
         bolt.position.copy(p).add(new THREE.Vector3(side*.033,0,-.033));
         this.root.add(bolt);
       }
+    }
+    // Dimension above the empty construction grid, so it never intersects the table.
+    if(!this.members.length){
+      const z=BASE*.35, tick=.024;
+      const segments=[0,0,z,BASE,0,z,0,0,BASE*.28,0,0,z+tick,
+        BASE,0,BASE*.28,BASE,0,z+tick,0,0,z-tick,0,0,z+tick,
+        BASE,0,z-tick,BASE,0,z+tick,
+        0,0,z,.035,0,z+.012,0,0,z,.035,0,z-.012,
+        BASE,0,z,BASE-.035,0,z+.012,BASE,0,z,BASE-.035,0,z-.012];
+      const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(segments,3));
+      const dimension=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:0xf3da9f,depthTest:false}));
+      dimension.name='Cota de luz';this.root.add(dimension);
+      const label=energyLabel(span.toFixed(2).replace('.',',')+' m',new THREE.Vector3(BASE/2,0,z+.052),.055,'#ffe6b4');
+      if(label){label.name='Valor de luz';this.root.add(label);}
     }
     const results=new Map((this.result?.members??[]).map(m=>[m.id,m]));
     for(const m of this.members){

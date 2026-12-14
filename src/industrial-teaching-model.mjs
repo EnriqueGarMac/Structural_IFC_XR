@@ -35,8 +35,8 @@ function define(){
     const nodes=[],frames=[];
     const n=(k,which)=>'R'+t+'_'+which+'_'+k;
     for(let k=0;k<xs.length;k++){
-      nodes.push({id:n(k,'B'),x:xs[k],y,z:6.12,fixed2D:[false,false,false]});
-      nodes.push({id:n(k,'T'),x:xs[k],y,z:zTop(xs[k]),fixed2D:[false,false,false]});
+      nodes.push({id:n(k,'B'),x:xs[k],y,z:6.12,fixed2D:[false,false,false],restrained_dof:[]});
+      nodes.push({id:n(k,'T'),x:xs[k],y,z:zTop(xs[k]),fixed2D:[false,false,false],restrained_dof:[]});
     }
     for(const k of [0,12])nodes.push({
       id:n(k,'F'),x:xs[k],y,z:0,fixed2D:[true,true,true],

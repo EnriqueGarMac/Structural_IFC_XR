@@ -46,3 +46,11 @@ test('increased visual magnification stays below a bounded physical-span fractio
     }
   }
 });
+
+test('menus have one load selector and one model representation selector',()=>{
+  const html=read('index.html'),xr=read('src/xr-controls.js');
+  assert.match(html,/id="case-select"/);
+  assert.doesNotMatch(html,/id="pattern-select"/);
+  assert.match(html,/id="display-mode"/);
+  assert.doesNotMatch(xr,/btn\('pattern:[+-]'/);
+});
