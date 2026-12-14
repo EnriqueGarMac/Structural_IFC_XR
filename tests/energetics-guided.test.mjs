@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {EnergeticsGuided,energyCalculate,castiglianoParameter,parameterLoads} from '../src/energetics-guided.mjs';
+import {EnergeticsGuided,energyCalculate,castiglianoParameter,parameterLoads,energyDisplayNumber} from '../src/energetics-guided.mjs';
 import {ENERGETICS_SMALL,solveEnergetics} from '../src/energetics-practice.mjs';
 test('calculator evaluates degrees, arithmetic and roots without arbitrary code',()=>{
  assert.equal(energyCalculate('10*sqrt(2)*cos(45)'),10);
@@ -201,4 +201,19 @@ test('each saved field immediately reports correctness without skipping stage va
  const b=g.solution.bars.find(b=>Math.abs(b.n)>1e-6);
  g.edit(b.id);g.expression=String(b.n);g.save();assert.equal(g.lastAnswer.ok,false);
  g.edit(b.id);g.expression=String(-b.n);g.save();assert.equal(g.lastAnswer.ok,true);
+});
+
+test('energy display rounds to at most three decimals, removing numerical zero noise',()=>{
+ assert.equal(energyDisplayNumber(0.00000000001),'0');
+ assert.equal(energyDisplayNumber(-0.00000000001),'0');
+ assert.equal(energyDisplayNumber(1.23456789),'1.235');
+ assert.equal(energyDisplayNumber(-1.23456789),'-1.235');
+ assert.equal(energyDisplayNumber(2.5),'2.5');
+ assert.equal(energyDisplayNumber(undefined),'—');
+ const g=new EnergeticsGuided();g.calculator=true;
+ g.expression='1/3';g.key('equals');
+ assert.equal(g.expressionPreview,'0.333');
+ assert.equal(g.expression,'0.3333333333');
+ g.key('*');assert.equal(g.expressionPreview,null);g.key('3');g.key('equals');
+ assert.equal(g.expressionPreview,'1');
 });
