@@ -41,7 +41,7 @@ export class EnergeticsGuided{
     this.stage='loads';this.objectiveIndex=0;this.realLoads={};this.realAxials={};
     this.virtualLoads={};this.virtualAxials={};this.virtualSign=1;this.displacements={};this.parameter=null;this.castAxials={};
     this.node=null;this.field=null;this.expression='';this.calcError='';this.feedback='';
-    this.calculator=false;this.view='real';this.diagram=false;this.deformed=false;this.amplification=3;this.inspectNodes=true;this.attempts=0;
+    this.lastAnswer=null;this.calculator=false;this.view='real';this.diagram=false;this.deformed=false;this.amplification=3;this.inspectNodes=true;this.attempts=0;
   }
   get objective(){return model.objectives[this.objectiveIndex];}
   get solution(){return solutions[this.objectiveIndex];}
@@ -82,9 +82,34 @@ export class EnergeticsGuided{
     if(key==='equals'){try{this.expression=String(energyCalculate(this.expression));}catch(e){this.calcError=e.message;}return;}
     if(this.expression.length<110&&/^(?:[0-9.+\-*/()]|sin\(|cos\(|tan\(|sqrt\()$/.test(key))this.expression+=key;
   }
+  // Match the exact tolerances and admissible auxiliary directions used by verify().
+  fieldCorrect(field,value){
+    const sol=this.solution,o=this.objective;
+    if(this.stage==='loads'){
+      const l=model.loads.find(l=>l.nodeId===this.node);
+      return close(value,l?.[field+'_kN']??0,.03,.01);
+    }
+    if(this.stage==='virtualLoad'){
+      const active=this.node===o.node&&field===('f'+o.axis);
+      return close(active?Math.abs(value):value,active?1:0,.03,.01);
+    }
+    const b=sol.bars.find(b=>b.id===(this.stage==='castAxials'?field.slice(2):field));
+    if(this.stage==='realAxials'&&b)return close(value,b.N_kN);
+    if(this.stage==='virtualAxials'&&b)return close(value,this.virtualSign*b.n,.025,.025);
+    if(this.stage==='castAxials'&&b&&this.parameter){
+      const slope=this.parameter.sign*b.n;
+      return field.startsWith('a:')?close(value,b.N_kN-slope*this.parameter.P0,.045,.02):close(value,slope,.025,.025);
+    }
+    if(this.stage==='displacement')return close(value,this.isCastigliano?sol.castigliano_mm:sol.ptv_mm,.015,.025);
+    return false;
+  }
   save(){
+    this.lastAnswer=null;
     if(!this.calculator||!this.field)return false;
-    let n;try{n=energyCalculate(this.expression);}catch(e){this.calcError=e.message;return false;}
+    const label=this.loading?this.node+' '+this.field.toUpperCase():this.stage==='displacement'?'Desplazamiento':'Barra '+this.field;
+    let n;try{n=energyCalculate(this.expression);}catch(e){this.calcError=e.message;this.lastAnswer={ok:false,detail:label+': '+e.message};return false;}
+    const correct=this.fieldCorrect(this.field,n);
+    this.lastAnswer={ok:correct,detail:label+(correct?' · Valor correcto.':' · Revisa el valor, signo y unidades.')};
     if(this.loading){
       const map=this.loadMap;
       map[this.node]={fx:map[this.node]?.fx??0,fz:map[this.node]?.fz??0,[this.field]:n};
@@ -92,8 +117,8 @@ export class EnergeticsGuided{
     else if(this.stage==='virtualAxials')this.virtualAxials[this.field]=n;
     else if(this.stage==='castAxials')this.castAxials[this.field]=n;
     else if(this.stage==='displacement')this.displacements[this.objective.axis]=n;
-    if(this.loading&&this.field==='fx'){this.edit('fz');this.feedback='';return true;}
-    this.field=null;this.calculator=false;this.calcError='';this.feedback='';return true;
+    if(this.loading&&this.field==='fx'){this.edit('fz');this.feedback=this.lastAnswer.detail;return true;}
+    this.field=null;this.calculator=false;this.calcError='';this.feedback=this.lastAnswer.detail;return true;
   }
   get enteredLoads(){
     const map=this.stage==='virtualLoad'?this.virtualLoads:this.realLoads;
