@@ -206,6 +206,8 @@ export class TrussExperience {
     clearGroup(this.root);this.pickNodes=[];this.pickBars=[];
     const result=this.result,disp=new Map(result.displacements.map(d=>[d.nodeId,d]));
     const ev=this.energeticsVisual;
+    // Energetics nodes are permanent interaction targets, not a hideable layer.
+    if(ev)ev.nodes=true;
     const maxU=result.maxDisplacement_m;
     // Visual deformation only. Physical displacements remain unscaled.
     const guidedDeformed=Boolean(ev?.guidedDeformed);
@@ -279,7 +281,7 @@ export class TrussExperience {
           metalness:.16,roughness:.54}));
       marker.position.set(p.x,0,p.z);
       marker.userData={trussNodeId:node.id};
-      marker.visible=ev?.nodes!==false||Boolean(ev?.guided&&isSelected);
+      marker.visible=true;
       this.root.add(marker);if(marker.visible)this.pickNodes.push(marker);
       if(ev?.guided&&isSelected)drawGuidedSelection(this.root,{...p,id:node.id});
       if(ev?.labels&&(this.model.nodes.length<=5||['L00','L05','L06','L10','L12','U03','U06','U07','U08'].includes(node.id))){
@@ -292,7 +294,7 @@ export class TrussExperience {
           opacity:.006,depthTest:false,depthWrite:false}));
       hitMesh.position.copy(marker.position);
       hitMesh.userData={trussNodeId:node.id};
-      hitMesh.visible=ev?.nodes!==false;
+      hitMesh.visible=true;
       this.root.add(hitMesh);if(hitMesh.visible)this.pickNodes.push(hitMesh);
       if(ev?.supports!==false&&(node.fixX||node.fixZ)){
         const support=new THREE.Mesh(new THREE.ConeGeometry(.24,.30,3),

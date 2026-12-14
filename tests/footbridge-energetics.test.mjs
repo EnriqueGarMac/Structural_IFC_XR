@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {FOOTBRIDGE,FootbridgePractice,validGroup} from '../src/footbridge-energetics.mjs';
+import {FOOTBRIDGE,FootbridgePractice,validGroup,groupValidationError} from '../src/footbridge-energetics.mjs';
 test('pedestrian load is conserved on a 30 m side truss',()=>{
  assert.equal(FOOTBRIDGE.nodes.length,22);assert.equal(FOOTBRIDGE.bars.length,41);
  assert.equal(FOOTBRIDGE.loads.reduce((s,l)=>s+l.fz_kN,0),-225);
@@ -44,4 +44,11 @@ test('exported auxiliary columns retain the chosen signs for either direction',(
   assert.ok(Math.abs(rows[0][4]-p.rows()[0].n)<1e-9);assert.ok(Math.abs(rows[0][5]-p.rows()[0].b)<1e-9);
   assert.ok(!p.csv().includes(','));
  }
+});
+
+test('registration identifies the specific invalid field',()=>{
+ assert.match(groupValidationError(['Ana Pérez'],'ana@gmail.com',''),/grupo/);
+ assert.match(groupValidationError(['Ana'],'ana@gmail.com','B'),/apellido/);
+ assert.match(groupValidationError(['Ana Pérez'],'ana@ugr.es','B'),/@gmail.com/);
+ assert.equal(groupValidationError(['Ana Pérez'],' ANA@gmail.com ','B'),'');
 });

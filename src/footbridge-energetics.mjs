@@ -28,7 +28,15 @@ export const HOMEWORK_EN=[
  'Part II. Verify the principle of conservation of energy by comparing total strain energy with the work of the gradually applied external forces. Use the attached axial force and nodal load and displacement tables. Express both quantities in J and calculate their relative difference.'
 ];
 export const PRACTICE_GROUPS=['A','B','C'];
-export function validGroup(names,email,group){const ns=names.map(n=>n.trim()).filter(Boolean);return PRACTICE_GROUPS.includes(group)&&ns.length>0&&ns.every(n=>n.split(/\s+/).length>=2)&&/^[a-z0-9._%+-]+@gmail\.com$/i.test(email.trim());}
+export function groupValidationError(names,email,group){
+ const ns=names.map(n=>n.trim()).filter(Boolean);
+ if(!PRACTICE_GROUPS.includes(group))return 'Selecciona el grupo A, B o C.';
+ if(!ns.length)return 'Introduce al menos un estudiante.';
+ if(ns.some(n=>n.split(/\s+/).length<2))return 'Introduce nombre y apellido de cada estudiante.';
+ if(!/^[a-z0-9._%+-]+@gmail\.com$/i.test(email.trim()))return 'Introduce una dirección @gmail.com válida.';
+ return '';
+}
+export function validGroup(names,email,group){return !groupValidationError(names,email,group);}
 export class FootbridgePractice{
  constructor(){this.stage='real';this.node=null;this.direction=null;this.real=null;this.virtual=null;this.param=null;this.coefficients=null;this.answers={};this.feedback='';this.value='';this.page=0;this.view='deformation';this.amp=1;this.inspect=true;this.history=[];}
  get choosing(){return ['virtual','parameter'].includes(this.stage);}

@@ -113,3 +113,42 @@ test('manual PTV and Castigliano accept either direction and preserve global dis
   assert.equal(g.stage,'complete');
  }
 });
+
+test('calculator can be opened before selecting a node without changing exercise answers',()=>{
+ const g=new EnergeticsGuided();
+ g.calculator=true;
+ for(const key of ['2','*','(','3','+','4',')','equals'])g.key(key);
+ assert.equal(g.expression,'14');
+ assert.equal(g.save(),false);assert.deepEqual(g.realLoads,{});
+ assert.equal(g.node,null);assert.equal(g.field,null);
+ g.calculator=false;g.key('5');assert.equal(g.expression,'14');
+ g.calculator=true;assert.equal(g.expression,'14');
+ assert.ok(g.selectNode('C'));assert.equal(g.field,'fx');assert.equal(g.expression,'');
+ g.key('6');assert.ok(g.save());assert.equal(g.realLoads.C.fx,6);
+ g.calculator=false;g.calculator=true;assert.equal(g.field,'fz');
+ g.key('-');g.key('1');g.key('0');assert.ok(g.save());
+ assert.deepEqual(g.realLoads.C,{fx:6,fz:-10});
+ assert.equal(g.visualState().nodes,true);
+});
+test('nodes remain visible through every guided practice stage',()=>{
+ const g=new EnergeticsGuided();
+ for(const stage of ['loads','realAxials','realReview','virtualLoad','virtualAxials','castLoad','castAxials','displacement','objectiveReview','complete']){
+  g.stage=stage;assert.equal(g.visualState().nodes,true);
+ }
+});
+
+test('all correct forces entered using calculator keys pass; mistakes identify the component',()=>{
+ const g=new EnergeticsGuided();
+ for(const l of ENERGETICS_SMALL.loads){
+  assert.ok(g.selectNode(l.nodeId));
+  for(const key of String(l.fx_kN))g.key(key);
+  assert.ok(g.save());
+  for(const key of String(l.fz_kN))g.key(key);
+  assert.ok(g.save());
+ }
+ g.realLoads.C.fz=10;
+ assert.equal(g.verify(),false);assert.match(g.feedback,/C Fz/);
+ assert.equal(g.stage,'loads');
+ g.realLoads.C.fz=-10;assert.ok(g.verify());
+ assert.equal(g.stage,'realAxials');
+});
