@@ -201,8 +201,40 @@ export class EnergeticsGuided{
       if(this.objectiveIndex===model.objectives.length-1){this.stage='complete';return true;}
       this.objectiveIndex++;this.stage=this.isCastigliano?'castLoad':'virtualLoad';
     }else return false;
-    this.virtualLoads={};this.virtualAxials={};this.parameter=null;this.castAxials={};this.node=null;this.field=null;this.calculator=false;
+    if(!this.isCastigliano){this.virtualLoads={};this.virtualAxials={};}
+    this.parameter=null;this.castAxials={};this.node=null;this.field=null;this.calculator=false;
     this.view=this.isCastigliano?'real':'virtual';this.diagram=false;this.deformed=false;this.feedback='';return true;
+  }
+  // Reopen the previous editable stage, keeping its submitted values but
+  // requiring every downstream stage to be validated again.
+  get previousStage(){
+    const prev={realAxials:'loads',realReview:'realAxials',virtualLoad:'realAxials',
+      virtualAxials:'virtualLoad',castLoad:'ptvDisplacement',castAxials:'castLoad',
+      displacement:this.isCastigliano?'castAxials':'virtualAxials',
+      objectiveReview:'displacement',complete:'displacement'};
+    return prev[this.stage]??null;
+  }
+  previous(){
+    const target=this.previousStage;if(!target)return false;
+    if(target==='ptvDisplacement'){this.objectiveIndex=0;this.stage='displacement';}
+    else this.stage=target;
+    if(['loads','realAxials','virtualLoad','virtualAxials'].includes(this.stage))this.objectiveIndex=0;
+    const early=['loads','realAxials'].includes(this.stage);
+    if(this.stage==='loads')this.realAxials={};
+    if(early){this.virtualLoads={};this.virtualSign=1;}
+    if(early||this.stage==='virtualLoad')this.virtualAxials={};
+    if(!this.isCastigliano){
+      this.parameter=null;this.castAxials={};delete this.displacements.z;
+      if(this.stage!=='displacement')delete this.displacements.x;
+    }else{
+      if(this.stage==='castLoad')this.castAxials={};
+      if(this.stage!=='displacement')delete this.displacements.z;
+    }
+    this.node=this.stage==='castLoad'?this.parameter?.nodeId??null:null;
+    this.field=null;this.expression='';this.calcError='';this.calculator=false;
+    this.view=this.isCastigliano||early?'real':'virtual';this.diagram=false;this.deformed=false;
+    this.feedback='Etapa reabierta. Revisa y vuelve a validar.';
+    return true;
   }
   visualLoads(){
     if(this.isCastigliano)return cloneLoads(model.loads);
