@@ -63,3 +63,12 @@ Los modelos se publican con la web en `public/pandeo/<id>.json` y se listan, por
 
 Para añadir un modelo: copia su `_XR.json` como `public/pandeo/<id>.json` y añade una entrada (id, título,
 nombre corto y resumen) a su grupo en `catalog.json`. Una prueba comprueba que cada entrada tiene su JSON.
+
+## Enunciado y orden de las preguntas
+
+El bloque `TEACHING` de cada modelo puede llevar un `statement` (`text` y filas `data` [etiqueta, valor]) con
+los datos para estimar λ a mano, y un `magnitude_prompt` para la pregunta de λ. El modo pregunta empieza por el
+enunciado (en la web, también en el desplegable *Enunciado*; en las Quest, botón *Enunciado*). Después: ordenar
+las piezas, identificar el tipo de pandeo **viendo la forma del modo** (λ oculto), señalar dónde pandea (forma
+oculta, solo si `ask_where`) y estimar λ. λ no se muestra hasta revelar la respuesta.
+

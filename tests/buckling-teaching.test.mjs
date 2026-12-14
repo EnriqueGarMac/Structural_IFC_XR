@@ -111,3 +111,13 @@ test('support descriptions and answers CSV',()=>{
   assert.match(csv,/"Torsión; x"/);
   assert.match(csv,/;no;t$/);
 });
+
+test('statement of a model: text and data rows, or null',async()=>{
+  const {lessonStatement,magnitudeQuestion,MAGNITUDE_PROMPT}=await import('../src/buckling-teaching.mjs');
+  assert.equal(lessonStatement({teaching:{}}),null);
+  const st=lessonStatement({teaching:{statement:{text:'Tres pilares',data:[['L','5 m'],['mal'],['E',210]]}}});
+  assert.equal(st.text,'Tres pilares');
+  assert.deepEqual(st.data,[['L','5 m'],['E','210']]);
+  assert.equal(magnitudeQuestion(100,()=>0).prompt,MAGNITUDE_PROMPT);
+  assert.equal(magnitudeQuestion(100,()=>0,'Calcula N_cr').prompt,'Calcula N_cr');
+});
