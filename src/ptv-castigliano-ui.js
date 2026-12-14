@@ -265,7 +265,7 @@ export function setupPTVCastigliano(app=null,{modelLabel=()=>{}}={}){
       const previousEnergy=Boolean(lesson.energeticsVisual);
       const anchor=previousEnergy?app.arAnchorPoint?.clone():null;
       if(!previousEnergy||part===1)app.targetMeters=ENERGY_INITIAL_SIZE;
-      else app.targetMeters=energySize(app.targetMeters);
+      else app.targetMeters=energySize(app.targetMeters,app.trussExperience.model);
       app.arAnchorPoint=null;
       // Configure the visibility before setModel: the reference structure
       // must not be obscured by the previous building or displaced IFC mesh.
