@@ -24,6 +24,7 @@ import {FOOTBRIDGE,FootbridgePractice,groupValidationError} from './footbridge-e
 import {paintFootbridgeContext,CONTEXT_TEXT} from './footbridge-context.js';
 import {newPracticeRecord,recordPart1,capturePracticeEvidence,captureStudentView,sendEnergeticsMail} from './energetics-report.js';
 import {registeredMail,mailAlreadySent,markMailSent,tablesGate} from './practice-mail-flow.mjs';
+import {sendPracticeTestMail} from './practice-mail.mjs';
 import {EnergeticsNodeProbe} from './energetics-node-probe.js';
 import {bridgeResultPage} from './bridge-result-table.mjs';
 import {BridgeRoomScan,applyBridgeGapPlacement,bridgeGapFromHitPoints} from './bridge-table-detection.mjs';
@@ -605,9 +606,10 @@ export class StructuralXRControls {
       }
       btn('mail-sent-close',final?'VOLVER AL GUION':'CONTINUAR PRÁCTICA',38,960,692,85,true);
     }else if(this.page==='energy-mail-code'){
-      btn('mail-cancel','‹ Volver a la práctica',38,117,330,66);
-      txt(this.pendingMailKind==='tables'?'PRIMER CORREO · TABLAS':'ENVÍO DEL GUION FINAL',38,230,30,'#8ce9da');
-      txt(textFit(this.practiceRecord?.email??'',52),38,292,21);
+      const testing=this.pendingMailKind==='test';
+      btn('mail-cancel',testing?'‹ Volver al registro':'‹ Volver a la práctica',38,117,330,66);
+      txt(testing?'CORREO DE PRUEBA':this.pendingMailKind==='tables'?'PRIMER CORREO · TABLAS':'ENVÍO DEL GUION FINAL',38,230,30,'#8ce9da');
+      txt(textFit(testing?this.groupFields?.[4]??'':this.practiceRecord?.email??'',52),38,292,21);
       txt('Introduce el código de clase (no la contraseña de Gmail).',38,345,19);
       txt('•'.repeat((this.mailCodeInput??'').length)||'—',385,405,34,'#f5d899','center');
       [...'1234567890'].forEach((key,i)=>btn('mail-key:'+key,key,38+(i%3)*232,460+Math.floor(i/3)*85,216,72));
@@ -1004,13 +1006,16 @@ export class StructuralXRControls {
     btn('group-shift',this.groupShift?'ABC ✓':'ABC',38,890,164,45,this.groupShift);
     btn('group-clear','BORRAR',214,890,164,45);
     btn('group-backspace','⌫',390,890,164,45);
-    if(this.app.teacherMode?.enabled)btn('group-test','PRUEBA',566,890,164,45);
-    txt(textFit(this.groupError??'Solo se envían los datos si solicitas el correo.',74),38,952,17,'#f4cda1');
-    btn('group-skip','OMITIR',38,980,210,72);
-    btn('group-start','COMENZAR PRÁCTICA',260,980,470,72,true);
+    if(this.app.teacherMode?.enabled)btn('group-test','SIN CORREO',566,890,164,45,false,!this.groupTestBusy);
+    btn('group-mail-test',this.groupTestBusy?'ENVIANDO…':'ENVIAR CORREO DE PRUEBA',38,940,692,48,true,!this.groupTestBusy);
+    txt(textFit(this.groupError||'Opcional: comprueba el correo antes de comenzar.',74),38,1007,17,this.groupTestOK?'#8ce9da':'#f4cda1');
+    btn('group-skip','OMITIR',38,1026,210,60,false,!this.groupTestBusy);
+    btn('group-start','COMENZAR PRÁCTICA',260,1026,470,60,true,!this.groupTestBusy);
   }
-  beginPractice(names,email,group=''){
-    this.practiceRecord=newPracticeRecord(names,email,Boolean(this.app.teacherMode?.enabled),group);this.mailCode='';this.mailCodeInput='';this.mailBusy=false;this.mailError='';this.lastMailKind=null;this.pendingMailKind=null;this.studentViewQueue=[];
+  beginPractice(names,email,group='',verifiedCode=''){
+    const testCode=verifiedCode||(this.groupTestEmail===email.trim()?this.groupTestCode:'')||'';
+    this.groupTestEmail=null;this.groupTestCode='';this.groupTestOK=false;this.groupTestBusy=false;
+    this.practiceRecord=newPracticeRecord(names,email,Boolean(this.app.teacherMode?.enabled),group);this.mailCode=testCode;this.mailCodeInput='';this.mailBusy=false;this.mailError='';this.lastMailKind=null;this.pendingMailKind=null;this.studentViewQueue=[];
     this.energyResponse=null;this.teacherSolutionTable=null;this.largePractice=null;this.freeEnergyCalculator=new EnergeticsGuided();this.energyNodeProbe?.clear();this.ptvQuiz.reset();this.energyGuide=new EnergeticsGuided();this.ptvIntro=true;this.placeMode=false;this.hasPlacedSurface=false;
     if(this.app.openEnergeticsPart?.(1,{guided:true})===true){
       this.page='ptv';this.syncGuidedVisual();this.selected='Métodos energéticos · Parte I';
@@ -1199,6 +1204,29 @@ export class StructuralXRControls {
     const p=this.largePractice;
     if(p?.stage==='parameterReview'&&p.tablesReady&&p.next())this.syncLargeVisual();
     this.dirty=true;
+  }
+  requestGroupTestMail(){
+    if(this.groupTestBusy)return;
+    const email=(this.groupFields?.[4]??'').trim();
+    if(!/^[a-z0-9._%+-]+@gmail\.com$/i.test(email)){this.groupError='Introduce una dirección @gmail.com válida.';this.groupTestOK=false;return;}
+    this.pendingMailKind='test';this.mailReturnPage='energy-group';this.mailError='';
+    this.mailCodeInput='';this.page='energy-mail-code';this.dirty=true;
+  }
+  async sendGroupTestMail(code){
+    if(this.groupTestBusy)return;
+    const fields=this.groupFields,email=(fields?.[4]??'').trim();
+    this.groupTestBusy=true;this.groupTestOK=false;this.groupError='Enviando correo de prueba…';this.dirty=true;
+    try{
+      await sendPracticeTestMail({email,code});
+      if(this.groupFields!==fields)return;
+      this.groupTestEmail=email;this.groupTestCode=code;this.groupTestOK=true;
+      this.groupError='Envío aceptado. Revisa Gmail y el correo no deseado.';
+    }catch(e){
+      if(this.groupFields!==fields)return;
+      this.groupTestEmail=null;this.groupTestCode='';
+      this.groupError='Error: '+e.message;
+      if(e.status===401){this.mailError='Código incorrecto. Vuelve a introducirlo.';this.mailCodeInput='';this.page='energy-mail-code';}
+    }finally{if(this.groupFields===fields){this.groupTestBusy=false;this.dirty=true;}}
   }
   requestEnergyMail(kind){
     if(this.mailBusy||!registeredMail(this.practiceRecord)||mailAlreadySent(this.practiceRecord,kind))return;
@@ -1459,11 +1487,13 @@ export class StructuralXRControls {
           if(part===2)this.syncLargeVisual();else this.syncGuidedVisual();
         }
         this.page='ptv';if(this.session&&this.panel)this.resetPanel();
-      }else if(!this.session&&app.requestPracticeGroup){app.requestPracticeGroup((names,email,group)=>this.beginPractice(names,email,group));}
-      else {this.groupFields=['','','','',''];this.courseGroup='';this.groupField=0;this.groupError='';this.groupShift=false;this.page='energy-group';}
+      }else if(!this.session&&app.requestPracticeGroup){app.requestPracticeGroup((names,email,group,code)=>this.beginPractice(names,email,group,code));}
+      else {this.groupFields=['','','','',''];this.courseGroup='';this.groupField=0;this.groupError='';this.groupShift=false;this.groupTestBusy=false;this.groupTestOK=false;this.groupTestEmail=null;this.groupTestCode='';this.page='energy-group';}
     }
     else if(this.page==='energy-group'&&id.startsWith('group-')){
-      if(id==='group-cancel'){this.page='teaching';this.groupFields=null;}
+      if(this.groupTestBusy)return;
+      if(id==='group-mail-test')this.requestGroupTestMail();
+      else if(id==='group-cancel'){this.page='teaching';this.groupFields=null;}
       else if(id==='group-skip')this.beginPractice([], '');
       else if(id==='group-test'&&app.teacherMode?.enabled)this.beginPractice(['Grupo de prueba'],'prueba@example.invalid');
       else if(id==='group-start'){
@@ -1474,10 +1504,10 @@ export class StructuralXRControls {
       }else if(/^group-course:[ABC]$/.test(id)){this.courseGroup=id.slice(-1);this.groupError='';}
       else if(id.startsWith('group-field:'))this.groupField=Number(id.slice(12));
       else if(id==='group-shift')this.groupShift=!this.groupShift;
-      else if(id==='group-clear')this.groupFields[this.groupField]='';
-      else if(id==='group-backspace')this.groupFields[this.groupField]=this.groupFields[this.groupField].slice(0,-1);
+      else if(id==='group-clear'){this.groupFields[this.groupField]='';if(this.groupField===4){this.groupTestOK=false;this.groupTestCode='';this.groupTestEmail=null;this.groupError='';}}
+      else if(id==='group-backspace'){this.groupFields[this.groupField]=this.groupFields[this.groupField].slice(0,-1);if(this.groupField===4){this.groupTestOK=false;this.groupTestCode='';this.groupTestEmail=null;this.groupError='';}}
       else if(id.startsWith('group-key:')){
-        const key=id.slice(10);if(this.groupFields[this.groupField].length<100)this.groupFields[this.groupField]+=this.groupShift?key.toUpperCase():key;this.groupShift=false;this.groupError='';
+        const key=id.slice(10);if(this.groupFields[this.groupField].length<100)this.groupFields[this.groupField]+=this.groupShift?key.toUpperCase():key;this.groupShift=false;this.groupError='';if(this.groupField===4){this.groupTestOK=false;this.groupTestCode='';this.groupTestEmail=null;}
       }
     }
     else if(id==='teacher-toggle'){
@@ -1490,7 +1520,7 @@ export class StructuralXRControls {
     else if(this.page==='energy-mail-sent'&&id==='mail-sent-close'){this.page='ptv';this.dirty=true;}
     else if(this.page==='energy-mail-code'&&id.startsWith('mail-')){
       if(id==='mail-cancel'){this.mailCodeInput='';this.page=this.mailReturnPage??'ptv';}
-      else if(id==='mail-confirm'&&this.mailCodeInput){this.mailCode=this.mailCodeInput;this.mailCodeInput='';this.page=this.mailReturnPage??'ptv';this.sendEnergyMail();}
+      else if(id==='mail-confirm'&&this.mailCodeInput){const code=this.mailCodeInput;this.mailCodeInput='';this.page=this.mailReturnPage??'ptv';if(this.pendingMailKind==='test')this.sendGroupTestMail(code);else{this.mailCode=code;this.sendEnergyMail();}}
       else if(id==='mail-clear')this.mailCodeInput='';
       else if(id==='mail-backspace')this.mailCodeInput=(this.mailCodeInput??'').slice(0,-1);
       else if(/^mail-key:[0-9]$/.test(id)&&(this.mailCodeInput??'').length<32)this.mailCodeInput=(this.mailCodeInput??'')+id.slice(9);
