@@ -168,7 +168,7 @@ function populateModes(kind){
   $('modal-amplitude-label').textContent=buckling?'Amplitud de la forma de pandeo':'Amplitud de vibración';
 }
 // Panel inputs governed by the active results view (see view-controls.mjs).
-const VIEW_INPUTS={case:['case-select'],component:['force-component'],mode:['mode-select','modal-amplitude'],
+const VIEW_INPUTS={case:['case-select'],component:['force-component','force-scale'],mode:['mode-select','modal-amplitude'],
   amplification:['amp','undeformed-transparency'],loads:['show-loads'],displaced:['show-displaced']};
 function applyViewControls(view){
   syncDisplayMode();
@@ -480,6 +480,13 @@ $('analysis-view').addEventListener('change',e=>{
   app.nodeProbe?.hideXRHover();
   app.sapVisuals?.hideXRHover();
   app.bucklingTeaching?.onView();
+});
+$('force-scale').addEventListener('input',e=>{
+  // Logarithmic slider: each step of 1 doubles the diagram height (x0.25 to x32).
+  const factor=2**Number(e.target.value||0);
+  $('force-scale-value').textContent='×'+(factor<1?factor.toFixed(2):factor>=10?Math.round(factor):
+    Number(factor.toFixed(1))).toString().replace('.',',');
+  app.sapVisuals.setForceScale(factor);
 });
 $('force-component').addEventListener('change',e=>{
   if(app.teachingAnalysis?.active){app.teachingAnalysis.selectComponent(e.target.value);return;}

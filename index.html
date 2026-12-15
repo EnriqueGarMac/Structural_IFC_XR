@@ -71,6 +71,9 @@
             <option value="M2">M2 · Momento local 2 (kN·m)</option>
             <option value="M3" selected>M3 · Momento local 3 (kN·m)</option>
           </select></div>
+        <div class="range-control"><div class="range-head"><label for="force-scale">Escala de los diagramas</label><output id="force-scale-value">×1</output></div>
+          <input id="force-scale" type="range" min="-2" max="5" value="0" step="0.25" aria-label="Escala de los diagramas de esfuerzos" />
+          <p class="field-help">Solo visual: amplía o reduce la altura de los diagramas. Los valores no cambian.</p></div>
         <div id="reaction-values-controls" class="reaction-values-controls" hidden>
           <button id="toggle-reaction-values" type="button" class="secondary-btn" aria-pressed="false">Mostrar valores de reacciones</button>
           <p class="field-help">Reacciones calculadas en los nudos · F (kN) y M (kN·m) en ejes globales XYZ. Las longitudes de las flechas son ilustrativas.</p>

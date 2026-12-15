@@ -104,6 +104,12 @@ export class SAPVisuals{
     return (this.view==='buckling'?r?.bucklingModes:this.view==='modes'?r?.modes:null)??[];
   }
   setComponent(key){if(forceKeys[key]){this.component=key;this.refresh();this.updateLegend();}}
+  // Visual multiplier of the diagram height (values and legend unchanged).
+  setForceScale(factor){
+    const f=Number(factor);
+    this.forceScale=Number.isFinite(f)&&f>0?f:1;
+    if(this.view==='forces')this.refresh();
+  }
   setMode(index){this.modeIndex=Number(index)||0;this.app.updateVisualization();}
   setAmplitude(v){this.modalAmplitude=Math.max(0,Number(v)||0);this.updateModalAnimation(performance.now(),true);}
   refresh(){
@@ -163,7 +169,7 @@ export class SAPVisuals{
     this.forceMax=values.length?Math.max(0,...values):0;
     this.maxForce=Math.max(Math.abs(this.forceMin),Math.abs(this.forceMax));
     const denom=Math.max(1e-12,this.maxForce);
-    const amplitude=(this.app.maxSize||1)*.16/denom;
+    const amplitude=(this.app.maxSize||1)*.16*(this.forceScale??1)/denom;
     const nodes=this.nodePositions(r);
     const unit=FORCE_COMPONENTS[this.component]?.unit??'';
     const colours=forcePalette(this.palette);
