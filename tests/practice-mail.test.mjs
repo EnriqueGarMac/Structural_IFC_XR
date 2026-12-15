@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {smallPracticeCSV,smallTablesReady,sendPracticeAttachments} from '../src/practice-mail.mjs';
+import {smallPracticeCSV,smallTablesReady,sendPracticeAttachments,sendPracticeTestMail} from '../src/practice-mail.mjs';
 import {ENERGETICS_SMALL} from '../src/energetics-practice.mjs';
 test('small CSV exposes validated inputs only',()=>{
  const csv=smallPracticeCSV(ENERGETICS_SMALL,{part1:{realAxials:{'1':-2.5},displacements:{x:123456}}});
@@ -19,4 +19,17 @@ test('small table checks every coefficient and omits unavailable Castigliano col
  assert.ok(smallTablesReady(ENERGETICS_SMALL,record,{ptvOnly:true}));
  assert.equal(smallTablesReady(ENERGETICS_SMALL,record),false);
  assert.ok(smallPracticeCSV(ENERGETICS_SMALL,record,{ptvOnly:true}).split('\r\n').every(l=>l.split(';').length===9&&l.split(';').every(Boolean)));
+});
+
+test('test email attachment matches the deployed CSV header',async()=>{
+ const fetcher=async(url,options)=>{
+  const body=JSON.parse(options.body);
+  const csv=Buffer.from(body.axials,'base64').toString('utf8').replace(/^\ufeff/,'');
+  assert.ok(csv.startsWith('Barra;L [m];A [m2];E [kN/m2];N real [kN];N virtual [kN];dN/dP [-]\r\n'));
+  assert.ok(csv.includes('PRUEBA - NO SON RESULTADOS'));
+  assert.ok(Buffer.byteLength(csv)<200);
+  assert.equal(csv.trim().split('\r\n')[1].split(';').length,7);
+  return {ok:true,json:async()=>({ok:true})};
+ };
+ assert.equal(await sendPracticeTestMail({email:'test@gmail.com',code:'test',fetcher}),true);
 });
