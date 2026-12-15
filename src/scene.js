@@ -100,6 +100,8 @@ export class StructuralScene {
     this.parts=[];this.results=null;this.caseName='';this.loadSelection='';this.pattern=null;this.offset=[0,0,0];this.maxU=0;this.bounds=null;
     this.amp=25;this.targetMeters=2.5;this.showLoads=true;this.showDeformed=false;this.showOriginal=true;
     this.showResultInspection=false;this.barThickness=1;
+    // Calculation model in its original position, drawn faintly under the deformed one.
+    this.undeformedTransparency=.75;
     this.showFrames=true;this.showSupports=true;this.showStructureOnly=false;this.ifcOpacity=1;this.ifcOpacityScope='envelope';this.showAxes=true;this.hideGround=true;this.showSAPOnly=false;this.isXR=false;this.xrSession=null;this.xrMode=null;
     this.mobileAR=false;this.mobileARState=null;this.webcamActive=false;this.arAnchorPoint=null;
     this.mobileOriginalShadowMap=false;this.mobileCastShadowState=new Map();
@@ -340,6 +342,17 @@ export class StructuralScene {
     this.updateVisualization();
     return true;
   }
+  setUndeformedTransparency(value){
+    const t=Math.max(0,Math.min(1,Number(value)));
+    if(!Number.isFinite(t))return;
+    const hadGhost=this.undeformedTransparency<1;
+    this.undeformedTransparency=t;
+    let found=false;
+    this.framesGroup.traverse(obj=>{if(obj.name==='Modelo sin deformar'){found=true;obj.visible=t<1;obj.material.opacity=1-t;}});
+    // The ghost is built only while visible: rebuild it when it is turned back on.
+    if(!found&&!hadGhost&&t<1)this.updateOverlays();
+    if(this.xrControls)this.xrControls.dirty=true;
+  }
   setBarThickness(value){
     this.barThickness=clampBarThickness(value);
     // Update the wide-line uniform directly: no geometry allocations or FEM work.
@@ -513,6 +526,26 @@ export class StructuralScene {
         bars.castShadow=false;bars.receiveShadow=false;
         this.framesGroup.add(bars);
         points.length=0;colors.length=0;
+      }
+      // Undeformed calculation model, faint and neutral, to compare with the deformed one.
+      if(showAnalyticalDeformation&&this.undeformedTransparency<1&&!this.forceLinesOnly){
+        const original=new Map(nodes.map(n=>[n.id,n]));
+        const ghost=[];
+        const segment=(i,j)=>{
+          const a=original.get(i),b=original.get(j);
+          if(a&&b)ghost.push(a.x,a.y,a.z,b.x,b.y,b.z);
+        };
+        for(const f of this.results.frames)segment(f.i,f.j);
+        for(const [i,j] of areaEdges(this.results.areas))segment(i,j);
+        if(ghost.length){
+          const g=new THREE.BufferGeometry();
+          g.setAttribute('position',new THREE.Float32BufferAttribute(ghost,3));
+          const m=new THREE.LineBasicMaterial({color:0xd8dee4,transparent:true,
+            opacity:1-this.undeformedTransparency,depthWrite:false,toneMapped:false});
+          const lines=new THREE.LineSegments(g,m);
+          lines.name='Modelo sin deformar';lines.renderOrder=-1;
+          this.framesGroup.add(lines);
+        }
       }
       for(const [i,j] of (this.forceLinesOnly?[]:areaEdges(this.results.areas))){
         const a=nodeMap.get(i),b=nodeMap.get(j);

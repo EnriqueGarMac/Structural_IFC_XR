@@ -169,7 +169,7 @@ function populateModes(kind){
 }
 // Panel inputs governed by the active results view (see view-controls.mjs).
 const VIEW_INPUTS={case:['case-select'],component:['force-component'],mode:['mode-select','modal-amplitude'],
-  amplification:['amp'],loads:['show-loads'],displaced:['show-displaced']};
+  amplification:['amp','undeformed-transparency'],loads:['show-loads'],displaced:['show-displaced']};
 function applyViewControls(view){
   syncDisplayMode();
   const forceView=view==='forces'&&Boolean(app.results?.frames?.length);
@@ -214,6 +214,8 @@ function applyViewControls(view){
       row.hidden=!active;
       row.classList.toggle('is-frozen',!active);
       row.title=active?'':'No aplica a esta vista de resultados';
+      // The undeformed ghost is drawn only with the calculation model.
+      if(id==='undeformed-transparency'&&!app.showSAPOnly)row.hidden=true;
     }
   }
   // An IFC with its architectural context must not display analytical
@@ -591,6 +593,11 @@ $('show-sap-only').addEventListener('change',e=>{
   info(app.showSAPOnly?'Solo estructura visible.':'Modelo BIM y resultados visibles.');
 });
 $('hide-ground').addEventListener('change',e=>app.setHideGround(e.target.checked));
+$('undeformed-transparency').addEventListener('input',e=>{
+  const pct=Math.max(0,Math.min(100,Number(e.target.value)||0));
+  $('undeformed-transparency-value').textContent=pct+' %';
+  app.setUndeformedTransparency(pct/100);
+});
 $('amp').addEventListener('input',e=>{
   if(app.teachingAnalysis?.active){
     app.teachingAnalysis.setAmplification(Number(e.target.value));
