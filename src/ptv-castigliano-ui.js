@@ -249,7 +249,9 @@ export function setupPTVCastigliano(app=null,{modelLabel=()=>{}}={}){
     target.appendChild(downloadButton);
   }
   function showViewer({guided=false}={}){
+    if(app)app.energeticsLoadError='';
     if(!app?.trussExperience){
+      if(app)app.energeticsLoadError='El visor tridimensional no está disponible en esta sesión.';
       status('El visor tridimensional no está disponible en esta sesión. Usa el diagrama y el CSV.');
       return false;
     }
@@ -327,7 +329,7 @@ export function setupPTVCastigliano(app=null,{modelLabel=()=>{}}={}){
         '. '+model.nodes.length+' nudos y '+model.bars.length+
         ' barras. Gira con el ratón o entra en Quest VR.',true);
       return true;
-    }catch(error){status('No se pudo mostrar el modelo 3D: '+error.message);return false;}
+    }catch(error){app.energeticsLoadError=String(error?.message??error);status('No se pudo mostrar el modelo 3D: '+app.energeticsLoadError);return false;}
   }
   const render=()=>{
     root.hidden=false;
