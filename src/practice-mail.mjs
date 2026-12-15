@@ -27,3 +27,12 @@ export async function sendPracticeAttachments({email,code,files,fetcher=globalTh
  if(!response.ok||result.ok!==true){const error=Error(result.error||('Error de envío ('+response.status+').'));error.status=response.status;throw error;}
  return true;
 }
+
+// Use the same endpoint and attachment transport as the actual practice.
+// No student names, results, PDF or report-delivery flags are involved.
+export async function sendPracticeTestMail({email,code,fetcher}={}){
+ const address=String(email??'').trim();
+ if(!/^[a-z0-9._%+-]+@gmail\.com$/i.test(address))throw Error('Introduce una dirección @gmail.com válida.');
+ const csv=new Blob(['\ufeffPRUEBA DE CORREO STRUCVERSE;RESULTADO\r\nComprobación de recepción;OK\r\nEste archivo no contiene resultados de la práctica;'],{type:'text/csv;charset=utf-8'});
+ return sendPracticeAttachments({email:address,code,files:{axials:csv},fetcher});
+}
