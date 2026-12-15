@@ -22,3 +22,11 @@ test('typical bar length is the median frame length (glyph sizing of dense latti
   assert.equal(typicalFrameLength(results),4);
   assert.equal(typicalFrameLength({nodes:[],frames:[]}),Infinity);
 });
+
+test('the Bernabéu IFC names every analysed bar like the SAP2000 frame (structure vs context)',()=>{
+  const raw=JSON.parse(readFileSync(new URL('../public/ejemplos/bernabeu.json',import.meta.url),'utf8'));
+  const ifc=readFileSync(new URL('../public/ejemplos/bernabeu.ifc',import.meta.url),'latin1');
+  const names=new Set([...ifc.matchAll(/=IFC(?:BEAM|MEMBER|COLUMN)\('[^']*',#\d+,'([^']*)'/g)].map(m=>m[1]));
+  const frames=raw.frames.map(f=>String(f.id));
+  assert.equal(frames.filter(id=>names.has(id)).length,frames.length);
+});

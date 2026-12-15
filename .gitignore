@@ -9,3 +9,4 @@ resultado_sap*.json
 __pycache__/
 *.pyc
 .DS_Store
+!public/ejemplos/*.ifc
