@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import {groupValidationError} from './footbridge-energetics.mjs';
 import {ENERGETICS_SMALL} from './energetics-practice.mjs';
 import {solvedStateImage} from './practice-state-figure.mjs';
-import {smallPracticeCSV,smallTablesReady,sendPracticeAttachments} from './practice-mail.mjs';
+import {smallPracticeCSV,smallTablesReady,sendPracticeAttachments,sendPracticeTestMail} from './practice-mail.mjs';
 import {fitMailPDF,markMailSent,mailAlreadySent} from './practice-mail-flow.mjs';
 const $=id=>document.getElementById(id);
 export function newPracticeRecord(names,email,teacher=false,group=''){return {group,names:names.map(n=>n.trim()).filter(Boolean),email:email.trim(),started:new Date().toISOString(),teacher,part1:{},evidence:[],deformedViews:{}};}
@@ -114,10 +114,26 @@ export async function sendEnergeticsMail(record,large,{code,kind='report'}={}){
 }
 export function setupEnergeticsReport(app){
  const form=$('energy-registration'),dialog=$('energy-registration-dialog'),error=$('energy-register-error');
- app.requestPracticeGroup=callback=>{app.onPracticeRegistration=callback;error.textContent='';form.reset();dialog.showModal();};
- form.addEventListener('submit',e=>{e.preventDefault();const names=[...form.querySelectorAll('[data-member]')].map(i=>i.value),email=$('energy-group-email').value,group=$('energy-course-group').value;const validation=groupValidationError(names,email,group);if(validation){error.textContent=validation;return;}dialog.close();app.onPracticeRegistration?.(names,email,group);});
- $('energy-register-cancel').addEventListener('click',()=>dialog.close());
- $('energy-register-skip').addEventListener('click',()=>{dialog.close();app.onPracticeRegistration?.([], '');});
+ const testButton=$('energy-register-mail-test'),testStatus=$('energy-register-test-status'),registrationCode=$('energy-register-code'),registrationEmail=$('energy-group-email');
+ let testBusy=false,verifiedEmail='',verifiedCode='';
+ app.requestPracticeGroup=callback=>{app.onPracticeRegistration=callback;error.textContent='';form.reset();verifiedEmail='';verifiedCode='';testStatus.textContent='';dialog.showModal();};
+ registrationEmail.addEventListener('input',()=>{verifiedEmail='';verifiedCode='';testStatus.textContent='';});
+ testButton.addEventListener('click',async()=>{
+  if(testBusy)return;
+  const email=registrationEmail.value.trim(),code=registrationCode.value.trim();
+  if(!/^[a-z0-9._%+-]+@gmail\.com$/i.test(email)){testStatus.textContent='Introduce una dirección @gmail.com válida.';return;}
+  if(!code){testStatus.textContent='Introduce el código de clase.';return;}
+  testBusy=true;verifiedEmail='';verifiedCode='';
+  const controls=[...form.querySelectorAll('input,select,button')];controls.forEach(b=>b.disabled=true);
+  testStatus.textContent='Enviando correo de prueba…';
+  try{await sendPracticeTestMail({email,code});verifiedEmail=email;verifiedCode=code;registrationCode.value='';testStatus.textContent='Envío aceptado. Comprueba Gmail y el correo no deseado antes de comenzar.';}
+  catch(e){testStatus.textContent='Error en el envío: '+e.message;if(e.status===401)registrationCode.value='';}
+  finally{testBusy=false;controls.forEach(b=>b.disabled=false);}
+ });
+ dialog.addEventListener('cancel',e=>{if(testBusy)e.preventDefault();});
+ form.addEventListener('submit',e=>{e.preventDefault();if(testBusy)return;const names=[...form.querySelectorAll('[data-member]')].map(i=>i.value),email=registrationEmail.value,group=$('energy-course-group').value;const validation=groupValidationError(names,email,group);if(validation){error.textContent=validation;return;}const code=verifiedEmail===email.trim()?verifiedCode:'';verifiedEmail='';verifiedCode='';registrationCode.value='';dialog.close();app.onPracticeRegistration?.(names,email,group,code);});
+ $('energy-register-cancel').addEventListener('click',()=>{if(!testBusy){verifiedEmail='';verifiedCode='';registrationCode.value='';dialog.close();}});
+ $('energy-register-skip').addEventListener('click',()=>{if(!testBusy){verifiedEmail='';verifiedCode='';registrationCode.value='';dialog.close();app.onPracticeRegistration?.([], '');}});
  const report=$('energy-report-dialog'),status=$('energy-report-status');let pdf=null,csv=null,nodes=null,current=null;
  const download=(blob,name)=>{const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000);};
  const render=async()=>{
@@ -160,8 +176,7 @@ export function setupEnergeticsReport(app){
   const button=$('energy-mail-test');button.disabled=true;const record=current;
   status.textContent='Probando el envío de CSV a '+record.email+'…';
   try{
-   const csv=new Blob(['\ufeffBarra;Nudo_i;Nudo_j;L_m;A_m2;E_kN_m2;N_kN\r\nPRUEBA;A;B;1;0,001;210000000;1\r\n'],{type:'text/csv;charset=utf-8'});
-   await sendPracticeAttachments({email:record.email,code,files:{axials:csv}});
+   await sendPracticeTestMail({email:record.email,code});
    app.xrControls.mailCode=code;$('energy-class-code').value='';
    status.textContent='Prueba aceptada por Gmail (HTTP 200). Comprueba la bandeja de '+record.email+'. Si no encuentras el correo, revisa la carpeta de correo no deseado.';
   }catch(e){if(e.status===401){app.xrControls.mailCode='';$('energy-class-code').value='';}status.textContent='Prueba fallida: '+e.message+(e.status?' (HTTP '+e.status+')':'');}
