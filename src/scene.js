@@ -342,9 +342,21 @@ export class StructuralScene {
   setBarThickness(value){
     this.barThickness=clampBarThickness(value);
     // Update the wide-line uniform directly: no geometry allocations or FEM work.
-    const width=analyticalGlyphScale(this.results,this.barThickness).width;
+    const width=this.analyticalBarWidth();
     this.framesGroup.traverse(obj=>{if(obj.isLineSegments2&&obj.name==='Barras analíticas')obj.material.linewidth=width;});
     if(this.xrControls)this.xrControls.dirty=true;
+  }
+  // Width of the calculation-model bars. LineMaterial worldUnits widths are in
+  // scene units and ignore the model scale, so in a large model (a 290 m stadium
+  // roof shown at 2.5 m) span*0.15 % was 13 % of the model and the 3-6 m bars
+  // merged into a solid. It is also kept below 1/4 of the typical bar length as
+  // shown at the default 2.5 m size (like the width, it does not follow later size
+  // changes); the building and hall examples are below that limit.
+  analyticalBarWidth(){
+    const width=analyticalGlyphScale(this.results,1).width;
+    const scale=2.5/(this.maxSize||1);
+    const cap=this.results?.areas?.length?Infinity:typicalFrameLength(this.results)*scale*.25;
+    return Math.min(width,cap)*this.barThickness;
   }
   get forceLinesOnly(){return this.sapVisuals?.view==='forces'&&Boolean(this.results?.frames?.length);}
   updateVisualization(rebuildOverlays=true){
@@ -486,7 +498,7 @@ export class StructuralScene {
         const g=new LineSegmentsGeometry();
         g.setPositions(points);g.setColors(colors);
         const m=new LineMaterial({color:0xffffff,vertexColors:true,
-          worldUnits:true,linewidth:glyphScale.width,
+          worldUnits:true,linewidth:this.analyticalBarWidth(),
           toneMapped:false});
         const bars=new LineSegments2(g,m);
         bars.name='Barras analíticas';
