@@ -57,7 +57,12 @@ export async function readIFC(file,onProgress=()=>{}) {
         const instanceMatrix=new THREE.Matrix4().fromArray(pg.flatTransformation);
         const g=source.clone().applyMatrix4(instanceMatrix);
         const c=pg.color;
-        const col=new THREE.Color(Math.max(0,Math.min(1,c?.x??.71)),Math.max(0,Math.min(1,c?.y??.78)),Math.max(0,Math.min(1,c?.z??.84)));
+        // IFC colours are sRGB values (as typed in any BIM tool): read them as such, otherwise
+        // three.js takes them as linear and they are drawn much paler. Elements without a
+        // colour keep the previous default grey.
+        const unit=v=>Math.max(0,Math.min(1,v));
+        const col=c?new THREE.Color().setRGB(unit(c.x),unit(c.y),unit(c.z),THREE.SRGBColorSpace):
+          new THREE.Color(.71,.78,.84);
         // IFC surface transparency (e.g. a see-through façade); 1 when absent.
         const alpha=Number.isFinite(c?.w)?Math.max(0,Math.min(1,c.w)):1;
         items.push({geometry:g,name,guid,ifcType,expressId:flatMesh.expressID,color:col,alpha,
