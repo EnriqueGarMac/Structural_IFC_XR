@@ -58,7 +58,9 @@ export async function readIFC(file,onProgress=()=>{}) {
         const g=source.clone().applyMatrix4(instanceMatrix);
         const c=pg.color;
         const col=new THREE.Color(Math.max(0,Math.min(1,c?.x??.71)),Math.max(0,Math.min(1,c?.y??.78)),Math.max(0,Math.min(1,c?.z??.84)));
-        items.push({geometry:g,name,guid,ifcType,expressId:flatMesh.expressID,color:col,
+        // IFC surface transparency (e.g. a see-through façade); 1 when absent.
+        const alpha=Number.isFinite(c?.w)?Math.max(0,Math.min(1,c.w)):1;
+        items.push({geometry:g,name,guid,ifcType,expressId:flatMesh.expressID,color:col,alpha,
           geometryExpressID:pg.geometryExpressID,instanceGeometry:source,instanceMatrix});
       }
     });

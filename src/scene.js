@@ -248,6 +248,7 @@ export class StructuralScene {
         ifcType:piece.ifcType??null,
         analysisIncluded:piece.analysisIncluded??null,
         baseColor:piece.color??0xb2c7d1,
+        ifcAlpha:piece.alpha??1,
         instanceGeometry:piece.instanceGeometry??null,
         instanceMatrix:piece.instanceMatrix??null,
         geometryExpressID:piece.geometryExpressID??null,
@@ -391,10 +392,11 @@ export class StructuralScene {
       // deform in the educational examples. Imported IFC stays compatible.
       part.deformed.visible=visible&&part.structural!==false&&part.analysisIncluded!==false;
       const structuralDeformation=part.structural!==false&&part.analysisIncluded!==false&&(deform||isModal);
-      const alpha=ifcElementOpacity({
+      // The IFC's own transparency (part.ifcAlpha) is a ceiling for the slider.
+      const alpha=Math.min(part.ifcAlpha??1,ifcElementOpacity({
         opacity:this.ifcOpacity,scope:this.ifcOpacityScope,
         ifcType:part.ifcType,elementName:part.name,structuralDeformation
-      });
+      }));
       const mat=part.orig.material;
       const transparent=alpha<.999;
       if(mat.transparent!==transparent){mat.transparent=transparent;mat.needsUpdate=true;}
@@ -403,9 +405,9 @@ export class StructuralScene {
       mat.depthWrite=!transparent;
       // External IFC results may also contain wall meshes in the displaced
       // layer. Fade these too, otherwise they would conceal the interior.
-      const displacedAlpha=ifcElementOpacity({
+      const displacedAlpha=Math.min(part.ifcAlpha??1,ifcElementOpacity({
         opacity:this.ifcOpacity,scope:this.ifcOpacityScope,ifcType:part.ifcType,elementName:part.name
-      });
+      }));
       const dmat=part.deformed.material;
       const displacedTransparent=displacedAlpha<.999;
       if(dmat.transparent!==displacedTransparent){

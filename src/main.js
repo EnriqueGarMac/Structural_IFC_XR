@@ -28,7 +28,7 @@ import { BucklingTeaching } from './buckling-teaching-ui.js';
 import { BUCKLING_ID, fetchBucklingCatalog, renderBucklingCatalog, markOpenBucklingModel } from './buckling-catalog.mjs';
 import { reactionText } from './reactions.mjs';
 import * as THREE from 'three';
-import {findBestAlignment,makeIFCTransformElements} from './ifc-alignment.mjs';
+import {findBestAlignment,makeIFCTransformElements,findRotation} from './ifc-alignment.mjs';
 import {deformationScale,clampAmplification,formatAmplification} from './deformation-scale.mjs';
 const $=(id)=>document.getElementById(id);
 const workspace=setupWorkspaceTabs();
@@ -79,7 +79,12 @@ function alignIFC(results,notify=true){
       /Edificio de viviendas/i.test(results.meta?.name||''))||
      (/^NAVE_INDUSTRIAL_IMIS\.ifc$/i.test(importedIFCName)&&
       /Nave industrial/i.test(results.meta?.name||'')));
-  const fit=educationalPair?
+  // A SAP2000 example with its own IFC in the same axes (SAP_EXAMPLES): no search,
+  // only web-ifc's Y-up output is turned back to Z-up.
+  const knownExample=Object.values(SAP_EXAMPLES).some(e=>e.ifc&&e.ifc===importedIFCName);
+  const fit=knownExample?
+    {rotation:findRotation('x90'),translation:[0,0,0],rms_m:0,confidence:null,automatic:false}:
+    educationalPair?
     {rotation:{key:'012+++'},translation:[0,0,0],rms_m:0,confidence:null,automatic:false}:
     findBestAlignment(originalIFC,results,mode);
   const matrix=educationalPair?new THREE.Matrix4():
@@ -96,7 +101,7 @@ function alignIFC(results,notify=true){
   app.setResults(results);
   if(selection){app.setLoadSelection(selection);app.showDeformed=displaced;app.updateVisualization();}
   sapGeometryActive=false;
-  const label=educationalPair?'Coordenadas coincidentes':mode==='auto'?('Automática ('+fit.rotation.key+')'):(mode+' ('+fit.rotation.key+')');
+  const label=knownExample?'Coordenadas coincidentes (ejes de SAP2000)':educationalPair?'Coordenadas coincidentes':mode==='auto'?('Automática ('+fit.rotation.key+')'):(mode+' ('+fit.rotation.key+')');
   const confidence=fit.confidence!==null&&fit.confidence<.02?' · orientación ambigua':'';
   const message='Alineación: '+label+' · Desajuste '+fit.rms_m.toFixed(3)+' m'+confidence;
   $('alignment-status').textContent=message;
@@ -306,7 +311,11 @@ function downloadLocalFile(content,name,mime){
   setTimeout(()=>URL.revokeObjectURL(objectURL),30000);
 }
 $('download-demo-ifc').addEventListener('click',()=>{
-  if(sapExample){info('Este ejemplo es un modelo de SAP2000: no tiene IFC.',true);return;}
+  if(sapExample){
+    if(!sapExample.ifcBlob){info('Este ejemplo es un modelo de SAP2000: no tiene IFC.',true);return;}
+    downloadLocalFile(sapExample.ifcBlob,sapExample.ifcName,'application/octet-stream');
+    info('IFC descargado: '+sapExample.ifcName+'.');return;
+  }
   if(!demoActive){info('Selecciona un modelo docente para descargar su IFC.',true);return;}
   const current=demos[activeDemo];
   try{
@@ -332,19 +341,45 @@ $('download-demo-json').addEventListener('click',()=>{
 // Teaching examples computed in SAP2000 (public/ejemplos/<id>.json, exported with
 // sap2000-miscelanea/tools/export_xr.py). Same loading path as "Cargar resultados";
 // ?ejemplo=<id> opens one directly (QR codes).
-const SAP_EXAMPLES={bernabeu:{title:'Cubierta del Santiago Bernabéu (idealización docente)',button:'bernabeu-demo-btn'}};
+// ifc: context model in the SAP2000 axes (rotation x90 only undoes web-ifc's Y-up
+// output); its elements named like the SAP2000 frames are the analysed structure.
+const SAP_EXAMPLES={bernabeu:{title:'Cubierta del Santiago Bernabéu (idealización docente)',button:'bernabeu-demo-btn',
+  ifc:'Bernabeu_estadio.ifc'}};
 let sapExample=null;
 async function openSapExample(id){
   const example=SAP_EXAMPLES[id];
   if(!example){info('No existe el ejemplo '+id+'.',true);return false;}
   status('CARGANDO EJEMPLO…');
   try{
-    const response=await fetch('ejemplos/'+id+'.json');
+    const [response,ifcResponse]=await Promise.all([fetch('ejemplos/'+id+'.json'),
+      example.ifc?fetch('ejemplos/'+id+'.ifc'):null]);
     if(!response.ok||!/json/.test(response.headers.get('content-type')||''))throw Error('HTTP '+response.status);
-    const text=await response.text();
-    demoActive=true; // replace the current model, as the other examples do
-    loadResultsJSON(JSON.parse(text),example.title);
-    sapExample={id,title:example.title,text};
+    const text=await response.text(),raw=JSON.parse(text);
+    let ifcBlob=null;
+    if(ifcResponse?.ok&&!/html/.test(ifcResponse.headers.get('content-type')||''))ifcBlob=await ifcResponse.blob();
+    if(ifcBlob){
+      // Same path as "Cargar IFC" followed by "Cargar resultados", with explicit roles:
+      // only the analysed bars are structure (and deform); the rest is context.
+      const res=await readIFC(new File([ifcBlob],example.ifc),message=>status(message));
+      const frameIds=new Set((raw.frames??[]).map(f=>String(f.id)));
+      const items=res.items.map(item=>{const bar=frameIds.has(String(item.name));
+        return {...item,structural:bar,analysisIncluded:bar};});
+      leaveTrussLesson();
+      app.setResults(null);
+      originalIFC=items.map(item=>({...item,geometry:item.geometry.clone()}));
+      importedIFCName=example.ifc;ifcElementCount=res.elementCount;
+      app.setModel(items);
+      demoActive=false;sapGeometryActive=false;syntheticResults=false;
+      app.showSAPOnly=false;app.showOriginal=true;app.showDeformed=false;app.showFrames=true;
+      $('show-sap-only').checked=false;$('show-original').checked=true;
+      $('show-displaced').checked=false;$('show-frames').checked=true;
+    }else demoActive=true; // no IFC: replace the current model, as the other examples do
+    loadResultsJSON(raw,example.title);
+    for(const button of document.querySelectorAll('.demo-btn')){
+      button.classList.remove('is-current');button.setAttribute('aria-pressed','false');
+    }
+    if(ifcBlob){setModelLabel('IFC del estadio + modelo de cálculo · '+example.title);updateStats(ifcElementCount);}
+    sapExample={id,title:example.title,text,ifcBlob,ifcName:example.ifc};
     $(example.button).classList.add('is-current');$(example.button).setAttribute('aria-pressed','true');
     app.xrControls.selected='—';app.xrControls.dirty=true;
     status('MODELO DOCENTE');
