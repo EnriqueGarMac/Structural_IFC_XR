@@ -11,7 +11,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {LineSegments2} from 'three/addons/lines/LineSegments2.js';
 import {LineSegmentsGeometry} from 'three/addons/lines/LineSegmentsGeometry.js';
 import {LineMaterial} from 'three/addons/lines/LineMaterial.js';
-import { caseNodes, makeDisplacementSampler, maxDisplacement, selectedLoads, loadMagnitude, analyticalNodePositions, areaEdges } from './results.mjs';
+import { caseNodes, makeDisplacementSampler, maxDisplacement, selectedLoads, loadMagnitude, analyticalNodePositions, areaEdges, typicalFrameLength } from './results.mjs';
 import { StructuralXRControls } from './xr-controls.js';
 import {isTerrainElement,displayModeVisibility,shouldRenderDeformedLayer,
   shouldRenderLoadArrows} from './view-filters.mjs';
@@ -513,7 +513,12 @@ export class StructuralScene {
       for(const f of this.results.frames){plateOnly.delete(f.i);plateOnly.delete(f.j);}
       const joints=this.forceLinesOnly?[]:displayedNodes.filter(n=>!plateOnly.has(n.id));
       if(joints.length){
-        const dots=new THREE.InstancedMesh(new THREE.SphereGeometry(this.showSAPOnly?glyphScale.jointRadius:this.maxSize*.008,7,5),
+        // In bar models the dots also stay below 1/8 of the typical bar length: a
+        // 290 m stadium roof would otherwise get 4.6 m spheres every 3-6 m. The
+        // building and hall examples are below that limit and do not change.
+        const dotRadius=this.results.areas?.length?this.maxSize*.008:
+          Math.min(this.maxSize*.008,typicalFrameLength(this.results)*.125);
+        const dots=new THREE.InstancedMesh(new THREE.SphereGeometry(this.showSAPOnly?glyphScale.jointRadius:dotRadius,7,5),
           new THREE.MeshBasicMaterial({color:0xffffff}),joints.length);
         const transform=new THREE.Matrix4();
         joints.forEach((n,i)=>{

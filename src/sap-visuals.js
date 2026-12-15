@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {makeBeamFieldSampler} from './beam-field.mjs';
-import {makeDisplacementSampler,modeNodes,areaEdges,bucklingSummary} from './results.mjs';
+import {makeDisplacementSampler,modeNodes,areaEdges,bucklingSummary,typicalFrameLength} from './results.mjs';
 import {FORCE_COMPONENTS,readForceStations,forceSegments,characteristicStations,
   makeForcePatchCoordinates,forceReadoutFromPoint} from './force-diagrams.mjs';
 import {forcePalette,forceSignColour,FORCE_PALETTES,cssForceGradient,resultColourHex,cssResultGradient} from './visual-palettes.mjs';
@@ -12,6 +12,11 @@ export function makeSAPGeometry(results){
   const nodes=new Map(results.nodes.map(n=>[n.id,new THREE.Vector3(n.x,n.y,n.z)]));
   const pts=[...nodes.values()],extent=new THREE.Box3().setFromPoints(pts).getSize(new THREE.Vector3()).length()||1;
   const pieces=[];
+  // Minimum drawn radius: 0.3 % of the model size. In bar models it is also kept
+  // below 4 % of the typical bar length, so dense lattices of large models (a 290 m
+  // stadium roof with 3-6 m bars) stay open instead of merging into a solid; in
+  // plate models the bars are short secondary members and keep the old rule.
+  const minRadius=results.areas?.length?extent*.003:Math.min(extent*.003,typicalFrameLength(results)*.04);
   for(const f of results.frames){
     const a=nodes.get(f.i),b=nodes.get(f.j);
     if(!a||!b)continue;
@@ -20,7 +25,7 @@ export function makeSAPGeometry(results){
     const section=results.sections?.[f.section];
     const width=Number(section?.t2_m)||extent*.015;
     const depth=Number(section?.t3_m)||extent*.015;
-    const rad=Math.min(length*.18,Math.max(extent*.003,Math.min(extent*.025,Math.min(width,depth)*.23)));
+    const rad=Math.min(length*.18,Math.max(minRadius,Math.min(extent*.025,Math.min(width,depth)*.23)));
     const geometry=new THREE.CylinderGeometry(rad,rad,length,10);
     geometry.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize()));
     const midpoint=a.clone().add(b).multiplyScalar(.5);

@@ -290,6 +290,10 @@ function showDemo(kind='frame'){
     button.classList.toggle('is-current',name===kind);
     button.setAttribute('aria-pressed',String(name===kind));
   }
+  for(const button of document.querySelectorAll('.demo-btn[data-example]')){
+    button.classList.remove('is-current');button.setAttribute('aria-pressed','false');
+  }
+  sapExample=null;
   app.xrControls.selected='—';
   app.xrControls.dirty=true;
   app.updateVisualization();
@@ -302,6 +306,7 @@ function downloadLocalFile(content,name,mime){
   setTimeout(()=>URL.revokeObjectURL(objectURL),30000);
 }
 $('download-demo-ifc').addEventListener('click',()=>{
+  if(sapExample){info('Este ejemplo es un modelo de SAP2000: no tiene IFC.',true);return;}
   if(!demoActive){info('Selecciona un modelo docente para descargar su IFC.',true);return;}
   const current=demos[activeDemo];
   try{
@@ -314,12 +319,40 @@ $('download-demo-ifc').addEventListener('click',()=>{
   }catch(err){console.error(err);info('Error al generar IFC: '+err.message,true);}
 });
 $('download-demo-json').addEventListener('click',()=>{
+  if(sapExample){
+    downloadLocalFile(sapExample.text,sapExample.id+'_XR.json','application/json');
+    info('Resultados descargados: '+sapExample.title+'.');return;
+  }
   if(!demoActive){info('Selecciona un modelo docente para descargar resultados.',true);return;}
   const current=demos[activeDemo];
   downloadLocalFile(JSON.stringify(current.results),
     current.filename+'_FEM.json','application/json');
   info('Resultados descargados: peso propio y viento.');
 });
+// Teaching examples computed in SAP2000 (public/ejemplos/<id>.json, exported with
+// sap2000-miscelanea/tools/export_xr.py). Same loading path as "Cargar resultados";
+// ?ejemplo=<id> opens one directly (QR codes).
+const SAP_EXAMPLES={bernabeu:{title:'Cubierta del Santiago Bernabéu (idealización docente)',button:'bernabeu-demo-btn'}};
+let sapExample=null;
+async function openSapExample(id){
+  const example=SAP_EXAMPLES[id];
+  if(!example){info('No existe el ejemplo '+id+'.',true);return false;}
+  status('CARGANDO EJEMPLO…');
+  try{
+    const response=await fetch('ejemplos/'+id+'.json');
+    if(!response.ok||!/json/.test(response.headers.get('content-type')||''))throw Error('HTTP '+response.status);
+    const text=await response.text();
+    demoActive=true; // replace the current model, as the other examples do
+    loadResultsJSON(JSON.parse(text),example.title);
+    sapExample={id,title:example.title,text};
+    $(example.button).classList.add('is-current');$(example.button).setAttribute('aria-pressed','true');
+    app.xrControls.selected='—';app.xrControls.dirty=true;
+    status('MODELO DOCENTE');
+    return true;
+  }catch(err){console.error(err);status('Error');info('No se pudo abrir el ejemplo: '+err.message,true);return false;}
+}
+app.openSapExample=openSapExample;
+for(const [id,example] of Object.entries(SAP_EXAMPLES))$(example.button).addEventListener('click',()=>openSapExample(id));
 $('demo-btn').addEventListener('click',()=>showDemo('frame'));
 $('roof-demo-btn').addEventListener('click',()=>showDemo('roof'));
 $('ifc-input').addEventListener('change',async(e)=>{
@@ -360,10 +393,11 @@ function loadResultsJSON(raw,name){
       app.showSAPOnly=false;app.showOriginal=true;app.showDeformed=false;app.showFrames=true;
       $('show-sap-only').checked=false;
       $('show-original').checked=true;$('show-displaced').checked=false;$('show-frames').checked=true;
-      for(const config of Object.values(demos)){
-        $(config.button).classList.remove('is-current');
-        $(config.button).setAttribute('aria-pressed','false');
+      for(const button of document.querySelectorAll('.demo-btn')){
+        button.classList.remove('is-current');
+        button.setAttribute('aria-pressed','false');
       }
+      sapExample=null;
       setModelLabel((data.areas.length?data.frames.length?'Modelo de barras y placas · ':'Modelo de placas · ':
         'Modelo de barras · ')+name);
       updateStats(0);
@@ -907,6 +941,7 @@ for(const [name,buttonId,cardId] of [
     'Para usar realidad virtual o mixta, abre la aplicación en Quest Browser';
 })();
 showDemo('frame');
+{const linked=new URLSearchParams(location.search).get('ejemplo');if(linked)openSapExample(linked);}
 setupVRSpectator(app);
 setupBucklingExperience();
 

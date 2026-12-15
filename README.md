@@ -56,6 +56,8 @@ python scripts/sap2000_to_xr.py Modelo.xlsx -o Modelo_XR.json
 
 Exporta desde SAP2000 las tablas de geometría y los resultados que necesites antes de ejecutar el conversor. La aplicación **no ejecuta SAP2000**: visualiza los resultados previamente calculados. La alineación entre IFC y modelo analítico puede ajustarse en el visor.
 
+Los ejemplos docentes incluyen, además del edificio y la nave, la **cubierta del Santiago Bernabéu**: una idealización docente de la cubierta fija (celosía espacial de 1462 nudos y 3136 barras) calculada en SAP2000, con desplazamientos, esfuerzos y reacciones de peso propio (`PP`), una carga de demostración de 1 kN/m² (`DEMO_Q`) y la cubierta retráctil (`DEMO_CARRIL`). Está en `public/ejemplos/bernabeu.json`, se abre también con `?ejemplo=bernabeu` y se regenera con `tools/export_xr.py` de `sap2000-miscelanea`.
+
 Los modelos docentes de pandeo (generados con `sap2000-miscelanea`) añaden a la vista **Modos de pandeo** las tensiones antes de pandear, el mapa **¿pandea o plastifica?**, un **modo pregunta** con descarga de respuestas en CSV y un símbolo por apoyo. En Quest se abren con **DOCENCIA: TENSIONES Y PREGUNTAS**. Detalles y tablas necesarias en [docs/DOCENCIA_PANDEO.md](docs/DOCENCIA_PANDEO.md).
 
 ## Ejecutar localmente
