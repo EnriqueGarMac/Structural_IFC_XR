@@ -24,10 +24,22 @@ export function makeBeamFieldSampler(results,{caseName='',mode=null,offset=[0,0,
       curve=[mode?(jointShape[f.i]??[0,0,0]):(displacements.get(String(f.i))??[0,0,0]),
              mode?(jointShape[f.j]??[0,0,0]):(displacements.get(String(f.j))??[0,0,0])];
     }
-    segments.push({a,v,len2,curve});
+    segments.push({id:String(f.id),a,v,len2,curve});
   }
   if(!segments.length)return()=>[0,0,0,0];
-  return (x,y,z)=>{
+  const byId=new Map(segments.map(s=>[s.id,s]));
+  // frameId: an IFC element named like a SAP2000 frame takes that frame's curve
+  // directly. Without it, the nearest frame is searched among all of them, which
+  // on large models (3136 frames x hundreds of thousands of vertices) takes tens
+  // of seconds.
+  return (x,y,z,frameId=null)=>{
+    const own=frameId===null?null:byId.get(String(frameId));
+    if(own){
+      const q0=x-own.a[0],q1=y-own.a[1],q2=z-own.a[2];
+      const t=Math.max(0,Math.min(1,(q0*own.v[0]+q1*own.v[1]+q2*own.v[2])/own.len2));
+      const [ux,uy,uz]=curveAt(own.curve,t);
+      return [ux,uy,uz,Math.hypot(ux,uy,uz)];
+    }
     let best=null,bestT=0,bestD=Infinity;
     for(const s of segments){
       const q=[x-s.a[0],y-s.a[1],z-s.a[2]];

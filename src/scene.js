@@ -374,6 +374,8 @@ export class StructuralScene {
       makeBeamFieldSampler(this.results,{caseName:this.caseName,offset:this.offset}):
       nodeSample;
     const deform=hasCases&&this.showDeformed&&view==='deformation';
+    // IFC elements named like SAP2000 frames follow their own frame (beam-field.mjs).
+    const frameIds=deform&&hasBeamCurves?new Set(this.results.frames.map(f=>String(f.id))):null;
     this.axes.visible=this.showAxes&&!this.showSAPOnly&&!this.forceLinesOnly;
     this.grid.visible=this.showAxes&&!this.isXR&&!this.showSAPOnly&&!this.forceLinesOnly;
     this.groundMarkers.visible=this.grid.visible;
@@ -421,14 +423,18 @@ export class StructuralScene {
         continue;
       }
       if(!deform)continue;
+      // Context elements (structural or analysisIncluded false) never show a
+      // displaced copy: do not spend time computing one.
+      if(part.structural===false||part.analysisIncluded===false)continue;
       const sample=part.ifcType==='SapArea'?nodeSample:beamSample;
+      const frameId=frameIds?.has(String(part.name))?String(part.name):null;
       const attrs=part.deformed.geometry.getAttribute('position');
       const cs=part.deformed.geometry.getAttribute('color');
       const hs=part.deformed.geometry.getAttribute('heat');
       const src=part.base;
       for(let i=0;i<attrs.count;i++){
         const j=3*i;
-        const [ux,uy,uz,mag]=sample(src[j],src[j+1],src[j+2]);
+        const [ux,uy,uz,mag]=sample(src[j],src[j+1],src[j+2],frameId);
         attrs.array[j]=src[j]+this.amp*ux;
         attrs.array[j+1]=src[j+1]+this.amp*uy;
         attrs.array[j+2]=src[j+2]+this.amp*uz;

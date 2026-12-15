@@ -30,3 +30,16 @@ test('the Bernabéu IFC names every analysed bar like the SAP2000 frame (structu
   const frames=raw.frames.map(f=>String(f.id));
   assert.equal(frames.filter(id=>names.has(id)).length,frames.length);
 });
+
+test('an IFC element named like a frame follows that frame, not the nearest one',async()=>{
+  const {makeBeamFieldSampler}=await import('../src/beam-field.mjs');
+  const results={nodes:[{id:'a',x:0,y:0,z:0},{id:'b',x:10,y:0,z:0},{id:'c',x:10,y:1,z:0}],
+    frames:[{id:'F1',i:'a',j:'b'},{id:'F2',i:'b',j:'c'}],
+    cases:[{name:'PP',displacements:[]}],
+    frameCurves:{PP:{F1:[[0,0,0],[0,0,-1],[0,0,0]],F2:[[0,0,0],[0,0,-5]]}}};
+  const sample=makeBeamFieldSampler(results,{caseName:'PP'});
+  // Mid-span of F1, but closer to F2: the search picks F2, the name keeps F1.
+  assert.deepEqual(sample(5,0,0,'F1').slice(0,3),[0,0,-1]);
+  assert.equal(sample(9.9,.9,0)[2],-4.5);
+  assert.ok(Math.abs(sample(9.9,.9,0,'F1')[2]+0.02)<1e-9);
+});
