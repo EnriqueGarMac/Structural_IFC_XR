@@ -191,3 +191,21 @@ export function makeDisplacementSampler(nodes) {
     return [ux/wSum,uy/wSum,uz/wSum,mag/wSum];
   };
 }
+
+// Median bar length (m) of a results set; dense lattices of large models need
+// glyphs (bar radius, joint dots) sized by it rather than by the model size.
+const typicalLengths=new WeakMap();
+export function typicalFrameLength(results){
+  if(!results)return Infinity;
+  if(typicalLengths.has(results))return typicalLengths.get(results);
+  const nodes=new Map(results.nodes.map(n=>[n.id,n]));
+  const lengths=[];
+  for(const f of results.frames??[]){
+    const a=nodes.get(f.i),b=nodes.get(f.j);
+    if(a&&b){const l=Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z);if(l>1e-9)lengths.push(l);}
+  }
+  lengths.sort((x,y)=>x-y);
+  const value=lengths.length?lengths[Math.floor(lengths.length/2)]:Infinity;
+  typicalLengths.set(results,value);
+  return value;
+}

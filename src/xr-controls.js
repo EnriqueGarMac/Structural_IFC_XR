@@ -563,8 +563,9 @@ export class StructuralXRControls {
       btn('reset-model','RECENTRAR MODELO',38,769,335,70);
       btn('menu-move','RECENTRAR MENÚ',395,769,335,70);
       txt('ELEGIR MODELO',38,847,18,'#8ce9da');
-      btn('demo-frame','EDIFICIO · 3 PLANTAS',38,867,335,60);
-      btn('demo-roof','NAVE INDUSTRIAL',395,867,335,60);
+      btn('demo-frame','EDIFICIO · 3 PLANTAS',38,867,220,60);
+      btn('demo-roof','NAVE INDUSTRIAL',274,867,220,60);
+      btn('demo-bernabeu','BERNABÉU',510,867,220,60);
       btn('teaching-menu','RECURSOS DOCENTES · ELEGIR EXPERIENCIA',38,941,692,61,true);
       btn('exit',app.xrMode==='vr'?'SALIR DE REALIDAD VIRTUAL':'SALIR DE REALIDAD MIXTA',38,1016,692,65);
     }else if(this.page==='teaching'){
@@ -1783,6 +1784,14 @@ export class StructuralXRControls {
         const next=modes[(modes.indexOf(lesson.mode)+1)%modes.length];
         lesson.setMode(next);
       }
+    }
+    else if(id==='demo-bernabeu'){
+      this.notice='Cargando la cubierta del Bernabéu…';this.dirty=true;
+      app.openSapExample?.('bernabeu').then(ok=>{
+        this.selected='—';
+        this.notice=ok?'Cubierta del Bernabéu cargada (SAP2000).':'No se pudo cargar el ejemplo.';
+        this.dirty=true;
+      });
     }
     else if(id==='demo-frame'||id==='demo-roof'){
       const button=$((id==='demo-roof')?'roof-demo-btn':'demo-btn');
