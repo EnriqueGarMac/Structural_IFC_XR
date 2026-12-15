@@ -33,6 +33,7 @@ export async function sendPracticeAttachments({email,code,files,fetcher=globalTh
 export async function sendPracticeTestMail({email,code,fetcher}={}){
  const address=String(email??'').trim();
  if(!/^[a-z0-9._%+-]+@gmail\.com$/i.test(address))throw Error('Introduce una dirección @gmail.com válida.');
- const csv=new Blob(['\ufeffPRUEBA DE CORREO STRUCVERSE;RESULTADO\r\nComprobación de recepción;OK\r\nEste archivo no contiene resultados de la práctica;'],{type:'text/csv;charset=utf-8'});
+ // The deployed mail service validates the exact CSV header for axials without PDF.
+ const csv=new Blob(['\ufeffBarra;L [m];A [m2];E [kN/m2];N real [kN];N virtual [kN];dN/dP [-]\r\nPRUEBA - NO SON RESULTADOS;1;0,001;210000000;0;0;0\r\n'],{type:'text/csv;charset=utf-8'});
  return sendPracticeAttachments({email:address,code,files:{axials:csv},fetcher});
 }
