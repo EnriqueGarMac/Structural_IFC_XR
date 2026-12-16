@@ -780,3 +780,61 @@ body.vr-spectator-watching #stage:has(.vr-view-pending){background:#102633}
 .vr-spectator-overlay [data-watch-actions]{gap:4px}
 .vr-spectator-overlay [data-watch-actions] button{padding:7px 9px;font-size:12px}
 @media (max-width:700px){.vr-spectator-overlay{right:6px;bottom:max(6px,env(safe-area-inset-bottom))}}
+
+/* Native guided practice: keep the actual 3D model and the questions in view.
+   This layout is applied only during the browser practice, never during XR. */
+#energy-web[hidden]{display:none!important}
+.app.energy-browser-active{grid-template-columns:clamp(390px,43vw,640px) minmax(0,1fr)}
+.energy-browser-active .panel-content,.energy-browser-active .workspace-tabs,
+.energy-browser-active .panel-footer{display:none!important}
+.energy-web{display:flex;flex-direction:column;flex:1;min-height:0;color:#263038;background:#f6f7f5}
+.energy-web-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px 10px}
+.energy-web-header h2{margin:0;font-size:20px;letter-spacing:-.4px}
+.energy-web-exit{min-height:36px;border:1px solid #d2dddd;background:#fff;color:#344950;border-radius:6px;padding:5px 13px;font-weight:650}
+.energy-web-tabs{display:grid;grid-template-columns:1fr 1.35fr;padding:0 16px 10px;gap:6px;border-bottom:1px solid #dce1e1}
+.energy-web-tabs .energy-web-button[aria-pressed=true]{background:#e2f1f0;border-color:#43858c;color:#205963}
+.energy-web-content{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:13px 16px 18px;display:flex;flex-direction:column;gap:7px;scrollbar-width:thin}
+.energy-web-content>*{flex-shrink:0}
+.energy-web-row{display:flex;align-items:stretch;gap:6px;min-width:0}
+.energy-web-row>*{min-width:0}
+.energy-web-row:not(.multi)>*{flex:1}
+.energy-web-row.multi{align-items:center}
+.energy-web-button{min-height:42px;padding:10px 9px;border:1px solid #b9cdcf;border-radius:7px;background:white;color:#244a52;font-weight:650;font-size:13px;line-height:1.28;overflow-wrap:anywhere;cursor:pointer}
+.energy-web-button:hover{background:#e7f2f2;border-color:#55959a}
+.energy-web-button.primary{background:#246e79;border-color:#246e79;color:#fff}
+.energy-web-button.primary:hover{background:#195764}
+.energy-web-button:disabled{opacity:.42;cursor:not-allowed}
+.energy-web-text{font-size:14px;line-height:1.45;overflow-wrap:anywhere;padding:2px 0}
+.energy-web-text.large{font-size:16px;font-weight:700;letter-spacing:-.1px}
+.energy-web-text.center{text-align:center;font-variant-numeric:tabular-nums}
+.energy-web-text.accent{font-weight:750;color:#206c75}
+.energy-web-text.emphasis{font-weight:650;color:#775215}
+.energy-web-help{font-size:12px;color:#52686e;margin:3px 0;line-height:1.45}
+.energy-web-feedback{margin:0;padding:11px 12px;border-radius:7px;font-size:14px;font-weight:650;line-height:1.4;border:1px solid}
+.energy-web-feedback.ok{background:#e3f4eb;color:#236545;border-color:#a2ceb6}
+.energy-web-feedback.bad{background:#fff0eb;color:#992f25;border-color:#e4b7aa}
+.energy-web-diagram{display:block;width:100%;height:auto;border-radius:8px;background:#102f3b}
+.energy-web-native{display:grid;gap:6px;padding:8px;border:1px solid #bdd6d7;background:#eaf3f3;border-radius:8px}
+.energy-web-field{display:flex;flex-direction:column;gap:5px;font-weight:650;color:#34535a;font-size:13px}
+.energy-web-field input,.energy-web-field select{display:block;width:100%;border:1px solid #b2c5c6;background:white;color:#23343b;border-radius:7px;padding:11px;font-size:16px;min-height:44px}
+.energy-web-footer{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 16px;border-top:1px solid #dce1e1;background:#fff}
+.energy-browser-active #quest-desktop-open,.energy-browser-active .top-status{display:none!important}
+@media(min-width:701px){.energy-browser-active .topbar{padding:0 14px;gap:5px}}
+@media(max-width:700px){
+  .app.energy-browser-active{height:100vh;height:100dvh;min-height:0;overflow:hidden;display:flex}
+  .energy-browser-active .viewer-pane{height:38vh;height:38dvh;min-height:200px;flex:0 0 auto}
+  .energy-browser-active .viewer-pane .stage{min-height:130px}
+  .energy-browser-active .panel{flex:1;min-height:0;overflow:hidden}
+  .energy-browser-active .brand,.energy-browser-active .footer-metrics,
+  .energy-browser-active .viewer-controls-row .mode-tabs,.energy-browser-active .topbar-title span{display:none!important}
+  .energy-browser-active .topbar{min-height:36px;padding:0 8px;gap:3px}
+  .energy-browser-active .topbar-title strong{font-size:12px}
+  .energy-browser-active #energy-report-open{display:none!important}
+  .energy-web-header{padding:8px 12px 6px}
+  .energy-web-header h2{font-size:17px}
+  .energy-web-tabs{padding:0 10px 6px}
+  .energy-web-content{padding:8px 10px 14px}
+  .energy-web-footer{padding:5px 10px max(5px,env(safe-area-inset-bottom))}
+  .energy-web-button{font-size:13px;min-height:40px;padding:8px 5px}
+  .energy-web-text{font-size:14px}
+}
