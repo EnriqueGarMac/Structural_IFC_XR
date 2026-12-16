@@ -506,8 +506,12 @@ export class StructuralXRControls {
       this.app.teachingAnalysis?.active?150:(this.app.ampMax??150)));
   }
   _buttons(c=this.ctx,targets=this.hits){
+    // Optional native browser presentation: record the same text and buttons
+    // without modifying the physical headset hit areas or rendering.
+    const browserItems=c===this.ctx?this.browserCapture?.questions:this.browserCapture?.controls;
     // A disabled button is drawn dimmed and registers no hit area.
     const btn=(id,label,x,y,w,h,accent=false,enabled=true)=>{
+      browserItems?.push({kind:'button',id,label:String(label),accent,x,y,w,h,enabled});
       if(enabled)targets.push({id,label:String(label),accent,x,y,w,h});
       const active=enabled&&id===this.hoverId;
       rounded(c,x,y,w,h,13,!enabled?'#112633':active?'#356c76':accent?'#1f6670':uiColour.surface,
@@ -516,6 +520,7 @@ export class StructuralXRControls {
       c.textAlign='center';c.textBaseline='middle';c.fillText(label,x+w/2,y+h/2,w-22);
     };
     const txt=(str,x,y,size=21,color=uiColour.muted,align='left')=>{
+      browserItems?.push({kind:'text',text:String(str),x,y,size,color,align});
       c.fillStyle=color;c.textAlign=align;c.textBaseline='middle';
       c.font=size+'px system-ui';c.fillText(String(str),x,y,W-70);
     };
