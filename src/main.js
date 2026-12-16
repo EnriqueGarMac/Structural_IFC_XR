@@ -174,6 +174,10 @@ const VIEW_INPUTS={case:['case-select'],component:['force-component','force-scal
   amplification:['amp','undeformed-transparency'],loads:['show-loads'],displaced:['show-displaced']};
 function applyViewControls(view){
   syncDisplayMode();
+  const planar=!!app.results?.meta?.planarFrame;
+  const components=$('force-component');
+  for(const option of components.options)option.disabled=planar&&!['P','V2','M3'].includes(option.value);
+  if(planar&&components.selectedOptions[0]?.disabled){components.value='M3';app.sapVisuals.setComponent('M3');}
   const forceView=view==='forces'&&Boolean(app.results?.frames?.length);
   $('display-mode').disabled=forceView;
   if(forceView)$('display-mode').value='forces';
@@ -1015,6 +1019,30 @@ showDemo('frame');
 {const linked=new URLSearchParams(location.search).get('ejemplo');if(linked)openSapExample(linked);}
 setupVRSpectator(app);
 setupBucklingExperience();
+if(new URLSearchParams(location.search).has('calculador3d'))openFrameCalculatorViewer();
+async function openFrameCalculatorViewer(){
+  const back=$('frame-calculator-back');back.hidden=false;
+  back.onclick=()=>{location.href='./calculador/?volver=1';};
+  try{
+    status('ABRIENDO ESTRUCTURA PLANA');
+    const url=new URL('./calculador/viewer-bridge.mjs',location.href).href;
+    const {frameViewerResults,TRANSFER_KEY,CASE}=await import(/* @vite-ignore */ url);
+    const saved=sessionStorage.getItem(TRANSFER_KEY);
+    if(!saved)throw Error('No hay un modelo de cálculo en esta pestaña. Vuelve al calculador y pulsa Ver en 3D / XR.');
+    const {model,view}=JSON.parse(saved);
+    const raw=frameViewerResults(model);
+    loadResultsJSON(raw,'Calculador · estructura plana');
+    $('display-mode').value='analytical';$('display-mode').dispatchEvent(new Event('change'));
+    $('case-select').value=CASE;$('case-select').dispatchEvent(new Event('change'));
+    // Start with the actual curved displacement field and applied loads.
+    // The usual Analysis panel selects reactions and N/V/M independently.
+    $('force-component').value={N:'P',V:'V2',M:'M3'}[view]??'M3';
+    $('force-component').dispatchEvent(new Event('change'));
+    workspace.selectTab('analysis');
+    status('ESTRUCTURA PLANA CARGADA');
+    info('Modelo 2D en el plano XZ del visor 3D. X del editor = X, Y del editor = Z. Selecciona esfuerzos, reacciones o deformada. Usa Volver al calculador para editar.');
+  }catch(err){console.error(err);status('Error del calculador');info(err.message,true);}
+}
 if(new URLSearchParams(location.search).get('practica')==='energeticos'){
   workspace.selectTab('teaching');app.practiceBrowserUI.open();
 }
