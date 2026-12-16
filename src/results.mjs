@@ -14,6 +14,7 @@ export function normalizeResults(input) {
   const nodes = (input.nodes || []).map((n, i) => ({
     id: String(n.id ?? n.name ?? i), x: finite(n.x), y: finite(n.y), z: finite(n.z),
     restrained_dof:Array.isArray(n.restrained_dof)?n.restrained_dof.map(Boolean):[],
+    ...(input.meta?.planarFrame?{planar_support:n.planar_support,planar_hinge:Boolean(n.planar_hinge)}:{}),
     ...(Array.isArray(n.support_dof)?{support_dof:n.support_dof.map(Boolean)}:
       legacyIndustrial&&/^R\d+_[BT]_\d+$/.test(String(n.id))&&
       Array.isArray(n.restrained_dof)&&n.restrained_dof.map(Boolean).join(',')==='false,true,false,true,false,true'?
@@ -25,18 +26,20 @@ export function normalizeResults(input) {
   const frames = (input.frames || []).map(f=>({
     id: String(f.id ?? f.name), i: String(f.i), j: String(f.j),
     section: f.section??null,material:f.material??null,
-    local_axes:f.local_axes??null,length_m:f.length_m??null
+    local_axes:f.local_axes??null,length_m:f.length_m??null,
+    ...(input.meta?.planarFrame?{releaseI:Boolean(f.releaseI),releaseJ:Boolean(f.releaseJ)}:{})
   })).filter(f=> f.i !== 'undefined' && f.j !== 'undefined');
   const loads = (input.loads || []).map(l=>({
     frame: String(l.frame), pattern: String(l.pattern ?? 'SIN_PATRON'),
     type: String(l.type ?? 'force_per_length'),
     csys: String(l.csys ?? l.coordinateSystem ?? 'Global'),
     dir: Number(l.dir ?? 6),
+    ...(Array.isArray(l.direction_global)?{direction_global:l.direction_global.map(Number)}:{}),
     start: Math.max(0, Math.min(1, finite(l.start,0))),
     end: Math.max(0, Math.min(1, finite(l.end,1))),
     w1: finite(l.w1), w2: finite(l.w2)
   }));
-  if (loads.some(l=> ![l.start,l.end,l.w1,l.w2,l.dir].every(valid) || l.end<l.start)) throw new Error('Datos de cargas inválidos.');
+  if (loads.some(l=> ![l.start,l.end,l.w1,l.w2,l.dir].every(valid) || l.end<l.start || (l.direction_global && (l.direction_global.length!==3 || !l.direction_global.every(valid) || Math.hypot(...l.direction_global)<1e-10)))) throw new Error('Datos de cargas inválidos.');
   const cases = (input.cases || []).map((c,i)=>({
     name: String(c.name ?? `Caso ${i+1}`),
     stepType: c.stepType || null, stepNum: c.stepNum ?? null,
@@ -57,9 +60,10 @@ export function normalizeResults(input) {
   const pointLoads=(input.pointLoads||[]).map(p=>({
     pattern:String(p.pattern ?? 'SIN_PATRON'), joint:p.joint==null?null:String(p.joint),
     frame:p.frame==null?null:String(p.frame),
-    xyz_m:(p.xyz_m||[]).map(Number), force_kN:(p.force_kN||[0,0,0]).map(Number)
+    xyz_m:(p.xyz_m||[]).map(Number), force_kN:(p.force_kN||[0,0,0]).map(Number),
+    ...(Array.isArray(p.moment_kNm)?{moment_kNm:p.moment_kNm.map(Number)}:{})
   }));
-  if (pointLoads.some(p=>p.xyz_m.length!==3 || p.force_kN.length!==3 || ![...p.xyz_m,...p.force_kN].every(valid)))
+  if (pointLoads.some(p=>p.xyz_m.length!==3 || p.force_kN.length!==3 || ![...p.xyz_m,...p.force_kN].every(valid) || (p.moment_kNm && (p.moment_kNm.length!==3 || !p.moment_kNm.every(valid)))))
     throw new Error('Datos de cargas puntuales inválidos.');
   // Linear buckling: factor lambda multiplies the reference loads of the case.
   const bucklingModes=(input.bucklingModes||[]).map(m=>({...m, factor:Number(m.factor),

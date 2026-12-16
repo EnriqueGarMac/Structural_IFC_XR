@@ -67,7 +67,7 @@ export function createSupportSymbol(kind,size=.35){
   }
   return group;
 }
-export function buildSupportSymbols(nodes,offset=[0,0,0],size=.35,supportGroups=[]){
+export function buildSupportSymbols(nodes,offset=[0,0,0],size=.35,supportGroups=[],frames=[]){
   const group=new THREE.Group();
   group.name='Símbolos 3D de condiciones de borde';
   const byKind=new Map(),supports=[];
@@ -86,7 +86,29 @@ export function buildSupportSymbols(nodes,offset=[0,0,0],size=.35,supportGroups=
       support.joints.forEach(j=>grouped.add(String(j)));
     }
   }
+  // Planar frames have three real DOFs, not six. Render their explicit
+  // support type instead of mistaking a planar pin for a 3D partial restraint.
+  const byId=new Map(nodes.map(n=>[n.id,n]));
+  const at=n=>new THREE.Vector3(n.x+offset[0],n.y+offset[1],n.z+offset[2]);
+  const hinges=new Set();
+  function hinge(point,name){
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(size*.31,size*.065,8,24),
+      new THREE.MeshBasicMaterial({color:0xffc66c,depthTest:false}));
+    ring.rotation.x=Math.PI/2;ring.position.copy(point);ring.name=name;
+    ring.userData={support:name};ring.renderOrder=60;group.add(ring);
+  }
   for(const node of nodes){
+    if(node.planar_support!==undefined){
+      const kind={fixed:'fixed',pin:'pinned',rollerY:'roller',rollerX:'roller'}[node.planar_support];
+      if(kind){
+        const glyph=createSupportSymbol(kind,size);glyph.position.copy(at(node));
+        if(node.planar_support==='rollerX')glyph.rotation.y=Math.PI/2;
+        glyph.traverse(o=>{o.name='Apoyo '+node.planar_support+' · '+node.id;o.userData={support:node.id};});
+        group.add(glyph);
+      }
+      if(node.planar_hinge){hinges.add(node.id);hinge(at(node),'Rótula · '+node.id);}
+      continue;
+    }
     if(grouped.has(String(node.id)))continue;
     const kind=classifySupport(node.support_dof??node.restrained_dof);
     if(!kind)continue;
@@ -94,6 +116,14 @@ export function buildSupportSymbols(nodes,offset=[0,0,0],size=.35,supportGroups=
     supports.push({node:String(node.id),kind,position});
     if(!byKind.has(kind))byKind.set(kind,[]);
     byKind.get(kind).push(position);
+  }
+  for(const f of frames){
+    const a=byId.get(f.i),b=byId.get(f.j);if(!a||!b)continue;
+    const pa=at(a),pb=at(b),length=pa.distanceTo(pb);
+    if(length<1e-9)continue;
+    const t=Math.min(.18,size*.55/length);
+    if(f.releaseI&&!hinges.has(f.i))hinge(pa.clone().lerp(pb,t),'Rótula de extremo · '+f.id+' (i)');
+    if(f.releaseJ&&!hinges.has(f.j))hinge(pb.clone().lerp(pa,t),'Rótula de extremo · '+f.id+' (j)');
   }
   group.userData.supports=supports;
   // Build just one template per kind. Instance its solid components and

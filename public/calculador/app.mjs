@@ -1,17 +1,11 @@
 import {solveFrame,sectionAt,SUPPORTS} from './solver.mjs';
+import {examples} from './examples.mjs';
+import {TRANSFER_KEY} from './viewer-bridge.mjs';
 const $=id=>document.getElementById(id);
 const fmt=(n,d=3)=>Number.isFinite(n)?Number(n.toFixed(d)).toLocaleString('es-ES',{maximumFractionDigits:d}):'—';
 const clone=o=>JSON.parse(JSON.stringify(o));
 const node=(id,x,y,support='free',hinge=false)=>({id,x,y,support,hinge});
 const mem=(id,i,j)=>({id,i,j,E:210,A:30,I:8000,releaseI:false,releaseJ:false});
-const dist=(member,L,q0=-10,q1=q0)=>({id:'Q'+member,type:'dist',member,dir:'gy',a:0,b:L,q0,q1});
-const examples={
- simple:{nodes:[node('N1',0,0,'pin'),node('N2',6,0,'rollerY')],members:[mem('B1','N1','N2')],loads:[dist('B1',6)]},
- cantilever:{nodes:[node('N1',0,0,'fixed'),node('N2',4,0)],members:[mem('B1','N1','N2')],loads:[{id:'P1',type:'node',node:'N2',fx:0,fy:-12,m:0}]},
- continuous:{nodes:[node('N1',0,0,'pin'),node('N2',5,0,'rollerY'),node('N3',10,0,'rollerY')],members:[mem('B1','N1','N2'),mem('B2','N2','N3')],loads:[dist('B1',5,-8),dist('B2',5,-8,-14)]},
- gerber:{nodes:[node('N1',0,0,'fixed'),node('N2',4,0,'free',true),node('N3',8,0,'rollerY')],members:[mem('B1','N1','N2'),mem('B2','N2','N3')],loads:[dist('B2',4)]},
- portal:{nodes:[node('N1',0,0,'fixed'),node('N2',0,3),node('N3',6,3),node('N4',6,0,'fixed')],members:[mem('B1','N1','N2'),mem('B2','N2','N3'),mem('B3','N4','N3')],loads:[dist('B2',6),{id:'P1',type:'node',node:'N3',fx:5,fy:0,m:0}]}
-};
 const KEY='strucverse-planar-frame-v1';
 function sane(v){
  if(!v||!Array.isArray(v.nodes)||!Array.isArray(v.members)||!Array.isArray(v.loads)||v.nodes.length>100||v.members.length>200||v.loads.length>500)throw Error('Archivo JSON no válido o demasiado grande.');
@@ -45,8 +39,15 @@ function sane(v){
  if(nd.size!==nodes.length||md.size!==members.length||new Set(loads.map(l=>l.id)).size!==loads.length)throw Error('Hay identificadores duplicados.');
  return {nodes,members,loads};
 }
-let model=clone(examples.simple);
-try{const saved=localStorage.getItem(KEY);if(saved)model=sane(JSON.parse(saved));}catch{}
+let model=clone(examples.simple),returnView=null;
+try{
+ const returning=new URLSearchParams(location.search).has('volver');
+ const saved=returning?sessionStorage.getItem(TRANSFER_KEY):null;
+ if(saved){
+  const transfer=JSON.parse(saved);model=sane(transfer.model);returnView=transfer.view??'M';
+ }else{const stored=localStorage.getItem(KEY);if(stored)model=sane(JSON.parse(stored));}
+ if(returning){const url=new URL(location.href);url.searchParams.delete('volver');history.replaceState(null,'',url);}
+}catch{}
 let result=null,selectedNode=null,selectedMember=null,selectedLoad=null,tab='nodes',tool='select',barFirst=null,view='geometry';
 let camera={x:3,y:0,scale:70},w=1,h=1,span=6,autoAmp=1,drag=null,hover=null,gridStep=.5;
 const canvas=$('plot'),ctx=canvas.getContext('2d');
@@ -378,5 +379,15 @@ function updateResultUI(){
 }
 function calculate(){try{result=solveFrame(model);view='M';updateResultUI();setView('M');message('Cálculo completado · equilibrio residual '+result.maxResidual.toExponential(1)+' (kN / kN·m) · extremos muestreados.','good');}catch(e){result=null;view='geometry';updateResultUI();message(e.message,'bad');draw();}}
 $('solve').onclick=calculate;
+$('viewer-3d').onclick=()=>{
+ if(!result)calculate();
+ if(!result)return;
+ try{
+  persist();
+  sessionStorage.setItem(TRANSFER_KEY,JSON.stringify({model,view}));
+  location.href='../?calculador3d=1';
+ }catch(e){message('No se pudo transferir el modelo al visor: '+e.message,'bad');}
+};
 $('csv').onclick=()=>{if(!result)return;const num=n=>n===null?'':Number(n.toPrecision(10)).toString().replace('.',',');const rows=['Nudos;Rx (kN);Ry (kN);M (kN·m);Ux (mm);Uy (mm);Giro (mrad)'];for(const n of result.nodes)rows.push([n.id,...[n.Rx,n.Ry,n.M,n.ux*1000,n.uy*1000,n.theta===null?null:1000*n.theta].map(num)].join(';'));rows.push('','Barra;x (m);Lado;N (kN);V (kN);M (kN·m);Ux (mm);Uy (mm);Giro (mrad)');for(const m of result.members)for(const s of m.samples)rows.push([m.id,num(s.x),s.side,...[s.N,s.V,s.M,s.dx*1000,s.dy*1000,s.rot*1000].map(num)].join(';'));download('\ufeff'+rows.join('\r\n')+'\r\n','StrucVerse_resultados_2D.csv','text/csv;charset=utf-8');};
 refreshSelectors();updateLists();clearNode();clearMember();clearLoad();switchTab('nodes');resize();fit();
+if(returnView){persist();calculate();if(result&&['geometry','reactions','N','V','M','deformation'].includes(returnView))setView(returnView);}

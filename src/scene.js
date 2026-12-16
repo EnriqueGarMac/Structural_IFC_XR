@@ -378,6 +378,10 @@ export class StructuralScene {
     const hasCases=Boolean(this.results?.cases?.some(c=>c.name===this.caseName));
     const nodes=hasCases?caseNodes(this.results,this.caseName,this.offset):[];
     this.maxU=maxDisplacement(nodes);
+    if(this.results?.meta?.planarFrame){
+      for(const curve of Object.values(this.results.frameCurves?.[this.caseName]??{}))
+        for(const d of curve)this.maxU=Math.max(this.maxU,Math.hypot(...d));
+    }
     const view=this.sapVisuals?.view||'deformation';
     const shapes=view==='buckling'?this.results?.bucklingModes:view==='modes'?this.results?.modes:null;
     const isModal=Boolean(shapes?.length);
@@ -495,7 +499,7 @@ export class StructuralScene {
     const nodes=caseNodes(this.results,this.caseName,this.offset);
     const size=Math.max(.08,Math.min(.6,(this.maxSize||8)*.028));
     this.supportGroup.visible=this.showSupports&&!this.forceLinesOnly;
-    if(this.supportGroup.visible)this.supportGroup.add(buildSupportSymbols(this.results.nodes,this.offset,size,this.results.supports));
+    if(this.supportGroup.visible)this.supportGroup.add(buildSupportSymbols(this.results.nodes,this.offset,size,this.results.supports,this.results.frames));
     const showAnalyticalDeformation=this.sapVisuals?.view==='deformation'&&this.showSAPOnly&&this.showDeformed&&
       Boolean(this.results.cases?.some(c=>c.name===this.caseName));
     const displayedNodes=analyticalNodePositions(nodes,this.amp,showAnalyticalDeformation);
@@ -508,11 +512,24 @@ export class StructuralScene {
       const heat=new Map(displayedNodes.map(n=>[
         n.id,scaledColors?colorMap(n.magnitude/this.maxU,this.sapVisuals?.palette):new THREE.Color(0x53f0e1)
       ]));
+      const originalMap=new Map(nodes.map(n=>[n.id,vector(n)]));
       for(const f of this.results.frames){
         const a=nodeMap.get(f.i),b=nodeMap.get(f.j);
         if(!a||!b)continue;
-        points.push(...a.toArray(),...b.toArray());
-        colors.push(...heat.get(f.i).toArray(),...heat.get(f.j).toArray());
+        const curve=showAnalyticalDeformation&&this.results.meta?.planarFrame&&this.results.frameCurves?.[this.caseName]?.[f.id];
+        if(curve?.length>1){
+          const p=originalMap.get(f.i),q=originalMap.get(f.j);
+          let previous=null,previousColor=null;
+          for(let k=0;k<curve.length;k++){
+            const d=curve[k],position=p.clone().lerp(q,k/(curve.length-1)).addScaledVector(new THREE.Vector3(...d),this.amp);
+            const c=scaledColors?colorMap(Math.hypot(...d)/this.maxU,this.sapVisuals?.palette):heat.get(f.i);
+            if(previous){points.push(...previous.toArray(),...position.toArray());colors.push(...previousColor.toArray(),...c.toArray());}
+            previous=position;previousColor=c;
+          }
+        }else{
+          points.push(...a.toArray(),...b.toArray());
+          colors.push(...heat.get(f.i).toArray(),...heat.get(f.j).toArray());
+        }
       }
       // In calculation-only mode use one batched world-space wide line for
       // the frame members, not one mesh per bar. Shell edges remain thin.
@@ -609,6 +626,27 @@ export class StructuralScene {
       const origin=tip.clone().addScaledVector(dir,-length);
       glyphs.addArrow(dir,origin,length,c,length*.28,length*.12);
     }
+    const maxMoment=Math.max(1e-9,...pointLoads.map(p=>Math.hypot(...(p.moment_kNm??[0,0,0]))));
+    for(const p of pointLoads){
+      const v=new THREE.Vector3(...(p.moment_kNm??[0,0,0])),m=v.length();if(m<1e-9)continue;
+      v.normalize();
+      const center=new THREE.Vector3(...p.xyz_m).add(new THREE.Vector3(...this.offset));
+      const basis=(Math.abs(v.x)>.8?new THREE.Vector3(0,0,1):new THREE.Vector3(1,0,0));
+      basis.addScaledVector(v,-basis.dot(v)).normalize();
+      const tangent=v.clone().cross(basis).normalize(),radius=this.maxSize*(.045+.035*m/maxMoment);
+      const points=[],colors=[],color=colorMap(m/maxMoment,this.sapVisuals?.palette);
+      let prev=null,tip=null;
+      for(let j=0;j<=32;j++){
+        const angle=.1+Math.PI*1.65*j/32;
+        tip=center.clone().addScaledVector(basis,radius*Math.cos(angle)).addScaledVector(tangent,radius*Math.sin(angle));
+        if(prev){points.push(...prev.toArray(),...tip.toArray());colors.push(...color.toArray(),...color.toArray());}
+        prev=tip;
+      }
+      glyphs.addLineSegments(points,colors);
+      const angle=.1+Math.PI*1.65,heading=basis.clone().multiplyScalar(-Math.sin(angle)).addScaledVector(tangent,Math.cos(angle)).normalize();
+      const len=radius*.42;
+      glyphs.addArrow(heading,tip.clone().addScaledVector(heading,-len*.25),len,color,len*.75,len*.28);
+    }
     const loads=(reference?this.results.loads.filter(inPattern):selectedLoads(this.results,this.pattern))
       .filter(l=>l.type==='force_per_length');
     const maxW=Math.max(1,...loads.map(loadMagnitude));
@@ -626,9 +664,9 @@ export class StructuralScene {
         if(i){pts.push(...this._prevLoadPt.toArray(),...base.toArray());colors.push(...this._prevLoadColor.toArray(),...c.toArray());}
         this._prevLoadPt=base;this._prevLoadColor=c;
         if(i%2===0&&arrowCount<550){
-          const positiveAxis=String(l.csys).toLowerCase()==='global' && [4,5,6].includes(l.dir);
+          const positiveAxis=l.direction_global || (String(l.csys).toLowerCase()==='global' && [4,5,6].includes(l.dir));
           if(positiveAxis&&Math.abs(intensity)>1e-7){
-            const axis=l.dir===4?new THREE.Vector3(1,0,0):l.dir===5?new THREE.Vector3(0,1,0):new THREE.Vector3(0,0,1);
+            const axis=l.direction_global?new THREE.Vector3(...l.direction_global).normalize():l.dir===4?new THREE.Vector3(1,0,0):l.dir===5?new THREE.Vector3(0,1,0):new THREE.Vector3(0,0,1);
             axis.multiplyScalar(Math.sign(intensity));
             const length=this.maxSize*(.035+.15*Math.abs(intensity)/maxW);
             glyphs.addArrow(axis,base,length,c,length*.28,length*.12);
