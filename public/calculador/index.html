@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StrucVerse · Calculador de estructuras planas</title>
+<link rel="icon" href="../imis-structural-xr-mark.svg"><link rel="stylesheet" href="./style.css"></head>
+<body>
+<header class="topbar"><a class="brand" href="../"><img src="../imis-structural-xr-mark.svg" width="36" height="36" alt=""><div><strong>StrucVerse</strong><small>IMIS-Lab · Universidad de Granada</small></div></a>
+<div class="top-title"><h1>Calculador de estructuras planas</h1><p>Vigas y pórticos 2D · Método matricial</p></div><a class="back" href="../">Volver a StrucVerse</a></header>
+<div class="workbar"><label class="example">Ejemplos <select id="example"><option value="">Seleccionar ejemplo…</option><option value="simple">Viga biapoyada</option><option value="cantilever">Ménsula</option><option value="continuous">Viga continua</option><option value="gerber">Viga Gerber (rótula)</option><option value="portal">Pórtico plano</option></select></label><div class="file-actions"><button id="new" type="button">Nuevo modelo</button><button id="save" type="button">Guardar JSON</button><button id="load" type="button">Abrir JSON</button><input id="file" type="file" accept=".json,application/json" hidden></div><button id="solve" class="primary" type="button">Calcular estructura</button></div>
+<main class="workbench">
+<aside class="editor">
+<nav class="editor-tabs" aria-label="Edición"><button data-tab="nodes" aria-pressed="true">Nudos y apoyos</button><button data-tab="members" aria-pressed="false">Barras y rótulas</button><button data-tab="loads" aria-pressed="false">Cargas</button></nav>
+<section id="tab-nodes" class="edit-tab">
+<div class="section-head"><h2>Nudos y apoyos</h2><button class="small" id="new-node">+ Nuevo</button></div>
+<p class="hint">Pulsa un nudo del dibujo para editarlo o introduce sus coordenadas exactas.</p>
+<div id="nodes-list" class="item-list"></div>
+<form id="node-form" class="edit-form">
+<h3 id="node-title">Nuevo nudo</h3><div class="fields two"><label>X (m)<input id="nx" type="number" step="any" required></label><label>Y (m)<input id="ny" type="number" step="any" required></label></div>
+<label>Apoyo<select id="support"><option value="free">Libre</option><option value="pin">Articulado · bloquea X e Y</option><option value="rollerY">Móvil horizontal · bloquea Y</option><option value="rollerX">Móvil vertical · bloquea X</option><option value="fixed">Empotramiento · bloquea X, Y y giro</option></select></label>
+<label class="check"><input id="hinge" type="checkbox"> Rótula interna (libera giro en todas las barras)</label>
+<div class="form-actions"><button class="primary" id="node-add" type="submit">Añadir nudo</button><button id="node-delete" class="danger" type="button" hidden>Eliminar</button></div>
+</form>
+</section>
+<section id="tab-members" class="edit-tab" hidden>
+<div class="section-head"><h2>Barras y rótulas</h2><button class="small" id="new-member">+ Nueva</button></div><p class="hint">Une dos nudos y define las propiedades de la sección. El eje local x va de i a j.</p><div id="members-list" class="item-list"></div>
+<form id="member-form" class="edit-form"><h3 id="member-title">Nueva barra</h3><div class="fields two"><label>Nudo i<select id="mi" required></select></label><label>Nudo j<select id="mj" required></select></label></div><div class="fields three"><label>E (GPa)<input id="E" type="number" step="any" min="0.0001" value="210" required></label><label>A (cm²)<input id="A" type="number" step="any" min="0.0001" value="30" required></label><label>I (cm⁴)<input id="I" type="number" step="any" min="0.0001" value="8000" required></label></div>
+<label class="check"><input id="releaseI" type="checkbox"> Liberar momento en extremo i</label><label class="check"><input id="releaseJ" type="checkbox"> Liberar momento en extremo j</label>
+<div class="form-actions"><button class="primary" id="member-add" type="submit">Añadir barra</button><button id="member-delete" class="danger" type="button" hidden>Eliminar</button></div></form>
+</section>
+<section id="tab-loads" class="edit-tab" hidden>
+<div class="section-head"><h2>Cargas</h2><button class="small" id="new-load">+ Nueva</button></div><p class="hint">Defínelas en nudos o en cualquier tramo de una barra. Las cargas hacia abajo en Y global son negativas.</p><div id="loads-list" class="item-list"></div>
+<form id="load-form" class="edit-form"><h3 id="load-title">Nueva carga</h3><label>Tipo<select id="load-type"><option value="node">Nodal (fuerzas y momento)</option><option value="point">Puntual en barra</option><option value="moment">Momento puntual en barra</option><option value="uniform">Distribuida uniforme</option><option value="triangle">Distribuida triangular</option><option value="trapezoid">Distribuida trapezoidal</option></select></label>
+<div id="load-node"><label>Nudo<select id="ln"></select></label><div class="fields three"><label>Fx (kN)<input id="lfx" type="number" step="any" value="0"></label><label>Fy (kN)<input id="lfy" type="number" step="any" value="-10"></label><label>M (kN·m)<input id="lm" type="number" step="any" value="0"></label></div></div>
+<div id="load-member" hidden><label>Barra<select id="lb"></select></label><p class="hint" id="member-length"></p><div id="load-direction"><label>Dirección<select id="ldir"><option value="gy">Y global (+ hacia arriba)</option><option value="gx">X global (+ derecha)</option><option value="ly">y local (+ perpendicular)</option><option value="lx">x local (+ de i a j)</option></select></label></div><div id="load-point"><div class="fields two"><label>x desde i (m)<input id="lx" type="number" step="any" min="0" value="0"></label><label id="p-label">P (kN)<input id="lp" type="number" step="any" value="-10"></label></div></div>
+<div id="load-dist" hidden><div class="fields two"><label>Inicio a (m)<input id="la" type="number" step="any" min="0" value="0"></label><label>Fin b (m)<input id="le" type="number" step="any" min="0" value="6"></label></div><div class="fields two"><label>q(a) (kN/m)<input id="q0" type="number" step="any" value="-10"></label><label>q(b) (kN/m)<input id="q1" type="number" step="any" value="-10"></label></div><p class="hint" id="dist-hint"></p></div></div>
+<div class="form-actions"><button class="primary" id="load-add" type="submit">Añadir carga</button><button id="load-delete" class="danger" type="button" hidden>Eliminar</button></div></form>
+</section>
+<div class="editor-foot"><span>Unidades: m · kN · kN·m</span><span id="counts"></span></div></aside>
+<section class="workspace">
+<div class="canvas-card">
+<div class="canvas-toolbar"><div class="draw-tools" role="group" aria-label="Herramientas de dibujo"><button data-tool="select" aria-pressed="true">Seleccionar</button><button data-tool="node" aria-pressed="false">+ Nudo</button><button data-tool="member" aria-pressed="false">+ Barra</button><button data-tool="pan" aria-pressed="false">Mover</button></div><div class="zoom-tools"><button id="zoom-in" aria-label="Acercar">+</button><button id="zoom-out" aria-label="Alejar">−</button><button id="fit">Ajustar</button></div></div>
+<div id="plot-wrap"><canvas id="plot" aria-label="Dibujo interactivo de la estructura plana"></canvas><div id="plot-tip" hidden></div><div class="axis-key"><span>Y ↑</span><span>X →</span></div><div id="plot-hint" class="plot-hint">Selecciona un nudo o una barra.</div></div>
+<div class="canvas-bottom"><label><input id="snap" type="checkbox" checked> Ajustar a rejilla</label><label>Paso (m) <select id="grid"><option>.1</option><option>.25</option><option selected>.5</option><option>1</option><option>2</option></select></label><span id="cursor">X — · Y —</span></div>
+</div>
+<section class="result-card"><div class="section-head"><div><h2>Resultados</h2><p id="status" role="status">Pulsa «Calcular estructura».</p></div><button id="csv" disabled>Exportar CSV</button></div>
+<div class="result-tabs" role="group" aria-label="Resultado"><button data-view="geometry" aria-pressed="true">Modelo</button><button data-view="reactions" disabled>Reacciones</button><button data-view="N" disabled>Axil N</button><button data-view="V" disabled>Cortante V</button><button data-view="M" disabled>Momento M</button><button data-view="deformation" disabled>Deformada</button></div>
+<div id="scale-controls" hidden><label>Amplificación <input id="amp" type="range" min="0" max="3" step=".1" value="1"> <output id="amp-value"></output></label></div>
+<div id="summary" class="summary" hidden></div><div id="query" hidden><h3>Consulta de una sección</h3><div class="query-fields"><label>Barra<select id="query-bar"></select></label><label>x desde i (m)<input id="query-x" type="number" step="any" min="0" value="0"></label><label>Evaluar<select id="query-side"><option value="right">Por la derecha</option><option value="left">Por la izquierda</option></select></label></div><div id="query-value"></div></div>
+<div id="tables" hidden><details open><summary>Reacciones y desplazamientos nodales</summary><div id="node-results" class="table-wrap"></div></details><details><summary>Extremos y valores extremos por barra</summary><div id="member-results" class="table-wrap"></div></details></div>
+<p class="signs">Ejes globales X/Y, Y hacia arriba. N positivo a tracción, V positivo en la convención del corte izquierdo, M positivo sagante respecto al eje local y. Diagramas positivos dibujados hacia +y local. Giro/momento aplicado positivo antihorario.</p>
+</section></section></main>
+<footer class="site-footer">Herramienta educativa · Modelo elástico lineal, pequeñas deformaciones, Euler–Bernoulli, sin peso propio automático, no linealidad ni comprobación normativa. No sustituye una verificación de proyecto.</footer>
+<script type="module" src="./app.mjs"></script></body></html>
