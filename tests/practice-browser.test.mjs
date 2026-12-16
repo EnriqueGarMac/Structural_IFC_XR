@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {practiceBrowserRows} from '../src/practice-browser-ui.js';
+import {practiceBrowserRows,practiceBrowserColumns} from '../src/practice-browser-ui.js';
 
 test('browser practice keeps shared text and answer controls on the same row',()=>{
  const rows=practiceBrowserRows([
@@ -25,4 +25,20 @@ test('browser rows preserve all columns and disabled controls',()=>{
  ]);
  assert.deepEqual(rows.map(row=>row.length),[3,2]);
  assert.equal(rows[1][0].enabled,false);
+});
+
+test('practice heading and teacher button get readable widths, including on mobile',()=>{
+ const rows=practiceBrowserRows([
+  {kind:'text',text:'PARTE I · RESOLUCIÓN MANUAL',x:38,y:213,size:24},
+  {kind:'button',id:'teacher-toggle',label:'MODO PROFESOR',x:502,y:190,w:228,h:42,enabled:true}
+ ]);
+ assert.equal(rows.length,1);
+ assert.equal(practiceBrowserColumns(rows[0]),'minmax(0, 2fr) minmax(0, 1fr)');
+});
+test('answer labels, buttons, tables and single-row text use consistent grid fractions',()=>{
+ const label={kind:'text',text:'1 · A–B',size:21};
+ const button={kind:'button',w:692};
+ assert.equal(practiceBrowserColumns([label,button]),'minmax(0, 1fr) minmax(0, 1fr)');
+ assert.equal(practiceBrowserColumns([label,label,label]),'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)');
+ assert.equal(practiceBrowserColumns([button]),'minmax(0, 1fr)');
 });
