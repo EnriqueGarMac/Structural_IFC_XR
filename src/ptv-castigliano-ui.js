@@ -423,10 +423,11 @@ export function setupPTVCastigliano(app=null,{modelLabel=()=>{}}={}){
   if(app)app.openEnergeticsPart=(number,options={})=>{
     part=number===2?2:1;reveal=false;persist();
     $('teaching-picker').hidden=true;
-    if(options.guided){root.hidden=false;root.innerHTML='<div class="teaching-active-head"><strong>Práctica guiada · StrucVerse</strong><span>Usa el menú de Quest o su simulación en PC.</span></div><button type="button" class="secondary-btn" id="guided-report">Guion PDF / tablas y correo</button><button type="button" class="secondary-btn" id="guided-restart">Nuevo grupo</button>';root.querySelector('#guided-report').addEventListener('click',()=>app.openEnergeticsReport?.());root.querySelector('#guided-restart').addEventListener('click',()=>app.xrControls.command('ptv-reset'));}else render();
+    if(options.guided){root.hidden=false;root.innerHTML='<div class="teaching-active-head"><strong>Práctica guiada · StrucVerse</strong><span>Puedes continuar en el navegador o mediante el menú de Quest.</span></div><button type="button" class="secondary-btn" id="guided-report">Guion PDF / tablas y correo</button><button type="button" class="secondary-btn" id="guided-restart">Nuevo grupo</button>';root.querySelector('#guided-report').addEventListener('click',()=>app.openEnergeticsReport?.());root.querySelector('#guided-restart').addEventListener('click',()=>app.xrControls.command('ptv-reset'));}else render();
     return showViewer(options);
   };
   start.addEventListener('click',()=>{
+    if(app?.practiceBrowserUI&&!app.isXR){app.practiceBrowserUI.open();return;}
     if(app?.questDesktopPreviewUI&&!app.isXR){app.questDesktopPreviewUI.open();app.xrControls.command('ptv-open');return;}
     $('teaching-picker').hidden=true;render();
     showViewer();

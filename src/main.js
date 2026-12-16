@@ -10,6 +10,7 @@ import {setupTeachingAnalysis} from './teaching-analysis-ui.js';
 import { StructuralScene } from './scene.js';
 import {setupPerformanceBenchmark} from './performance-benchmark-ui.js';
 import {setupQuestDesktopPreview} from './quest-desktop-preview-ui.js';
+import {setupPracticeBrowser} from './practice-browser-ui.js';
 import {setupTeacherMode} from './teacher-mode-ui.js';
 import {setupVRSpectator} from './vr-spectator.js';
 import {setupEnergeticsReport} from './energetics-report.js';
@@ -38,6 +39,7 @@ setupEnergeticsReport(app);
 setupPTVCastigliano(app,{modelLabel:setModelLabel});
 setupPerformanceBenchmark(app);
 setupQuestDesktopPreview(app);
+setupPracticeBrowser(app,{selectTeaching:()=>workspace.selectTab('teaching')});
 setupTeachingAnalysis(app,{selectWorkspace:name=>workspace.selectTab(name)});
 setupLanguage(app);
 app.sapVisuals=new SAPVisuals(app);
@@ -712,6 +714,21 @@ app.renderer.domElement.addEventListener('pointermove',event=>{
     forceReadout.hidden=false;return;
   }
   if(app.trussExperience?.active){
+    // During guided energetics, do not reveal the vertical or other nodal
+    // displacements from the desktop tooltip before Castigliano is validated.
+    if(!app.isXR&&app.trussExperience.energeticsVisual?.guided&&app.trussExperience.previewOnly){
+      const rect=app.renderer.domElement.getBoundingClientRect();
+      if(!app.xrControls.guidedNodeInspectionActive()||!rect.width||!rect.height){forceReadout.hidden=true;return;}
+      app.mouse.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);
+      app.pickRaycaster.setFromCamera(app.mouse,app.camera);
+      const probe=app.xrControls.getEnergyNodeProbe(),data=probe.pick(app.pickRaycaster);
+      if(!data){forceReadout.hidden=true;return;}
+      forceReadout.textContent=probe.formatLabel(data);
+      const stage=$('stage').getBoundingClientRect();
+      forceReadout.style.left=Math.max(8,Math.min(stage.width-260,event.clientX-stage.left+15))+'px';
+      forceReadout.style.top=Math.max(8,Math.min(stage.height-105,event.clientY-stage.top+15))+'px';
+      forceReadout.hidden=false;return;
+    }
     if(app.isXR||!app.showResultInspection||(app.trussExperience.previewOnly&&!app.xrControls.guidedNodeInspectionActive())){forceReadout.hidden=true;return;}
     const rect=app.renderer.domElement.getBoundingClientRect();
     if(rect.width<=0||rect.height<=0)return;
@@ -799,7 +816,12 @@ app.renderer.domElement.addEventListener('pointerup',event=>{
   if(app.trussExperience?.active){
     const hit=app.trussExperience.pick(app.pickRaycaster);
     if(hit){
-      if(hit.kind==='node'&&app.xrControls.selectPracticeNode(hit.id))return;
+      if(hit.kind==='node'&&app.xrControls.selectPracticeNode(hit.id)){app.practiceBrowserUI?.refresh(true);return;}
+      if(hit.kind==='node'&&app.xrControls.guidedNodeInspectionActive()){
+        const probe=app.xrControls.getEnergyNodeProbe(),data=probe.dataFor(hit.id);
+        if(data){probe.pin(data);app.xrControls.dirty=true;app.practiceBrowserUI?.refresh(true);return;}
+      }
+      if(app.trussExperience.energeticsVisual?.guided&&app.trussExperience.previewOnly)return;
       if(hit.kind==='bar')app.trussExperience.selectBar(hit.id);
       else app.trussExperience.selectNode(hit.id);
     }
@@ -993,6 +1015,9 @@ showDemo('frame');
 {const linked=new URLSearchParams(location.search).get('ejemplo');if(linked)openSapExample(linked);}
 setupVRSpectator(app);
 setupBucklingExperience();
+if(new URLSearchParams(location.search).get('practica')==='energeticos'){
+  workspace.selectTab('teaching');app.practiceBrowserUI.open();
+}
 
 // Buckling teaching models published in public/pandeo/ (buckling-catalog.mjs):
 // ?pandeo=A1 (one link, and one QR, per model), the "Recursos docentes" card and
