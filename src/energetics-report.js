@@ -6,7 +6,7 @@ import {groupValidationError} from './footbridge-energetics.mjs';
 import {ENERGETICS_SMALL} from './energetics-practice.mjs';
 import {solvedStateImage} from './practice-state-figure.mjs';
 import {smallPracticeCSV,smallTablesReady,sendPracticeAttachments,sendPracticeTestMail} from './practice-mail.mjs';
-import {fitMailPDF,markMailSent,mailAlreadySent} from './practice-mail-flow.mjs';
+import {fitMailPDF,markMailSent,mailAlreadySent,registeredMail,practiceDownloadAccess} from './practice-mail-flow.mjs';
 const $=id=>document.getElementById(id);
 export function newPracticeRecord(names,email,teacher=false,group=''){return {group,names:names.map(n=>n.trim()).filter(Boolean),email:email.trim(),started:new Date().toISOString(),teacher,part1:{},evidence:[],deformedViews:{}};}
 export function recordPart1(record,g){
@@ -103,9 +103,9 @@ export async function sendEnergeticsMail(record,large,{code,kind='report'}={}){
  if(!record?.email||record.email.endsWith('.invalid'))throw Error('No hay correo registrado.');
  const files={};
  if(kind==='small'){const ptvOnly=!record.part1?.parameter;if(!smallTablesReady(ENERGETICS_SMALL,record,{ptvOnly}))throw Error('Completa los axiles del método antes de enviar.');files.small=csvBlob(smallPracticeCSV(ENERGETICS_SMALL,record,{ptvOnly}));}
- else if(kind==='tables'){if(!large?.tablesReady)throw Error('Completa los estados real, virtual y paramétrico antes de enviar.');files.axials=csvBlob(large.csv());}
+ else if(kind==='tables'){if(!practiceDownloadAccess(record,large).tables)throw Error('Completa los estados real, virtual y paramétrico antes de enviar.');files.axials=csvBlob(large.csv());}
  else {
-  if(!large?.done||!large.tablesReady||!smallTablesReady(ENERGETICS_SMALL,record))throw Error('Completa las dos partes de la práctica para enviar el guion final.');
+  if(!practiceDownloadAccess(record,large).final||!smallTablesReady(ENERGETICS_SMALL,record))throw Error('Completa las dos partes de la práctica para enviar el guion final.');
   files.axials=csvBlob(large.axialCSV());files.nodes=csvBlob(large.nodalCSV());
   const other=Object.values(files).reduce((n,b)=>n+(b?.size??0),0);
   files.pdf=await fitMailPDF(options=>buildPracticePDF(record,large,options),other);
@@ -116,8 +116,9 @@ export function setupEnergeticsReport(app){
  const form=$('energy-registration'),dialog=$('energy-registration-dialog'),error=$('energy-register-error');
  const testButton=$('energy-register-mail-test'),testStatus=$('energy-register-test-status'),registrationCode=$('energy-register-code'),registrationEmail=$('energy-group-email');
  let testBusy=false,verifiedEmail='',verifiedCode='';
- app.requestPracticeGroup=callback=>{app.onPracticeRegistration=callback;error.textContent='';form.reset();verifiedEmail='';verifiedCode='';testStatus.textContent='';dialog.showModal();};
- registrationEmail.addEventListener('input',()=>{verifiedEmail='';verifiedCode='';testStatus.textContent='';});
+ app.requestPracticeGroup=callback=>{app.onPracticeRegistration=callback;error.textContent='';form.reset();verifiedEmail='';verifiedCode='';testStatus.textContent='';updateRegistrationMail();dialog.showModal();};
+ const updateRegistrationMail=()=>{const hasEmail=Boolean(registrationEmail.value.trim());testButton.disabled=!hasEmail;registrationCode.disabled=!hasEmail;};
+ registrationEmail.addEventListener('input',()=>{verifiedEmail='';verifiedCode='';testStatus.textContent='';updateRegistrationMail();});
  testButton.addEventListener('click',async()=>{
   if(testBusy)return;
   const email=registrationEmail.value.trim(),code=registrationCode.value.trim();
@@ -128,38 +129,49 @@ export function setupEnergeticsReport(app){
   testStatus.textContent='Enviando correo de prueba…';
   try{await sendPracticeTestMail({email,code});verifiedEmail=email;verifiedCode=code;registrationCode.value='';testStatus.textContent='Envío aceptado. Comprueba Gmail y el correo no deseado antes de comenzar.';}
   catch(e){testStatus.textContent='Error en el envío: '+e.message;if(e.status===401)registrationCode.value='';}
-  finally{testBusy=false;controls.forEach(b=>b.disabled=false);}
+  finally{testBusy=false;controls.forEach(b=>b.disabled=false);updateRegistrationMail();}
  });
  dialog.addEventListener('cancel',e=>{if(testBusy)e.preventDefault();});
  form.addEventListener('submit',e=>{e.preventDefault();if(testBusy)return;const names=[...form.querySelectorAll('[data-member]')].map(i=>i.value),email=registrationEmail.value,group=$('energy-course-group').value;const validation=groupValidationError(names,email,group);if(validation){error.textContent=validation;return;}const code=verifiedEmail===email.trim()?verifiedCode:'';const started=app.onPracticeRegistration?.(names,email,group,code);if(started===false){error.textContent=app.xrControls.groupError||'No se pudo iniciar la práctica. Vuelve a intentarlo.';return;}verifiedEmail='';verifiedCode='';registrationCode.value='';dialog.close();});
  $('energy-register-cancel').addEventListener('click',()=>{if(!testBusy){verifiedEmail='';verifiedCode='';registrationCode.value='';dialog.close();}});
  $('energy-register-skip').addEventListener('click',()=>{if(!testBusy){const started=app.onPracticeRegistration?.([], '');if(started===false){error.textContent=app.xrControls.groupError||'No se pudo iniciar la práctica. Vuelve a intentarlo.';return;}verifiedEmail='';verifiedCode='';registrationCode.value='';dialog.close();}});
- const report=$('energy-report-dialog'),status=$('energy-report-status');let pdf=null,csv=null,nodes=null,current=null;
+ const report=$('energy-report-dialog'),status=$('energy-report-status');let pdf=null,csv=null,nodes=null,current=null,renderedLarge=null,renderedStage='',generation=0;
+ const access=()=>practiceDownloadAccess(app.xrControls.practiceRecord,app.xrControls.largePractice);
+ const fresh=()=>current===app.xrControls.practiceRecord&&renderedLarge===app.xrControls.largePractice&&renderedStage===renderedLarge?.stage;
+ const csvName=()=>renderedStage==='complete'?'Axiles_Celosía.csv':'Celosia_Calculo_PTV_Castigliano.csv';
+ const availableFiles=()=>fresh()?[...(access().final&&pdf?[new File([pdf],'StrucVerse_guion.pdf',{type:'application/pdf'})]:[]),...(access().tables&&csv?[new File([csv],csvName(),{type:'text/csv'})]:[]),...(access().final&&nodes?[new File([nodes],'Desplazamientos_Celosía.csv',{type:'text/csv'})]:[])]:[];
  const download=(blob,name)=>{const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000);};
  const render=async()=>{
+  const token=++generation;
   current=app.xrControls.practiceRecord;const large=app.xrControls.largePractice;
-  if(!current)return;
-  const test=$('energy-mail-test');test.hidden=!app.teacherMode?.enabled;test.disabled=!current.email||current.email.endsWith('.invalid');
-  pdf=null;csv=null;nodes=null;status.textContent='Preparando el documento…';
+  renderedLarge=large;renderedStage=large?.stage??'';
+  const allowed=access(),mail=registeredMail(current);
+  pdf=null;csv=null;nodes=null;
   for(const id of ['energy-pdf-download','energy-csv-download','energy-nodes-download','energy-share','energy-mail','energy-mail-tables'])$(id).disabled=true;
-  try{
-   pdf=await buildPracticePDF(current,large,{interim:!large?.done});
-   if(large?.tablesReady)csv=new Blob([large.done?large.axialCSV():large.csv()],{type:'text/csv;charset=utf-8'});
-   if(large?.done)nodes=new Blob([large.nodalCSV()],{type:'text/csv;charset=utf-8'});
-   $('energy-pdf-download').disabled=false;$('energy-csv-download').disabled=!csv;$('energy-nodes-download').disabled=!nodes;$('energy-mail').disabled=!current.email||current.email.endsWith('.invalid')||!large?.done||mailAlreadySent(current,'report');$('energy-mail-tables').disabled=!current.email||current.email.endsWith('.invalid')||!large?.tablesReady||mailAlreadySent(current,'tables');
-   const files=[new File([pdf],'StrucVerse_guion.pdf',{type:'application/pdf'}),...(csv?[new File([csv],(app.xrControls.largePractice?.done?'Axiles_Celosía.csv':'Celosia_Calculo_PTV_Castigliano.csv'),{type:'text/csv'})]:[]),...(nodes?[new File([nodes],'Desplazamientos_Celosía.csv',{type:'text/csv'})]:[])];
-   $('energy-share').disabled=!navigator.canShare?.({files});
-   status.textContent=current.email?'Documento preparado. Puedes enviar los archivos directamente o descargarlos.':'Documento preparado. Sin correo registrado: descarga local.';
-  }catch(e){status.textContent='No se pudo generar el PDF: '+e.message;}
+  const test=$('energy-mail-test');test.hidden=!app.teacherMode?.enabled||!mail;test.disabled=!mail;
+  $('energy-report-code-label').hidden=!mail;$('energy-mail').hidden=!mail;$('energy-mail-tables').hidden=!mail;
+  if(!allowed.tables){status.textContent='Las tablas se desbloquean al validar los tres estados de la Parte II. El guion final se habilita al finalizar la práctica.';return;}
+  csv=csvBlob(allowed.final?large.axialCSV():large.csv());
+  nodes=allowed.final?csvBlob(large.nodalCSV()):null;
+  $('energy-csv-download').disabled=!csv;$('energy-nodes-download').disabled=!nodes;
+  $('energy-mail-tables').disabled=!mail||mailAlreadySent(current,'tables');
+  if(allowed.final){
+   status.textContent='Preparando el guion final…';
+   try{const built=await buildPracticePDF(current,large,{interim:false});if(token!==generation||!fresh()||!access().final)return;pdf=built;}
+   catch(e){if(token!==generation||!fresh())return;status.textContent='No se pudo generar el PDF: '+e.message;return;}
+   $('energy-pdf-download').disabled=!pdf;$('energy-mail').disabled=!mail||mailAlreadySent(current,'report');
+  }
+  $('energy-share').disabled=!navigator.canShare?.({files:availableFiles()});
+  status.textContent=allowed.final?'Guion final y tablas disponibles.': 'Descarga la tabla CSV para calcular los desplazamientos. El PDF final y los resultados nodales se habilitarán tras validar las respuestas.';
  };
- app.openEnergeticsReport=()=>{if(!app.xrControls.practiceRecord)return;if(!report.open)report.showModal();render();};
- app.updatePracticeReportButton=()=>{$('energy-report-open').hidden=!app.xrControls.practiceRecord;};
+ app.openEnergeticsReport=()=>{if(!access().tables)return;if(!report.open)report.showModal();render();};
+ app.updatePracticeReportButton=()=>{const allowed=access(),button=$('energy-report-open');button.hidden=!allowed.tables;button.textContent=allowed.final?'Guion PDF':'Tablas CSV';if(report.open&&!fresh())render();};
  $('energy-report-open').addEventListener('click',()=>app.openEnergeticsReport());
- $('energy-pdf-download').addEventListener('click',()=>{if(pdf)download(pdf,'StrucVerse_guion.pdf');});
- $('energy-csv-download').addEventListener('click',()=>{if(csv)download(csv,(app.xrControls.largePractice?.done?'Axiles_Celosía.csv':'Celosia_Calculo_PTV_Castigliano.csv'));});
- $('energy-nodes-download').addEventListener('click',()=>{if(nodes)download(nodes,'Desplazamientos_Celosía.csv');});
+ $('energy-pdf-download').addEventListener('click',()=>{if(fresh()&&access().final&&pdf)download(pdf,'StrucVerse_guion.pdf');});
+ $('energy-csv-download').addEventListener('click',()=>{if(fresh()&&access().tables&&csv)download(csv,csvName());});
+ $('energy-nodes-download').addEventListener('click',()=>{if(fresh()&&access().final&&nodes)download(nodes,'Desplazamientos_Celosía.csv');});
  const sendFromDialog=async kind=>{
-  if(!current?.email)return;
+  if(!fresh()||!registeredMail(current)||(kind==='report'?!access().final:!access().tables))return;
   if(mailAlreadySent(current,kind)){status.textContent='Este correo ya se ha enviado correctamente.';return;}
   const code=$('energy-class-code').value.trim()||app.xrControls.mailCode||'';
   if(!code){status.textContent='Introduce el código de clase para enviar.';return;}
@@ -167,7 +179,7 @@ export function setupEnergeticsReport(app){
   status.textContent='Enviando…';
   try{await sendEnergeticsMail(current,app.xrControls.largePractice,{code,kind});app.xrControls.mailCode=code;markMailSent(current,kind);if(kind==='tables')app.xrControls.completeTablesMail?.();status.textContent=kind==='tables'?'Tablas enviadas. Abre Gmail en el PC (revisa también el correo no deseado), importa el CSV en Excel y calcula los desplazamientos antes de volver a StrucVerse.':'Correo enviado correctamente. Si no lo encuentras en tu bandeja de entrada, revisa la carpeta de correo no deseado.';$('energy-class-code').value='';if(kind==='tables')window.alert(translate(status.textContent));}
   catch(e){status.textContent=e.message;if(e.status===401){app.xrControls.mailCode='';$('energy-class-code').value='';}}
-  finally{buttons[0].disabled=!app.xrControls.largePractice?.done||mailAlreadySent(current,'report');buttons[1].disabled=!app.xrControls.largePractice?.tablesReady||mailAlreadySent(current,'tables');}
+  finally{buttons[0].disabled=!fresh()||!registeredMail(current)||!access().final||mailAlreadySent(current,'report');buttons[1].disabled=!fresh()||!registeredMail(current)||!access().tables||mailAlreadySent(current,'tables');}
  };
  $('energy-mail-test').addEventListener('click',async()=>{
   if(!app.teacherMode?.enabled||!current?.email||current.email.endsWith('.invalid'))return;
@@ -184,6 +196,6 @@ export function setupEnergeticsReport(app){
  });
  $('energy-mail').addEventListener('click',()=>sendFromDialog('report'));
  $('energy-mail-tables').addEventListener('click',()=>sendFromDialog('tables'));
- $('energy-share').addEventListener('click',async()=>{if(!pdf)return;try{await navigator.share({title:'StrucVerse · Guion de prácticas',files:[new File([pdf],'StrucVerse_guion.pdf',{type:'application/pdf'}),...(csv?[new File([csv],(app.xrControls.largePractice?.done?'Axiles_Celosía.csv':'Celosia_Calculo_PTV_Castigliano.csv'),{type:'text/csv'})]:[]),...(nodes?[new File([nodes],'Desplazamientos_Celosía.csv',{type:'text/csv'})]:[])]});}catch(e){if(e.name!=='AbortError')status.textContent='No se pudieron compartir los archivos. Descárgalos y adjúntalos al correo.';}});
+ $('energy-share').addEventListener('click',async()=>{const files=availableFiles();if(!files.length)return;try{await navigator.share({title:'StrucVerse · Archivos de prácticas',files});}catch(e){if(e.name!=='AbortError')status.textContent='No se pudieron compartir los archivos. Descárgalos localmente.';}});
  $('energy-report-close').addEventListener('click',()=>report.close());
 }
