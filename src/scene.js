@@ -194,6 +194,7 @@ export class StructuralScene {
         }
       }else{this._xrPerfStart=0;this._xrPerfFrames=0;}
       this.questDesktopPreviewUI?.onFrame(time);
+      this.practiceBrowserUI?.onFrame(time);
     });
     this.resize();
   }
@@ -651,7 +652,7 @@ export class StructuralScene {
       return;
     }
     if(this.trussExperience?.active){
-      if(this.desktopQuestPreview&&this.xrControls?.page==='ptv')return;
+      if((this.desktopQuestPreview||this.practiceBrowserUI?.active)&&this.xrControls?.page==='ptv')return;
       const selected=this.trussExperience.pick(this.pickRaycaster);
       if(selected?.kind==='node')this.trussExperience.selectNode(selected.id);
       else if(selected?.kind==='bar')this.trussExperience.selectBar(selected.id);
@@ -927,6 +928,7 @@ export class StructuralScene {
   }
   async enterXR({mobile=false,mode='ar'}={}){
     // Avoid two independent GUI modes controlling the same scene.
+    this.practiceBrowserUI?.close();
     this.questDesktopPreviewUI?.close();
     if(!navigator.xr)throw new Error(
       'Este navegador no dispone de WebXR. Para la realidad virtual abre HTTPS con Quest Browser.');
