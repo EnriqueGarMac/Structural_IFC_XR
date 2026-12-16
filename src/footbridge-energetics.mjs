@@ -33,7 +33,7 @@ export function groupValidationError(names,email,group){
  if(!PRACTICE_GROUPS.includes(group))return 'Selecciona el grupo A, B o C.';
  if(!ns.length)return 'Introduce al menos un estudiante.';
  if(ns.some(n=>n.split(/\s+/).length<2))return 'Introduce nombre y apellido de cada estudiante.';
- if(!/^[a-z0-9._%+-]+@gmail\.com$/i.test(email.trim()))return 'Introduce una dirección @gmail.com válida.';
+ if(email.trim()&&!/^[a-z0-9._%+-]+@gmail\.com$/i.test(email.trim()))return 'Introduce una dirección @gmail.com válida.';
  return '';
 }
 export function validGroup(names,email,group){return !groupValidationError(names,email,group);}

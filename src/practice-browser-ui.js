@@ -18,6 +18,7 @@ export function practiceBrowserColumns(row){
   return row.map(item=>item.kind==='text'&&item.size>=24&&item.text.length>=25
     ? 'minmax(0, 2fr)' : 'minmax(0, 1fr)').join(' ');
 }
+import {practiceDownloadAccess} from './practice-mail-flow.mjs';
 const $=id=>document.getElementById(id);
 const element=(tag,className='',text='')=>{
   const el=document.createElement(tag);if(className)el.className=className;
@@ -190,7 +191,10 @@ export function setupPracticeBrowser(app,{selectTeaching=()=>{}}={}){
     if(changedPhase){phase=stageKey;if(ptv&&menu.ptvIntro)tab='questions';}
     questionTab.setAttribute('aria-pressed',String(tab==='questions'));
     controlsTab.setAttribute('aria-pressed',String(tab==='controls'));controlsTab.disabled=!ptv;
-    report.disabled=!menu.practiceRecord;restart.disabled=Boolean(menu.mailBusy);
+    const access=practiceDownloadAccess(menu.practiceRecord,menu.largePractice);
+    report.disabled=!access.tables;report.textContent=access.final?'Guion PDF / tablas':access.tables?'Descargar tablas CSV':'Descargas bloqueadas';
+    report.title=access.tables?'':'Las tablas se habilitan al validar los tres estados de la Parte II; el guion al finalizar.';
+    restart.disabled=Boolean(menu.mailBusy);
     const node=selectedNode();
     const nextSignature=JSON.stringify([stageKey,tab,capture,menu.contextStep,menu.energyResponse,node,error,menu.mailBusy]);
     if(!force&&!changedPhase&&nextSignature===signature)return;

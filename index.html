@@ -425,7 +425,7 @@
       <label>Estudiante 2 · opcional<input data-member autocomplete="off"></label>
       <label>Estudiante 3 · opcional<input data-member autocomplete="off"></label>
       <label>Estudiante 4 · opcional<input data-member autocomplete="off"></label>
-      <label>Grupo de docencia<select id="energy-course-group" required><option value="" selected disabled>Selecciona A, B o C</option><option value="A">Grupo A</option><option value="B">Grupo B</option><option value="C">Grupo C</option></select></label><label>Correo de Gmail (obligatorio para recibir los archivos)<input id="energy-group-email" type="email" placeholder="usuario@gmail.com" required></label><p>Utilizad una cuenta @gmail.com y revisad también el correo no deseado.</p>
+      <label>Grupo de docencia<select id="energy-course-group" required><option value="" selected disabled>Selecciona A, B o C</option><option value="A">Grupo A</option><option value="B">Grupo B</option><option value="C">Grupo C</option></select></label><label>Correo de Gmail (opcional)<input id="energy-group-email" type="email" placeholder="usuario@gmail.com"></label><p>Dejad el correo vacío para descargar los archivos localmente en las etapas correspondientes. Si usáis Gmail, revisad también el correo no deseado.</p>
       <label>Código de clase (para el correo de prueba)<input id="energy-register-code" type="password" inputmode="numeric" autocomplete="off"></label>
       <button type="button" id="energy-register-mail-test" class="secondary-btn">Enviar correo de prueba</button>
       <p id="energy-register-test-status" role="status" aria-live="polite"></p>
@@ -434,7 +434,7 @@
     </form>
   </dialog>
   <dialog id="energy-report-dialog" class="teacher-mode-dialog">
-    <h2>Guion de prácticas · PDF y tablas</h2><p id="energy-report-status" role="status"></p><label>Código de clase para enviar correo<input id="energy-class-code" type="password" inputmode="numeric" autocomplete="off"></label>
+    <h2>Guion de prácticas · PDF y tablas</h2><p id="energy-report-status" role="status"></p><label id="energy-report-code-label">Código de clase para enviar correo<input id="energy-class-code" type="password" inputmode="numeric" autocomplete="off"></label>
     <div class="energy-report-actions"><button type="button" id="energy-pdf-download" class="secondary-btn teaching-primary" disabled>Descargar PDF</button><button type="button" id="energy-csv-download" class="secondary-btn" disabled>Descargar axiles (CSV)</button><button type="button" id="energy-nodes-download" class="secondary-btn" disabled>Descargar cargas y desplazamientos (CSV)</button><button type="button" id="energy-share" class="secondary-btn" disabled>Compartir archivos</button><button type="button" id="energy-mail" class="secondary-btn" disabled>Enviar guion por correo</button><button type="button" id="energy-mail-tables" class="secondary-btn" disabled>Enviar tablas CSV por correo</button><button type="button" id="energy-mail-test" class="secondary-btn" hidden disabled>Probar correo (modo profesor)</button><button type="button" id="energy-report-close" class="secondary-btn">Cerrar / continuar práctica</button></div>
   </dialog>
   <script type="module" src="/src/main.js"></script>

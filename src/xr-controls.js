@@ -23,7 +23,7 @@ import {EnergeticsGuided,energyDisplayNumber} from './energetics-guided.mjs';
 import {FOOTBRIDGE,FootbridgePractice,groupValidationError} from './footbridge-energetics.mjs';
 import {paintFootbridgeContext,CONTEXT_TEXT} from './footbridge-context.js';
 import {newPracticeRecord,recordPart1,capturePracticeEvidence,captureStudentView,sendEnergeticsMail} from './energetics-report.js';
-import {registeredMail,mailAlreadySent,markMailSent,tablesGate} from './practice-mail-flow.mjs';
+import {registeredMail,mailAlreadySent,markMailSent,tablesGate,practiceDownloadAccess} from './practice-mail-flow.mjs';
 import {sendPracticeTestMail} from './practice-mail.mjs';
 import {EnergeticsNodeProbe} from './energetics-node-probe.js';
 import {bridgeResultPage} from './bridge-result-table.mjs';
@@ -999,10 +999,10 @@ export class StructuralXRControls {
     btn('group-cancel','‹ Recursos docentes',38,117,310,64,false,!this.groupTestBusy);
     btn('group-start','COMENZAR',380,117,350,64,true,!this.groupTestBusy);
     txt('IDENTIFICACIÓN DEL GRUPO',38,204,30,'#8ce9da');
-    txt('Nombres completos, grupo A/B/C y cuenta @gmail.com.',38,242,20);
+    txt('Nombres completos, grupo A/B/C y correo opcional.',38,242,20);
     const fields=this.groupFields??['','','','',''];
     for(let i=0;i<5;i++){
-      const label=i===4?'Correo Gmail (@gmail.com)':'Estudiante '+(i+1);
+      const label=i===4?'Correo Gmail (opcional)':'Estudiante '+(i+1);
       const value=fields[i]||label+(i>0&&i<4?' (opcional)':'');
       btn('group-field:'+i,fields[i]?String(fields[i]).slice(0,49):textFit(value,49),38,262+i*51,692,46,this.groupField===i);
     }
@@ -1014,8 +1014,8 @@ export class StructuralXRControls {
     btn('group-clear','BORRAR',214,890,164,45);
     btn('group-backspace','⌫',390,890,164,45);
     if(this.app.teacherMode?.enabled)btn('group-test','SIN CORREO',566,890,164,45,false,!this.groupTestBusy);
-    btn('group-mail-test',this.groupTestBusy?'ENVIANDO…':'ENVIAR CORREO DE PRUEBA',38,940,692,48,true,!this.groupTestBusy);
-    const message=this.groupError||this.groupTestStatus||'Opcional: comprueba el correo antes de comenzar.';
+    btn('group-mail-test',this.groupTestBusy?'ENVIANDO…':'ENVIAR CORREO DE PRUEBA',38,940,692,48,true,!this.groupTestBusy&&Boolean(fields[4]?.trim()));
+    const message=this.groupError||this.groupTestStatus||'Sin correo: descarga local. Con Gmail: prueba opcional.';
     txt(textFit(message,88),38,1007,17,this.groupError?'#ff8a8a':this.groupTestOK?'#8ce9da':'#f4cda1');
     btn('group-skip','OMITIR',38,1026,210,60,false,!this.groupTestBusy);
     btn('group-start','COMENZAR PRÁCTICA',260,1026,470,60,true,!this.groupTestBusy);
@@ -1145,9 +1145,9 @@ export class StructuralXRControls {
       btn('large-prev','‹',38,935,126,48,false,at>0);txt('Página '+(at+1)+' / '+pages,385,959,20,'#d7e9ef','center');btn('large-next-page','›',606,935,124,48,false,at+1<pages);
       const correct=real||(virtual?p.virtual.correct:p.param.correct);
       if(!real&&!virtual&&correct&&p.tablesReady){
-        txt(registeredMail(this.practiceRecord)?(mailAlreadySent(this.practiceRecord,'tables')?'Tablas enviadas al grupo.':'Se enviarán las tablas al correo registrado.'):'SIN CORREO REGISTRADO · no se enviarán tablas.',38,913,18,'#f5d899');
+        txt(registeredMail(this.practiceRecord)?(mailAlreadySent(this.practiceRecord,'tables')?'Tablas enviadas al grupo.':'Se enviarán las tablas al correo registrado.'):'Sin correo: descarga local de las tablas CSV.',38,913,18,'#f5d899');
       }
-      btn('large-continue',!correct?'REPETIR ELECCIÓN':real?'PREPARAR PTV':virtual?'PREPARAR CASTIGLIANO':this.mailBusy?'ENVIANDO TABLAS…':tablesGate(this.practiceRecord,p)?'ENVIAR TABLAS Y CALCULAR EN EXCEL':'CALCULAR EN EXCEL',38,990,692,60,true,!this.mailBusy);
+      btn('large-continue',!correct?'REPETIR ELECCIÓN':real?'PREPARAR PTV':virtual?'PREPARAR CASTIGLIANO':this.mailBusy?'ENVIANDO TABLAS…':tablesGate(this.practiceRecord,p)?'ENVIAR TABLAS Y CALCULAR EN EXCEL':!registeredMail(this.practiceRecord)&&p.tablesReady?'DESCARGAR TABLAS Y CALCULAR':'CALCULAR EN EXCEL',38,990,692,60,true,!this.mailBusy);
     }else if(p.stage==='answerZ'||p.stage==='answerX'){
       const z=p.stage==='answerZ';
       txt(z?'Introduce u_z(L05) por PTV':'Introduce u_x(U03) por Castigliano',38,608,22);
@@ -1182,7 +1182,7 @@ export class StructuralXRControls {
       btn('context-replay','REPETIR ANIMACIÓN',38,920,692,65);
       return;
     }
-    if(!p.done&&p.tablesReady){
+    if(!p.done&&practiceDownloadAccess(this.practiceRecord,p).tables){
       btn('large-mail-tables',registeredMail(this.practiceRecord)?(mailAlreadySent(this.practiceRecord,'tables')?'TABLAS ENVIADAS ✓':this.mailBusy?'ENVIANDO…':'ENVIAR CSV PARA EXCEL'):'TABLAS CSV · DESCARGA LOCAL',38,832,692,58,true,!this.mailBusy&&!mailAlreadySent(this.practiceRecord,'tables'));
       txt('Datos de barras, axiles y coeficientes sin respuestas.',38,925,18);
       txt('Calcula en Excel y valida los desplazamientos aquí.',38,966,18);
@@ -1223,6 +1223,7 @@ export class StructuralXRControls {
   completeTablesMail(){
     const p=this.largePractice;
     if(p?.stage==='parameterReview'&&p.tablesReady&&p.next())this.syncLargeVisual();
+    this.app.updatePracticeReportButton?.();
     this.dirty=true;
   }
   requestGroupTestMail(){
@@ -1610,7 +1611,10 @@ export class StructuralXRControls {
         if(tablesGate(this.practiceRecord,p))this.requestEnergyMail('tables');
         else if(p.next()){
           this.syncLargeVisual();
-          if(p.stage==='answerZ'&&!registeredMail(this.practiceRecord))p.feedback='Sin correo registrado. Las tablas no se han enviado.';
+          if(p.stage==='answerZ'&&!registeredMail(this.practiceRecord)){
+            p.feedback=this.session?'Descarga las tablas CSV en el navegador al salir temporalmente de VR.':'Descarga las tablas CSV y calcula los desplazamientos.';
+            if(!this.session)app.openEnergeticsReport?.();
+          }
         }
       }
       else if(id==='large-prev')p.page=Math.max(0,p.page-1);
@@ -1625,8 +1629,10 @@ export class StructuralXRControls {
       }
       else if(id==='large-inspect'){p.inspect=!p.inspect;if(!p.inspect)this.energyNodeProbe?.clear();}
       else if(id==='large-export'||id==='large-mail-tables'){
+        const access=practiceDownloadAccess(this.practiceRecord,p);
+        if(id==='large-export'?!access.final:!access.tables)return;
         if(registeredMail(this.practiceRecord))this.requestEnergyMail(id==='large-export'?'report':'tables');
-        else if(this.session){p.feedback='Sin correo. Abre el guion en el navegador al terminar.';}
+        else if(this.session){p.feedback=id==='large-export'?'Abre el guion en el navegador al salir de VR.':'Abre las tablas CSV en el navegador al salir temporalmente de VR.';}
         else app.openEnergeticsReport?.();
       }
     }
@@ -1998,6 +2004,7 @@ export class StructuralXRControls {
       this.placeMode=!this.placeMode;
       this.latestHit=null;this.hitObservation=null;this.hitByInput.clear();this.reticle.visible=false;
     }
+    this.app.updatePracticeReportButton?.();
     this.dirty=true;
   }
   updateHitTesting(frame){

@@ -24,3 +24,9 @@ export function markMailSent(record,kind){
 export function tablesGate(record,large){
  return registeredMail(record)&&large?.stage==='parameterReview'&&large.tablesReady&&!mailAlreadySent(record,'tables');
 }
+
+// The intermediate CSV excludes displacement answers; final results require both answers.
+export function practiceDownloadAccess(record,large){
+ const tables=Boolean(record&&large?.tablesReady&&['parameterReview','answerZ','answerX','complete'].includes(large.stage));
+ return {tables,final:tables&&large.stage==='complete'&&Boolean(large.done)};
+}
