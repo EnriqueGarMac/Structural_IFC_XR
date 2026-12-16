@@ -13,6 +13,11 @@ export function practiceBrowserRows(items){
   }
   return rows.map(row=>row.sort((a,b)=>a.x-b.x));
 }
+// Use bounded fractional columns, never raw XR pixel widths as flex weights.
+export function practiceBrowserColumns(row){
+  return row.map(item=>item.kind==='text'&&item.size>=24&&item.text.length>=25
+    ? 'minmax(0, 2fr)' : 'minmax(0, 1fr)').join(' ');
+}
 const $=id=>document.getElementById(id);
 const element=(tag,className='',text='')=>{
   const el=document.createElement(tag);if(className)el.className=className;
@@ -140,6 +145,7 @@ export function setupPracticeBrowser(app,{selectTeaching=()=>{}}={}){
         fragment.append(answer.el);answer.inserted=true;
       }
       const line=element('div','energy-web-row'+(row.length>1?' multi':''));
+      line.style.gridTemplateColumns=practiceBrowserColumns(row);
       for(const item of row){
         let el;
         if(item.kind==='button'){
@@ -147,10 +153,9 @@ export function setupPracticeBrowser(app,{selectTeaching=()=>{}}={}){
           el=button(title,()=>run(item.id),'energy-web-button'+(item.accent?' primary':''));
           el.disabled=!item.enabled;el.dataset.command=item.id;
           if(item.id==='guide-field:fx'||item.id==='guide-field:fz')el.setAttribute('aria-pressed',String(item.accent));
-          if(row.length>1)el.style.flex=String(Math.max(100,item.w));
         }else{
           el=element('span','energy-web-text',browserText(item.text));
-          if(row.length>1){el.style.flex='1';if(item.align==='center')el.classList.add('center');}
+          if(row.length>1&&item.align==='center')el.classList.add('center');
           if(item.size>=25)el.classList.add('large');
           if(['#8ce9da','#9cf8df','#71f3dc'].includes(item.color))el.classList.add('accent');
           if(['#f5d899','#ffdc9c','#ffb3b3','#ffc0b5','#ff8a8a','#ffb79b'].includes(item.color))el.classList.add('emphasis');
