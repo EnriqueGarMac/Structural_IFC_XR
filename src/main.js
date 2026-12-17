@@ -33,10 +33,13 @@ import {findBestAlignment,makeIFCTransformElements,findRotation} from './ifc-ali
 import {deformationScale,clampAmplification,formatAmplification} from './deformation-scale.mjs';
 const $=(id)=>document.getElementById(id);
 const workspace=setupWorkspaceTabs();
+let frameViewerActive=false;
 const app=new StructuralScene($('canvas-wrap'));
 setupTeacherMode(app);
 setupEnergeticsReport(app);
 setupPTVCastigliano(app,{modelLabel:setModelLabel});
+const openEnergeticsPart=app.openEnergeticsPart;
+app.openEnergeticsPart=(...args)=>{const opened=openEnergeticsPart(...args);if(opened&&frameViewerActive)leaveFrameCalculatorRoute();return opened;};
 setupPerformanceBenchmark(app);
 setupQuestDesktopPreview(app);
 setupPracticeBrowser(app,{selectTeaching:()=>workspace.selectTab('teaching')});
@@ -267,6 +270,7 @@ function selectTeachingExperience(kind=null){
   if(kind!=='buckling'){app.bucklingModelId=null;markOpenBucklingModel($('buckling-models'),null);}
 }
 function leaveTrussLesson(){
+  if(frameViewerActive)leaveFrameCalculatorRoute();
   app.clearTeachingAnalysis?.();
   app.trussExperience?.deactivate();
   app.bridgeCompetition?.deactivate();
@@ -1020,18 +1024,37 @@ showDemo('frame');
 {const linked=new URLSearchParams(location.search).get('ejemplo');if(linked)openSapExample(linked);}
 setupVRSpectator(app);
 setupBucklingExperience();
-if(new URLSearchParams(location.search).has('calculador3d'))openFrameCalculatorViewer();
+function leaveFrameCalculatorRoute(){
+  frameViewerActive=false;
+  $('frame-calculator-back').hidden=true;
+  const url=new URL(location.href);
+  if(url.searchParams.has('calculador3d')){
+    url.searchParams.delete('calculador3d');
+    history.replaceState(history.state,'',url);
+  }
+}
+{
+  const params=new URLSearchParams(location.search);
+  // A stale calculator query must not override explicit resource links.
+  if(params.has('calculador3d')){
+    if(params.has('practica')||params.has('ejemplo')||params.has('pandeo'))leaveFrameCalculatorRoute();
+    else openFrameCalculatorViewer();
+  }
+}
 async function openFrameCalculatorViewer(){
-  const back=$('frame-calculator-back');back.hidden=false;
+  const back=$('frame-calculator-back');
   back.onclick=()=>{location.href='./calculador/?volver=1';};
   try{
-    status('ABRIENDO ESTRUCTURA PLANA');
     const url=new URL('./calculador/viewer-bridge.mjs',location.href).href;
-    const {frameViewerResults,TRANSFER_KEY,CASE}=await import(/* @vite-ignore */ url);
-    const saved=sessionStorage.getItem(TRANSFER_KEY);
-    if(!saved)throw Error('No hay un modelo de cálculo en esta pestaña. Vuelve al calculador y pulsa Ver en 3D / XR.');
-    const {model,view}=JSON.parse(saved);
+    const {frameViewerResults,readFrameViewerTransfer,CASE}=await import(/* @vite-ignore */ url);
+    // Session storage is tab-scoped; a bookmarked or shared 3D link may
+    // have no model. Keep the standard viewer instead of showing an error.
+    let saved=null;
+    try{saved=readFrameViewerTransfer(sessionStorage);}catch{}
+    if(!saved){leaveFrameCalculatorRoute();return;}
+    const {model,view}=saved;
     const raw=frameViewerResults(model);
+    status('ABRIENDO ESTRUCTURA PLANA');
     loadResultsJSON(raw,'Calculador · estructura plana');
     $('display-mode').value='analytical';$('display-mode').dispatchEvent(new Event('change'));
     $('case-select').value=CASE;$('case-select').dispatchEvent(new Event('change'));
@@ -1040,9 +1063,10 @@ async function openFrameCalculatorViewer(){
     $('force-component').value={N:'P',V:'V2',M:'M3'}[view]??'M3';
     $('force-component').dispatchEvent(new Event('change'));
     workspace.selectTab('analysis');
+    frameViewerActive=true;back.hidden=false;
     status('ESTRUCTURA PLANA CARGADA');
     info('Modelo 2D en el plano XZ del visor 3D. X del editor = X, Y del editor = Z. Selecciona esfuerzos, reacciones o deformada. Usa Volver al calculador para editar.');
-  }catch(err){console.error(err);status('Error del calculador');info(err.message,true);}
+  }catch(err){console.warn('No se pudo restaurar el modelo del calculador:',err);leaveFrameCalculatorRoute();showDemo('frame');info('No se pudo recuperar el modelo anterior. Puedes abrir el calculador o continuar desde la pantalla principal.');}
 }
 if(new URLSearchParams(location.search).get('practica')==='energeticos'){
   workspace.selectTab('teaching');app.practiceBrowserUI.open();

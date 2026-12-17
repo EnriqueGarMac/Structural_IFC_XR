@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {examples} from '../public/calculador/examples.mjs';
-import {CASE,frameViewerResults} from '../public/calculador/viewer-bridge.mjs';
+import {CASE,frameViewerResults,readFrameViewerTransfer,TRANSFER_KEY} from '../public/calculador/viewer-bridge.mjs';
 import {solveFrame,sectionAt} from '../public/calculador/solver.mjs';
 import {normalizeResults} from '../src/results.mjs';
 import {loadChoice} from '../src/load-selection.mjs';
@@ -53,4 +53,15 @@ test('3D bridge retains load direction on an inclined bar, moment sign and stati
  near(point.force_kN[0],6*m.c);near(point.force_kN[2],6*m.s);
  const jump=r.forces[CASE].B2.filter(row=>row.station_m===1.234);
  assert.equal(jump.length,2);near(jump[1].M3_kNm-jump[0].M3_kNm,-10);
+});
+
+test('viewer opening without a tab-local model falls back safely',()=>{
+ for(const value of [null,'','invalid JSON','null','{}','{"model":{"nodes":[]}}'])
+  assert.equal(readFrameViewerTransfer({getItem:()=>value}),null);
+ assert.equal(readFrameViewerTransfer({getItem(){throw Error('Storage disabled');}}),null);
+});
+test('viewer opening with a transferred model retains model and view',()=>{
+ const model=examples.pitched;
+ const storage={getItem(key){assert.equal(key,TRANSFER_KEY);return JSON.stringify({model,view:'V'});}};
+ assert.deepEqual(readFrameViewerTransfer(storage),{model,view:'V'});
 });

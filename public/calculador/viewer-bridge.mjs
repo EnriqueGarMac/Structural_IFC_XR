@@ -3,6 +3,15 @@
 import {solveFrame,sectionAt,SUPPORTS} from './solver.mjs';
 export const TRANSFER_KEY='strucverse-planar-viewer-v1';
 export const CASE='Carga total';
+export function readFrameViewerTransfer(storage){
+ try{
+  const saved=storage.getItem(TRANSFER_KEY);
+  if(!saved)return null;
+  const data=JSON.parse(saved);
+  if(!data?.model||!Array.isArray(data.model.nodes)||!Array.isArray(data.model.members)||!Array.isArray(data.model.loads))return null;
+  return {model:data.model,view:data.view};
+ }catch{return null;}
+}
 export function frameViewerResults(model,result=solveFrame(model)){
  const sources=new Map(model.nodes.map(n=>[n.id,n]));
  const nodes=result.nodes.map(n=>{
