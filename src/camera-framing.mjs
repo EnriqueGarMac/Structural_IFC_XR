@@ -53,3 +53,24 @@ export function fitPerspectiveToBounds(camera,bounds,{
   camera.updateProjectionMatrix();
   return {center:center.clone(),distance:dist,radius};
 }
+
+/** Visible teaching geometry including camera-facing annotation sprites.
+ *  Their world-space bounding spheres encompass the full billboard at any view angle.
+ */
+export function visibleTeachingBounds(root){
+ const bounds=new THREE.Box3();
+ if(!root?.visible)return bounds;
+ root.updateWorldMatrix(true,true);
+ root.traverseVisible(object=>{
+  if(object.isSprite){
+   const centre=object.getWorldPosition(new THREE.Vector3()),scale=object.getWorldScale(new THREE.Vector3());
+   const radius=Math.hypot(scale.x,scale.y)/2;
+   bounds.expandByPoint(centre.clone().addScalar(-radius));
+   bounds.expandByPoint(centre.clone().addScalar(radius));
+  }else if(object.isMesh&&object.geometry){
+   object.geometry.computeBoundingBox();
+   if(object.geometry.boundingBox&&!object.geometry.boundingBox.isEmpty())bounds.union(object.geometry.boundingBox.clone().applyMatrix4(object.matrixWorld));
+  }
+ });
+ return bounds;
+}

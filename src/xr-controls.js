@@ -1032,6 +1032,8 @@ export class StructuralXRControls {
       if(this.app.openEnergeticsPart?.(1,{guided:true})!==true)
         throw Error(this.app.energeticsLoadError||'No se pudo cargar la celosía.');
       this.page='ptv';this.syncGuidedVisual();this.selected='Métodos energéticos · Parte I';
+      // Original loads are created by syncGuidedVisual after openEnergeticsPart.
+      if(!this.session&&!this.app.isXR)this.app.recenterCamera?.();
       this.app.updatePracticeReportButton?.();
       if(this.session&&this.panel)this.resetPanel();
       this.groupTestEmail=null;this.groupTestCode='';this.groupTestOK=false;this.groupTestBusy=false;this.groupTestStatus='';this.groupError='';
@@ -1165,7 +1167,7 @@ export class StructuralXRControls {
       txt('Convierte m a mm (×1000) y multiplica por '+(s===-1?'−1':'+1')+' para el eje global.',38,666,18);
       txt('RESPUESTA: '+(p.value||'—'),385,690,27,'#f5d899','center');
       const keys=['1','2','3','4','5','6','7','8','9','-','0','.'];keys.forEach((k,i)=>btn('large-key:'+k,k,38+(i%4)*176,716+Math.floor(i/4)*63,164,56));
-      btn('large-clear','BORRAR',38,908,335,48);btn('large-backspace','⌫',395,908,335,48);
+      btn('large-key:E','E',38,908,164,48);btn('large-clear','BORRAR',214,908,252,48);btn('large-backspace','⌫',478,908,252,48);
       btn('large-submit','VALIDAR DESPLAZAMIENTO',38,975,692,72,true);
     }else if(p.done){
       txt('¡DESPLAZAMIENTOS VALIDADOS!',38,630,29,'#8ce9da');
@@ -1425,9 +1427,10 @@ export class StructuralXRControls {
     txt(textFit(g.expressionPreview??(g.expression||'0'),34),385,373,32,'#ffdc9c','center');
     const keys=['7','8','9','/','4','5','6','*','1','2','3','-','0','.','(',')','sin(','cos(','sqrt(','+'];
     keys.forEach((key,i)=>btn('energy-key:'+key,({'*':'×','/':'÷','sqrt(':'√(', 'sin(':'sin(', 'cos(':'cos('})[key]??key,38+(i%4)*176,414+Math.floor(i/4)*75,164,64));
-    btn('energy-key:clear','BORRAR',38,806,216,64);
-    btn('energy-key:back','⌫',274,806,216,64);
-    btn('energy-key:equals','=',510,806,220,64,true);
+    btn('energy-key:E','E',38,806,164,64);
+    btn('energy-key:clear','BORRAR',214,806,164,64);
+    btn('energy-key:back','⌫',390,806,164,64);
+    btn('energy-key:equals','=',566,806,164,64,true);
     btn('guide-save','GUARDAR VALOR',38,898,692,80,true,guided&&Boolean(g.field));
     const response=guided?this.energyResponse:null;
     txt(response?(response.ok?'¡ENHORABUENA! · ':'ERROR · ')+response.detail:g.calcError||'Operaciones, paréntesis, seno, coseno y raíz.',38,1027,18,response?.ok?'#9cf8df':'#ffce9d');

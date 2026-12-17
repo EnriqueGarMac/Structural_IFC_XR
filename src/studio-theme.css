@@ -842,3 +842,8 @@ body.vr-spectator-watching #stage:has(.vr-view-pending){background:#102633}
 #energy-report-dialog [hidden]{display:none!important}
 
 .energy-web-feedback.info{background:#e5f1f3;color:#235763;border-color:#afd0d6}
+
+/* Read the statement first; keep the accompanying diagram within the short desktop panel. */
+.energy-web-content.energy-web-intro{gap:4px;padding-top:8px}
+.energy-web-intro .energy-web-text{padding:1px 0;line-height:1.35}
+.energy-web-intro .energy-web-diagram{width:auto;max-width:100%;height:auto;max-height:210px;margin-inline:auto;object-fit:contain}
