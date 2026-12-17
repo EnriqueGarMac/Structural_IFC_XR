@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {energyFeedbackPresentation} from '../src/energetics-guided.mjs';
-import {practiceBrowserRows,practiceBrowserColumns} from '../src/practice-browser-ui.js';
+import {practiceBrowserRows,practiceBrowserColumns,guidedDesktopNodeQuery} from '../src/practice-browser-ui.js';
 
 test('browser practice keeps shared text and answer controls on the same row',()=>{
  const rows=practiceBrowserRows([
@@ -51,4 +51,16 @@ test('automatic solver feedback is informational while student answers retain co
  assert.doesNotMatch(automatic.prefix,/Enhorabuena/i);
  assert.match(energyFeedbackPresentation({ok:false,kind:'automatic'}).heading,/CARGA AUXILIAR/);
  assert.match(energyFeedbackPresentation({ok:true}).heading,/ENHORABUENA/);
+});
+
+
+test('completed Part II deformation retains practice-specific desktop inspection rules',()=>{
+ let enabled=false;
+ const app={isXR:false,showResultInspection:false,trussExperience:{active:true,previewOnly:false,energeticsVisual:{guided:true}},
+  xrControls:{page:'ptv',guidedNodeInspectionActive:()=>enabled}};
+ assert.ok(guidedDesktopNodeQuery(app,'deformation')); // even if toggle is off, never fall back to generic inspection
+ enabled=true;assert.ok(guidedDesktopNodeQuery(app,'deformation'));
+ enabled=false;assert.equal(guidedDesktopNodeQuery(app,'forces'),false);
+ app.trussExperience.previewOnly=true;assert.ok(guidedDesktopNodeQuery(app,'forces')); // pre-validation privacy
+ app.isXR=true;assert.equal(guidedDesktopNodeQuery(app,'deformation'),false);
 });
