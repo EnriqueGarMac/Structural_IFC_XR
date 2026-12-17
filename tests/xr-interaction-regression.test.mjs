@@ -112,3 +112,28 @@ test('Part II separates the automatically calculated states from validated stude
  assert.equal(menu.energyResponse.ok,true);assert.equal(menu.energyResponse.kind,undefined);
  assert.match(menu.energyResponse.detail,/Desplazamiento validado/);
 });
+
+
+test('Part I validates each displacement with one save and opens its result review',()=>{
+ const menu=Object.create(StructuralXRControls.prototype);
+ menu.app={};menu.page='ptv';menu.ptvQuiz={part:1};menu.ptvIntro=false;
+ menu.energyGuide=new EnergeticsGuided();menu.syncGuidedVisual=()=>{};
+ const captures=[];menu.captureEnergy=label=>captures.push(label);
+ const g=menu.energyGuide;
+ for(const method of ['PTV','Castigliano']){
+  for(let i=0;i<10&&g.stage!=='displacement';i++)assert.ok(g.review?g.next():g.completeCurrentStage());
+  assert.equal(g.stage,'displacement');assert.equal(g.objective.method,method);
+  const buttons=[];menu.paintGuidedStage((id)=>buttons.push(id),()=>{});
+  assert.ok(buttons.includes('guide-field:delta'));assert.ok(!buttons.includes('guide-verify'));
+  menu.command('guide-field:delta');g.expression='999';menu.command('guide-save');
+  assert.equal(g.stage,'displacement');assert.equal(menu.energyResponse.ok,false);
+  assert.equal(captures.length,method==='PTV'?0:1);
+  menu.command('guide-field:delta');g.expression=String(g.isCastigliano?g.solution.castigliano_mm:g.solution.ptv_mm);
+  menu.command('guide-save');
+  assert.equal(g.stage,'objectiveReview');assert.equal(g.calculator,false);
+  assert.equal(g.deformed,true);assert.equal(menu.energyResponse.ok,true);
+  assert.equal(captures.at(-1),'I · '+method+' · displacement');
+  assert.ok(g.next());
+ }
+ assert.equal(g.stage,'complete');assert.equal(captures.length,2);
+});
