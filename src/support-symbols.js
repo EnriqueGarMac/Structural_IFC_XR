@@ -186,6 +186,22 @@ function tagged(object,support){
   object.traverse(o=>{if(o!==object){o.name=object.name;o.userData=object.userData;}});
   return object;
 }
+// A group whose joints form a vertical line (a web) is the end of a horizontal
+// member. Its axis is the horizontal direction whose cross plane through the
+// group holds fewer joints (the end section, not the whole web); the section is
+// every joint in that plane. Columns (a horizontal end section) return null.
+export function beamEnd(pts,byId,extent){
+  if(pts.length<2||extent.z<=0||Math.max(extent.x,extent.y)>.1*extent.z)return null;
+  // Only joints near the group: side-by-side members share the same end plane.
+  const p0=pts[0],tol=Math.max(1e-6,extent.z*1e-3),reach=.8*extent.z;
+  const all=[...byId.values()].filter(n=>Math.abs(n.x-p0.x)<=reach&&Math.abs(n.y-p0.y)<=reach);
+  const plane=k=>all.filter(n=>Math.abs(n[k]-p0[k])<=tol);
+  const sx=plane('x'),sy=plane('y');
+  const axis=sx.length<=sy.length?'x':'y',section=axis==='x'?sx:sy,across=axis==='x'?'y':'x';
+  const range=k=>{const v=section.map(n=>n[k]);return [Math.min(...v),Math.max(...v)];};
+  const [a0,a1]=range(across),[z0,z1]=range('z');
+  return {axis,width:a1-a0,height:z1-z0,zMin:z0};
+}
 function buildGroupSymbol(support,byId,offset,size,zMid,span){
   const pts=support.joints.map(j=>byId.get(String(j))).filter(Boolean);
   if(!pts.length)return null;
@@ -196,6 +212,16 @@ function buildGroupSymbol(support,byId,offset,size,zMid,span){
   // restraint marks scale with the model (a 20 m frame vs a 5 m column).
   const lineSize=Math.max(size,span*.012);
   const glyph=POINT_GLYPH[support.kind];
+  const end=glyph?beamEnd(pts,byId,extent):null;
+  if(end){
+    // End of a horizontal beam (the group is the web line of its end section): a
+    // symbol under the bottom flange, as wide as the section and with its cheeks
+    // along the beam, instead of one sized by the web depth at mid-height.
+    const symbol=createSupportSymbol(glyph,Math.max(size*.4,Math.min(1.15*end.width,.6*end.height)));
+    symbol.position.set(centre.x,centre.y,end.zMin+offset[2]);
+    if(end.axis==='y')symbol.rotation.z=Math.PI/2;
+    return tagged(symbol,support);
+  }
   if(glyph){
     const symbol=createSupportSymbol(glyph,Math.max(size,1.2*Math.max(extent.x,extent.y,extent.z)));
     symbol.position.copy(centre);
