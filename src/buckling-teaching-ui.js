@@ -26,6 +26,9 @@ export class BucklingTeaching{
   constructor(app){
     this.app=app;this.display='shape';this.atBuckling=false;
     this.quiz=null;this.log=[];this.student='';this.marker=null;
+    // Name of each piece floating over it (one group, moved with the model offset).
+    this.labels=new THREE.Group();this.labels.name='Pandeo: nombres de las piezas';this.labels.visible=false;
+    app.contentRoot?.add(this.labels);
     this.buildPanel();
   }
   // ------------------------------------------------------------- state
@@ -51,7 +54,38 @@ export class BucklingTeaching{
   refreshScene(){this.app.updateVisualization();this.render();this.markDirty();}
   markDirty(){if(this.app.xrControls)this.app.xrControls.dirty=true;}
 
-  onResults(){this.quiz=null;this.display='shape';this.atBuckling=false;this.clearMarker();this.render();}
+  onResults(){this.quiz=null;this.display='shape';this.atBuckling=false;this.clearMarker();this.buildLabels();this.render();}
+  // The piece a mode belongs to: its place in the teaching block and its name.
+  pieceOf(mode){
+    const cases=lessonCases(this.results),k=cases.findIndex(c=>c.name===mode?.case);
+    return k<0?null:{n:k+1,of:cases.length,label:cases[k].spec.label??cases[k].name};
+  }
+  get intro(){return this.results?.teaching?.intro??'';}
+  // A label over each piece, at the top of the joints its first mode moves.
+  // Skipped when the pieces overlap: one structure under several load cases (B5).
+  buildLabels(){
+    for(const s of [...this.labels.children]){this.labels.remove(s);s.material.map?.dispose();s.material.dispose();}
+    const cases=lessonCases(this.results);
+    if(cases.length<2)return;
+    const byId=new Map((this.results.nodes??[]).map(n=>[String(n.id),n]));
+    const boxes=cases.map(c=>{
+      const box=new THREE.Box3();
+      for(const id of Object.keys(c.shown.mode.jointShape??{})){
+        const n=byId.get(String(id));if(n)box.expandByPoint(new THREE.Vector3(n.x,n.y,n.z));
+      }
+      return box;
+    });
+    if(boxes.some(b=>b.isEmpty()))return;
+    for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++)if(boxes[i].intersectsBox(boxes[j]))return;
+    const all=boxes.reduce((a,b)=>a.union(b),new THREE.Box3()),size=all.getSize(new THREE.Vector3());
+    const h=Math.max(size.x,size.y,size.z)*.04;
+    cases.forEach((c,k)=>{
+      const sprite=labelSprite((k+1)+' · '+(c.spec.label??c.name),h);
+      const centre=boxes[k].getCenter(new THREE.Vector3());
+      sprite.position.set(centre.x,centre.y,boxes[k].max.z+h*1.2);
+      this.labels.add(sprite);
+    });
+  }
   onView(){if(this.app.sapVisuals?.view!=='buckling'&&this.quiz)this.stopQuiz();this.render();}
 
   setDisplay(display){
@@ -229,6 +263,10 @@ export class BucklingTeaching{
   }
 
   // ------------------------------------------------------ text helpers
+  pieceLine(){
+    const p=this.pieceOf(this.currentMode());
+    return p?'Pieza '+p.n+' de '+p.of+' · '+p.label:'';
+  }
   summaryLines(){
     const mode=this.currentMode();
     if(!mode||this.hideLambda)return [];
@@ -295,6 +333,8 @@ export class BucklingTeaching{
     const panel=document.createElement('section');
     panel.id='bt-panel';panel.className='bt-panel';panel.hidden=true;
     panel.innerHTML=`
+      <p id="bt-intro" class="bt-intro"></p>
+      <p id="bt-piece" class="bt-piece"></p>
       <div class="control"><label for="bt-display">Mostrar en las placas</label>
         <select id="bt-display">${Object.entries(DISPLAYS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
       <label class="checkrow" id="bt-at-row"><input id="bt-at-buckling" type="checkbox"/> A la carga crítica (× λ)</label>
@@ -330,9 +370,13 @@ export class BucklingTeaching{
     const panel=$('bt-panel');if(!panel)return;
     const show=this.app.sapVisuals?.view==='buckling'&&this.available;
     panel.hidden=!show;
+    this.labels.visible=show;
+    const off=this.app.offset??[0,0,0];this.labels.position.set(off[0],off[1],off[2]);
     const modeRow=$('mode-select')?.closest('.control');
     if(modeRow)modeRow.classList.toggle('bt-hidden',this.hideLambda);
     if(!show)return;
+    $('bt-intro').textContent=this.intro;$('bt-intro').hidden=!this.intro;
+    const piece=this.pieceLine();$('bt-piece').textContent=piece;$('bt-piece').hidden=!piece;
     $('bt-display').value=this.display;$('bt-display').disabled=!this.hasStresses;
     $('bt-at-row').classList.toggle('bt-hidden',this.display!=='stress');
     $('bt-at-buckling').checked=this.atBuckling;
@@ -363,7 +407,9 @@ export class BucklingTeaching{
       this.xrPaintStatement(btn,txt,st);return;
     }
     if(st)btn('bt:statement','ENUNCIADO',500,196,230,50);
-    btn('bt:display','PLACAS: '+DISPLAYS[this.display].toUpperCase(),38,262,692,66,true,this.hasStresses);
+    const piece=this.pieceLine();
+    if(piece)txt(piece.length>58?piece.slice(0,57)+'…':piece,38,252,20,'#f5d899');
+    btn('bt:display','PLACAS: '+DISPLAYS[this.display].toUpperCase(),38,272,692,60,true,this.hasStresses);
     btn('bt:at-buckling',this.atBuckling?'TENSIONES A λ·P':'TENSIONES A P (REFERENCIA)',
       38,338,692,56,false,this.display==='stress');
     this.summaryLines().slice(0,3).forEach((l,k)=>txt(l,38,420+k*30,18,'#a6eeea'));
@@ -411,6 +457,22 @@ function fill(part,colourOfTriangle){
     attr.setXYZ(v,r,g,b);
   }
   attr.needsUpdate=true;
+}
+// Text on a dark plate, always facing the viewer and drawn over the model.
+function labelSprite(text,height){
+  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({depthTest:false,depthWrite:false,transparent:true}));
+  sprite.renderOrder=3001;sprite.userData.label=text;
+  if(typeof document==='undefined')return sprite;
+  const canvas=document.createElement('canvas'),c=canvas.getContext?.('2d');
+  if(!c)return sprite;
+  const font='600 44px system-ui, Arial';c.font=font;
+  canvas.width=Math.ceil(c.measureText(text).width)+48;canvas.height=72;
+  c.font=font;c.fillStyle='rgba(12,34,48,.82)';c.fillRect(0,0,canvas.width,canvas.height);
+  c.fillStyle='#f5d899';c.textBaseline='middle';c.fillText(text,24,38);
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+  sprite.material.map=texture;sprite.material.needsUpdate=true;
+  sprite.scale.set(height*canvas.width/canvas.height,height,1);
+  return sprite;
 }
 function nextKey(obj,key){const keys=Object.keys(obj);return keys[(keys.indexOf(key)+1)%keys.length];}
 function wrap(text,width){

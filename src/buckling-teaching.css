@@ -35,3 +35,5 @@
 .bt-data{border-collapse:collapse;width:100%;margin:4px 0 8px}
 .bt-data th{text-align:left;font-weight:400;color:#527982;padding:2px 6px 2px 0}
 .bt-data td{text-align:right;font-variant-numeric:tabular-nums;padding:2px 0}
+.bt-intro{margin:0 0 6px;font-size:.82rem;line-height:1.35;color:var(--muted,#5b6b75)}
+.bt-piece{margin:0 0 8px;font-weight:600;font-size:.86rem;color:#a4661a}
