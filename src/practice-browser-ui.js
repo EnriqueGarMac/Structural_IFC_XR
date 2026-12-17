@@ -19,6 +19,7 @@ export function practiceBrowserColumns(row){
     ? 'minmax(0, 2fr)' : 'minmax(0, 1fr)').join(' ');
 }
 import {practiceDownloadAccess} from './practice-mail-flow.mjs';
+import {energyFeedbackPresentation} from './energetics-guided.mjs';
 const $=id=>document.getElementById(id);
 const element=(tag,className='',text='')=>{
   const el=document.createElement(tag);if(className)el.className=className;
@@ -214,7 +215,8 @@ export function setupPracticeBrowser(app,{selectTeaching=()=>{}}={}){
       }
       if(ptv&&menu.energyResponse){
         const r=menu.energyResponse;
-        const feedback=element('p','energy-web-feedback '+(r.ok?'ok':'bad'),(r.ok?'¡Enhorabuena! ':'Error: ')+r.detail);
+        const presentation=energyFeedbackPresentation(r);
+        const feedback=element('p','energy-web-feedback '+presentation.tone,presentation.prefix+r.detail);
         feedback.setAttribute('role','status');content.append(feedback);
         items=items.filter(i=>i.y<477||i.y>540);
       }
