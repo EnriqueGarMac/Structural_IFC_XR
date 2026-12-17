@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {FOOTBRIDGE,FootbridgePractice,validGroup,groupValidationError} from '../src/footbridge-energetics.mjs';
+import {FOOTBRIDGE,FootbridgePractice,validGroup,groupValidationError,MAX_PRACTICE_STUDENTS} from '../src/footbridge-energetics.mjs';
 test('pedestrian load is conserved on a 30 m side truss',()=>{
  assert.equal(FOOTBRIDGE.nodes.length,22);assert.equal(FOOTBRIDGE.bars.length,41);
  assert.equal(FOOTBRIDGE.loads.reduce((s,l)=>s+l.fz_kN,0),-225);
@@ -71,4 +71,15 @@ test('identified group can work locally without an email',()=>{
  assert.equal(validGroup(['Ana'],'','A'),false);
  assert.equal(validGroup(['Ana Pérez'],'',''),false);
  assert.equal(validGroup(['Ana Pérez'],'invalid','B'),false);
+});
+
+test('registration accepts one through seven students but rejects eight',()=>{
+ const names=['Ana Pérez','Luis García','María López','José Martín','Laura Ruiz','Pablo Gil','Lucía Díaz','Eva Ramos'];
+ assert.equal(MAX_PRACTICE_STUDENTS,7);
+ for(let count=1;count<=7;count++){
+  assert.equal(validGroup(names.slice(0,count),'','A'),true);
+  assert.equal(validGroup(names.slice(0,count),'grupo@gmail.com','B'),true);
+ }
+ assert.match(groupValidationError(names,'','C'),/máximo de 7/);
+ assert.equal(validGroup([...names.slice(0,7),''],'','C'),true);
 });
