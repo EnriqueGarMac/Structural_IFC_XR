@@ -321,3 +321,13 @@ export class EnergeticsGuided{
     guidedDiagram:this.review&&this.diagram,guidedDeformed:this.canDeform&&this.view==='real'&&this.deformed,
     guidedLoadLabels:true};}
 }
+
+/** Distinguish the solver's work from the student's validated answer. */
+export function energyFeedbackPresentation(response){
+ if(response.kind==='automatic')return response.ok
+  ? {tone:'info',heading:'CÁLCULO AUTOMÁTICO COMPLETADO',prefix:'Cálculo automático completado. '}
+  : {tone:'bad',heading:'REVISA LA CARGA AUXILIAR',prefix:'Revisa la carga auxiliar. '};
+ return response.ok
+  ? {tone:'ok',heading:'¡ENHORABUENA! RESPUESTA CORRECTA',prefix:'¡Enhorabuena! '}
+  : {tone:'bad',heading:'ERROR · RESPUESTA INCORRECTA',prefix:'Error: '};
+}
