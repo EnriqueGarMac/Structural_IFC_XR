@@ -98,3 +98,17 @@ test('energy Part II explains solver actions and spreadsheet calculations withou
  for(const [stage,pattern] of Object.entries(expected))assert.match(seen.get(stage)??'',pattern,stage);
  for(const stage of ['answerZ','answerX'])assert.match(seen.get(stage),/Convierte m a mm/);
 });
+
+test('Part II separates the automatically calculated states from validated student displacements',()=>{
+ const menu=Object.create(StructuralXRControls.prototype);menu.app={};menu.page='ptv';menu.ptvQuiz={part:2};
+ menu.largePractice=new FootbridgePractice();menu.syncLargeVisual=()=>{};menu.captureEnergy=()=>{};
+ const p=menu.largePractice;
+ menu.command('large-calculate');assert.equal(menu.energyResponse.kind,'automatic');assert.match(menu.energyResponse.detail,/StrucVerse ha calculado los axiles reales/);
+ p.next();p.selectNode('L05');p.choose('z',1);menu.command('large-calculate');
+ assert.equal(menu.energyResponse.kind,'automatic');assert.match(menu.energyResponse.detail,/axiles virtuales/);
+ p.next();p.selectNode('U03');p.choose('x',1);menu.command('large-calculate');
+ assert.equal(menu.energyResponse.kind,'automatic');assert.match(menu.energyResponse.detail,/coeficientes a y b/);
+ p.next();p.value=String(p.expected('z'));menu.command('large-submit');
+ assert.equal(menu.energyResponse.ok,true);assert.equal(menu.energyResponse.kind,undefined);
+ assert.match(menu.energyResponse.detail,/Desplazamiento validado/);
+});
