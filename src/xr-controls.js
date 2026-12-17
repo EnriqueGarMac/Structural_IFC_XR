@@ -1369,7 +1369,6 @@ export class StructuralXRControls {
       if(g.isCastigliano?g.parameter.sign===-1:g.virtualSign===-1)txt('Sentido auxiliar negativo: invierte el signo del sumatorio.',38,864,19,'#f5d899');
       btn('guide-field:delta',g.displacements[g.objective.axis]===undefined?'Introducir desplazamiento':energyDisplayNumber(g.displacements[g.objective.axis]),38,752,692,75,true);
       txt('Introduce el desplazamiento en mm con el signo del eje global.',38,930,19,'#d7e9ef');
-      btn('guide-verify','VERIFICAR DESPLAZAMIENTO',38,983,692,66,true);
     }else if(g.review){
       txt(g.stage==='realReview'?'Axiles reales correctos. Diagrama desbloqueado.':
         g.stage==='complete'?'Los dos desplazamientos están validados.':'Desplazamiento correcto. Resultados desbloqueados.',38,635,21,'#d7e9ef');
@@ -1431,7 +1430,7 @@ export class StructuralXRControls {
     btn('energy-key:clear','BORRAR',214,806,164,64);
     btn('energy-key:back','⌫',390,806,164,64);
     btn('energy-key:equals','=',566,806,164,64,true);
-    btn('guide-save','GUARDAR VALOR',38,898,692,80,true,guided&&Boolean(g.field));
+    btn('guide-save',guided&&g.stage==='displacement'?'VALIDAR DESPLAZAMIENTO':'GUARDAR VALOR',38,898,692,80,true,guided&&Boolean(g.field));
     const response=guided?this.energyResponse:null;
     txt(response?(response.ok?'¡ENHORABUENA! · ':'ERROR · ')+response.detail:g.calcError||'Operaciones, paréntesis, seno, coseno y raíz.',38,1027,18,response?.ok?'#9cf8df':'#ffce9d');
   }
@@ -1671,7 +1670,10 @@ export class StructuralXRControls {
       else if(id==='guide-calc-close')g.calculator=false;
       else if(id==='guide-calc-open')g.calculator=true;
       else if(id==='guide-save'){
-        const saved=g.save(),result=g.lastAnswer;
+        const stage=g.stage,saved=g.save(),result=g.lastAnswer;
+        // A displacement is the only answer in this stage. Reuse its
+        // normal verification and evidence path immediately on success.
+        if(stage==='displacement'&&saved&&result?.ok){this.command('guide-verify');return;}
         this.setEnergyResponse(result?.ok??false,result?.detail||'Selecciona un campo e introduce un valor.');
         if(saved)this.syncGuidedVisual();
       }

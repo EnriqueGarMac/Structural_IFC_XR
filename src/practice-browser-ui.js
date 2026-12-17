@@ -242,7 +242,7 @@ export function setupPracticeBrowser(app,{selectTeaching=()=>{}}={}){
       let answer=null;
       if(calc?.calculator){
         items=items.filter(i=>!(i.kind==='text'&&i.y===373)&&i.id!=='guide-save');
-        answer={y:370,el:nativeAnswer({title:'Expresión o valor',value:calc.expression??'',submitLabel:calc.field?'Guardar valor':'Calcular',
+        answer={y:370,el:nativeAnswer({title:calc.field==='delta'?'Desplazamiento (mm)':'Expresión o valor',value:calc.expression??'',submitLabel:calc.field==='delta'?'Validar desplazamiento':calc.field?'Guardar valor':'Calcular',
           onInput:value=>{calc.expression=value;calc.expressionPreview=null;calc.calcError='';},
           onSubmit:()=>run(calc.field?'guide-save':'energy-key:equals')})};
       }else if(part===2&&p&&menu.ptvIntro){
