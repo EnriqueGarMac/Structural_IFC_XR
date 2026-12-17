@@ -840,3 +840,5 @@ body.vr-spectator-watching #stage:has(.vr-view-pending){background:#102633}
 
 /* Native hidden takes precedence over explicit button and label display styles. */
 #energy-report-dialog [hidden]{display:none!important}
+
+.energy-web-feedback.info{background:#e5f1f3;color:#235763;border-color:#afd0d6}
