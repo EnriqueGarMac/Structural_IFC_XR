@@ -977,11 +977,12 @@ export class StructuralXRControls {
     let y=330;
     for(const group of groups){
       if(y>1000)break;
-      txt(group.title.toUpperCase(),38,y+22,18,'#8ce9da');y+=36;
+      // Compact rows so that three groups and nine models still fit above y = 1000.
+      txt(group.title.toUpperCase(),38,y+22,18,'#8ce9da');y+=34;
       for(const model of group.models){
         if(y>1000)break;
         const current=this.app.bucklingModelId===model.id;
-        btn('bk-open:'+model.id,(current?'✓ ':'')+textFit(model.title,40),38,y,692,72,current);y+=82;
+        btn('bk-open:'+model.id,(current?'✓ ':'')+textFit(model.title,40),38,y,692,62,current);y+=68;
       }
     }
     if(this.bucklingLoading)txt('Cargando '+this.bucklingLoading+'…',38,1062,20,'#f5d899');
