@@ -75,3 +75,18 @@ test('a support group gets one symbol, sized to its joints, and its joints no si
   assert.ok(Math.abs(pos.getY(1)-pos.getY(0))>0&&pos.getX(1)===pos.getX(0));
   for(const o of group.children)o.traverse(x=>{x.geometry?.dispose();x.material?.dispose();});
 });
+
+test('a fork at the end of a horizontal beam sits under the section, sized by it',async()=>{
+  const {beamEnd}=await import('../src/support-symbols.js');
+  const nodes=[];let id=0;
+  // two I-beams along x (h = 1.0, b = 0.5), 1.5 m apart in y, joints every 0.25 m
+  for(const y0 of [0,1.5])for(let x=0;x<=3;x+=.25)
+    for(const [dy,z] of [[-.25,0],[0,0],[.25,0],[0,.5],[-.25,1],[0,1],[.25,1]])nodes.push({id:String(++id),x,y:y0+dy,z});
+  const byId=new Map(nodes.map(n=>[n.id,n]));
+  const web=nodes.filter(n=>n.x===0&&n.y===0);
+  const end=beamEnd(web,byId,{x:0,y:0,z:1});
+  assert.equal(end.axis,'x');
+  assert.ok(Math.abs(end.width-.5)<1e-9&&Math.abs(end.height-1)<1e-9&&end.zMin===0);
+  // a column end (horizontal section) is not a beam end
+  assert.equal(beamEnd(nodes.filter(n=>n.x===0&&n.z===0&&n.y<1),byId,{x:0,y:.5,z:0}),null);
+});
