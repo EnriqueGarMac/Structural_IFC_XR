@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {energyFeedbackPresentation} from '../src/energetics-guided.mjs';
 import {practiceBrowserRows,practiceBrowserColumns} from '../src/practice-browser-ui.js';
 
 test('browser practice keeps shared text and answer controls on the same row',()=>{
@@ -41,4 +42,13 @@ test('answer labels, buttons, tables and single-row text use consistent grid fra
  assert.equal(practiceBrowserColumns([label,button]),'minmax(0, 1fr) minmax(0, 1fr)');
  assert.equal(practiceBrowserColumns([label,label,label]),'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)');
  assert.equal(practiceBrowserColumns([button]),'minmax(0, 1fr)');
+});
+
+test('automatic solver feedback is informational while student answers retain congratulations',()=>{
+ const automatic=energyFeedbackPresentation({ok:true,kind:'automatic'});
+ assert.equal(automatic.tone,'info');
+ assert.match(automatic.heading,/CÁLCULO AUTOMÁTICO/);
+ assert.doesNotMatch(automatic.prefix,/Enhorabuena/i);
+ assert.match(energyFeedbackPresentation({ok:false,kind:'automatic'}).heading,/CARGA AUXILIAR/);
+ assert.match(energyFeedbackPresentation({ok:true}).heading,/ENHORABUENA/);
 });
