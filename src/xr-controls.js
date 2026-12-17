@@ -665,7 +665,7 @@ export class StructuralXRControls {
           'Carga distribuida horizontal en AC: 3 kN/m.',
           'En C: 10 kN vertical hacia abajo.',
           'En D: 10√2 kN a 45° hacia abajo e izquierda.',
-          'Determina reacciones y esfuerzos axiles reales.',
+          'Primero obtén las cargas equivalentes y resuelve los axiles.',
           'Calcula el desplazamiento horizontal de C por PTV',
           'y el desplazamiento vertical por Castigliano.'
         ];
@@ -1114,29 +1114,33 @@ export class StructuralXRControls {
       txt('PTV: u_z(L05) · Castigliano: u_x(U03)',38,766,23,'#f5d899');
       txt('Modelo elástico articulado. Solo sobrecarga de uso.',38,814,19);
       txt('Observa a la derecha la transformación de las cargas.',38,860,19);
+      txt('Calcula los tres estados y usa sus axiles para obtener u.',38,895,19);
       btn('large-begin','COMENZAR ANÁLISIS',38,960,692,78,true);
       return;
     }
     const headings={real:'1 · ESTADO REAL',realReview:'1 · AXILES REALES',virtual:'2 · PTV: CARGA VIRTUAL',virtualReview:'2 · AXILES VIRTUALES',parameter:'3 · CASTIGLIANO: CARGA P',parameterReview:'3 · AXILES N(P)',answerZ:'4 · DESPLAZAMIENTO PTV',answerX:'5 · DESPLAZAMIENTO CASTIGLIANO',complete:'PRÁCTICA COMPLETADA'};
     txt(headings[p.stage],38,563,24,'#8ce9da');
     if(p.stage==='real'){
-      txt('Cargas nodales reales aplicadas automáticamente.',38,630,21);
+      txt('Observa las cargas de uso del modelo: ya están aplicadas.',38,630,21);
       txt('Extremos: Fz −11,25 kN · Fx +1,125 kN',38,685,20);
       txt('Interiores: Fz −22,5 kN · Fx +2,25 kN',38,720,20);
+      txt('Pulsa CALCULAR para obtener los axiles N del estado real.',38,780,20);
+      txt('Después revisa la tabla: tracción + y compresión −.',38,815,20);
       btn('large-calculate','CALCULAR AXILES REALES',38,930,692,88,true);
     }else if(p.choosing){
       const virtual=p.stage==='virtual';
       txt(virtual?'Objetivo: u_z(L05) mediante PTV':'Objetivo: u_x(U03) mediante Castigliano',38,608,22);
-      txt('Selecciona cualquier nudo con el mando derecho.',38,645,20);
+      txt('Selecciona el nudo y la dirección del desplazamiento objetivo.',38,638,19);
+      txt(virtual?'El programa aplica 1 kN sin las cargas reales.':'P sustituye la componente elegida; las demás cargas se mantienen.',38,666,19);
       txt('Nudo: '+(p.node??'—'),38,700,25,'#f5d899');
       const ds=[['x:1','+X →'],['x:-1','−X ←'],['z:1','+Z ↑'],['z:-1','−Z ↓']];
       ds.forEach(([key,label],i)=>btn('large-direction:'+key,label,38+(i%2)*357,737+Math.floor(i/2)*68,335,58,p.direction&&key===p.direction.axis+':'+p.direction.sign,Boolean(p.node)));
-      txt(virtual?'Se retiran las cargas reales. Fuerza auxiliar de 1 kN.':'P sustituye una componente existente o se añade.',38,900,18);
+      txt(virtual?'Pulsa calcular para obtener los axiles virtuales n.':'Pulsa calcular para obtener N(P) = a + bP de cada barra.',38,900,19);
       btn('large-calculate',virtual?'CALCULAR AXILES VIRTUALES':'CALCULAR N(P)',38,973,692,72,true,Boolean(p.node&&p.direction));
     }else if(p.stage.endsWith('Review')){
       const real=p.stage==='realReview',virtual=p.stage==='virtualReview',rows=p.real.bars;
       const pages=Math.ceil(rows.length/7),at=Math.max(0,Math.min(pages-1,p.page));
-      if(!real&&!virtual)txt('Nᵢ(P) = aᵢ + bᵢ P',385,592,18,'#f5d899','center');
+      txt(real?'Revisa los axiles N del estado real: tracción +, compresión −.':virtual?'Revisa los axiles n del estado virtual y conserva sus signos.':'Nᵢ(P) = aᵢ + bᵢ P: revisa a (kN) y b = ∂N/∂P.',38,592,18,'#f5d899');
       txt('Barra · nudos',50,622,18);txt(real?'N (kN)':virtual?'n (kN)':'a (kN)',470,622,18,'#8ce9da','center');
       if(!real&&!virtual)txt('b (—)',645,622,18,'#8ce9da','center');
       rows.slice(at*7,(at+1)*7).forEach((b,i)=>{
@@ -1148,14 +1152,16 @@ export class StructuralXRControls {
       btn('large-prev','‹',38,935,126,48,false,at>0);txt('Página '+(at+1)+' / '+pages,385,959,20,'#d7e9ef','center');btn('large-next-page','›',606,935,124,48,false,at+1<pages);
       const correct=real||(virtual?p.virtual.correct:p.param.correct);
       if(!real&&!virtual&&correct&&p.tablesReady){
-        txt(registeredMail(this.practiceRecord)?(mailAlreadySent(this.practiceRecord,'tables')?'Tablas enviadas al grupo.':'Se enviarán las tablas al correo registrado.'):'Sin correo: descarga local de las tablas CSV.',38,913,18,'#f5d899');
+        txt('Obtén el CSV con los tres estados para calcular en Excel.',38,913,18,'#f5d899');
       }
       btn('large-continue',!correct?'REPETIR ELECCIÓN':real?'PREPARAR PTV':virtual?'PREPARAR CASTIGLIANO':this.mailBusy?'ENVIANDO TABLAS…':tablesGate(this.practiceRecord,p)?(this.session?'ENVIAR TABLAS Y CALCULAR EN EXCEL':'OBTENER TABLAS PARA EXCEL'):!registeredMail(this.practiceRecord)&&p.tablesReady?'DESCARGAR TABLAS Y CALCULAR':'CALCULAR EN EXCEL',38,990,692,60,true,!this.mailBusy);
     }else if(p.stage==='answerZ'||p.stage==='answerX'){
       const z=p.stage==='answerZ';
-      txt(z?'Introduce u_z(L05) por PTV':'Introduce u_x(U03) por Castigliano',38,608,22);
+      txt(z?'Objetivo: u_z(L05) por PTV':'Objetivo: u_x(U03) por Castigliano',38,594,21);
+      txt(z?'En Excel: Σ Nᵢ nᵢ Lᵢ / (Eᵢ Aᵢ).':'En Excel: Σ Nᵢ bᵢ Lᵢ / (Eᵢ Aᵢ).',38,618,20);
+      txt(z?'Usa N real y N virtual de cada barra en el CSV.':'Usa N real y dN/dP del CSV (N evaluado en P real).',38,642,19);
       const s=z?p.virtual.sign:p.param.sign;
-      txt('En mm y eje global: multiplica el sumatorio por '+(s===-1?'−1':'+1'),38,644,20);
+      txt('Convierte m a mm (×1000) y multiplica por '+(s===-1?'−1':'+1')+' para el eje global.',38,666,18);
       txt('RESPUESTA: '+(p.value||'—'),385,690,27,'#f5d899','center');
       const keys=['1','2','3','4','5','6','7','8','9','-','0','.'];keys.forEach((k,i)=>btn('large-key:'+k,k,38+(i%4)*176,716+Math.floor(i/4)*63,164,56));
       btn('large-clear','BORRAR',38,908,335,48);btn('large-backspace','⌫',395,908,335,48);
@@ -1164,8 +1170,9 @@ export class StructuralXRControls {
       txt('¡DESPLAZAMIENTOS VALIDADOS!',38,630,29,'#8ce9da');
       txt('u_z(L05) = '+fmt(p.answers.z)+' mm',38,690,24);
       txt('u_x(U03) = '+fmt(p.answers.x)+' mm',38,735,24);
-      txt('Explora la deformada real, axiles y reacciones.',38,803,21);
-      txt('El guion contiene ejercicios para completar en casa.',38,845,20);
+      txt('Compara tus resultados con la deformada del modelo.',38,780,20);
+      txt('Explora la deformada real, axiles y reacciones.',38,813,20);
+      txt('Obtén el guion final y completa los ejercicios en casa.',38,845,20);
       if(this.guidedNodeInspectionActive()){const probe=this.energyNodeProbe,data=probe?.dataFor(probe.pinnedId);if(data)txt('Nodo '+data.id+' · Ux '+(data.ux*1000).toFixed(3)+' mm · Uz '+(data.uz*1000).toFixed(3)+' mm',38,889,20,'#8ce9da');}
       btn('large-export',registeredMail(this.practiceRecord)?(mailAlreadySent(this.practiceRecord,'report')?'GUION FINAL ENVIADO ✓':this.mailBusy?'COMPRIMIENDO / ENVIANDO…':'ENVIAR GUION FINAL PDF Y TABLAS'):'GUION PDF · DESCARGA LOCAL',38,947,692,90,true,!this.mailBusy&&!mailAlreadySent(this.practiceRecord,'report'));
     }
@@ -1304,7 +1311,8 @@ export class StructuralXRControls {
     txt(headings[g.stage],38,563,23,'#8ce9da');
     if(g.stage==='castLoad'){
       txt(g.auxiliaryObjectiveText+' · Castigliano',38,603,20,'#ffb3b3');
-      txt('Define P en un nudo y dirección. Conserva las otras cargas.',38,637,19);
+      txt('Selecciona el nudo y la dirección de la componente P.',38,630,19);
+      txt('Sustituye esa componente por P y conserva las demás cargas.',38,656,19);
       txt(g.node?'Nudo seleccionado: '+g.node:'Apunta a un nudo con el mando derecho.',38,688,24,'#f5d899');
       const directions=[['x:1','+X →'],['x:-1','−X ←'],['z:1','+Z ↑'],['z:-1','−Z ↓']];
       directions.forEach(([key,label],i)=>btn('guide-P:'+key,label,38+(i%2)*357,731+Math.floor(i/2)*67,335,58,
@@ -1312,8 +1320,9 @@ export class StructuralXRControls {
       txt(g.parameter?(g.parameter.original!==0?'Componente sustituida por P.':'Nueva fuerza P; las demás se mantienen.'):'Elige el sentido de P.',38,895,19,'#d7e9ef');
       btn('guide-verify','VERIFICAR CARGA P',38,983,692,66,true,Boolean(g.parameter));
     }else if(g.stage==='castAxials'){
-      txt('Calcula Nᵢ(P) = aᵢ + bᵢ P para cada barra.',38,602,21);
-      txt('a en kN; b = ∂N/∂P. Tracción +, compresión −.',38,633,19);
+      txt('Resuelve el equilibrio en función de P: Nᵢ(P) = aᵢ + bᵢ P.',38,591,20);
+      txt('Para cada barra, introduce a = N(0) (kN) y b = ∂N/∂P (—).',38,617,19);
+      txt('Pulsa cada casilla y guarda su valor; tracción +, compresión −.',38,641,18);
       txt('BARRA',55,663,17);txt('a (kN)',340,663,18,'#8ce9da','center');txt('b (—)',607,663,18,'#8ce9da','center');
       ENERGETICS_SMALL.bars.forEach((b,i)=>{
         const y=680+i*48;
@@ -1325,22 +1334,23 @@ export class StructuralXRControls {
       btn('guide-verify','ACEPTAR TABLA N(P)',38,983,692,66,true);
     }else if(g.loading){
       const virtual=g.stage==='virtualLoad';
-      txt(virtual?g.auxiliaryObjectiveText+' · PTV':'Sustituye las cargas por fuerzas nodales equivalentes.',38,600,20,virtual?'#ffb3b3':'#d7e9ef');
-      txt(virtual?'Fuerza de ±1 kN. Señala un nudo con el mando.':'Señala un nudo con el mando derecho.',38,628,19);
-      txt('NUDO',80,665,18);txt('Fx (kN)',270,665,18);txt('Fz (kN)',530,665,18);
+      txt(virtual?g.auxiliaryObjectiveText+' · PTV':'Reparte la carga distribuida en fuerzas nodales equivalentes.',38,594,20,virtual?'#ffb3b3':'#d7e9ef');
+      txt(virtual?'Retira las cargas reales y aplica una sola fuerza de ±1 kN.':'Descompón las fuerzas inclinadas en Fx y Fz, con su signo.',38,620,19);
+      txt(virtual?'Elige el nudo y la componente según el desplazamiento objetivo.':'Selecciona cada nudo y guarda sus componentes en la calculadora.',38,646,18);
+      txt('NUDO',80,675,18);txt('Fx (kN)',270,675,18);txt('Fz (kN)',530,675,18);
       const map=g.loadMap;
       ENERGETICS_SMALL.nodes.forEach((n,i)=>{
-        const y=701+i*49,l=map[n.id];
+        const y=710+i*45,l=map[n.id];
         txt(n.id,95,y,22,g.node===n.id?'#ffd18e':'#d7e9ef','center');
         txt(l?energyDisplayNumber(l.fx??0):'—',310,y,22,'#d7e9ef','center');
         txt(l?energyDisplayNumber(l.fz??0):'—',570,y,22,'#d7e9ef','center');
       });
-      if(!this.energyResponse)txt(textFit(g.feedback||'Pulsa GUARDAR VALOR tras introducir cada componente.',76),38,950,19,'#f5d899');
+      if(!this.energyResponse)txt(textFit(g.feedback||(virtual?'Guarda la fuerza virtual; las demás componentes son cero.':'Guarda cada componente Fx y Fz en kN antes de verificar.'),76),38,950,19,'#f5d899');
       btn('guide-verify','VERIFICAR CARGAS',38,983,692,66,true);
     }else if(['realAxials','virtualAxials'].includes(g.stage)){
       const real=g.stage==='realAxials',values=real?g.realAxials:g.virtualAxials;
-      txt('Introduce los seis axiles calculados a mano (kN).',38,602,19);
-      txt('Tracción + · compresión − · indica también los ceros.',38,633,19);
+      txt(real?'Calcula las reacciones y los seis axiles reales por equilibrio.':'Resuelve el estado virtual por equilibrio y calcula los seis axiles n.',38,602,19);
+      txt('Guarda cada axil (kN), incluso 0. Tracción +, compresión −.',38,633,18);
       ENERGETICS_SMALL.bars.forEach((b,i)=>{
         const y=655+i*51;
         txt(b.id+' · '+b.i+'–'+b.j,55,y+22,21,'#e7f7fa');
@@ -1348,17 +1358,18 @@ export class StructuralXRControls {
       });
       btn('guide-verify','ACEPTAR TABLA',38,983,692,66,true);
     }else if(g.stage==='displacement'){
-      txt('Objetivo: u'+g.objective.axis+'(C) · '+g.objective.method,38,626,23);
-      txt(g.isCastigliano?'Evalúa ∂U/∂P = Σ Nᵢ(P) bᵢ Lᵢ / (Eᵢ Aᵢ)':'Σ Nᵢ nᵢ Lᵢ / (Eᵢ Aᵢ) · signo según los ejes',38,671,20);
-      txt(g.isCastigliano?'P = '+g.parameter.P0+' kN · expresa u según +'+g.objective.axis.toUpperCase()+' (mm)':'Resultado en mm',38,720,22);
+      txt('Objetivo: u'+g.objective.axis+'(C) · '+g.objective.method,38,600,23);
+      txt(g.isCastigliano?'Evalúa ∂U/∂P = Σ Nᵢ(P) bᵢ Lᵢ / (Eᵢ Aᵢ)':'Multiplica Nᵢ nᵢ Lᵢ / (Eᵢ Aᵢ) y suma las seis barras.',38,634,20);
+      txt(g.isCastigliano?'Evalúa N(P) con P = '+g.parameter.P0+' kN (carga real).':'Usa los axiles reales N y los virtuales n ya validados.',38,667,20);
+      txt('Usa unidades coherentes: si L está en cm, multiplica u por 10 para mm.',38,708,18);
       if(g.isCastigliano?g.parameter.sign===-1:g.virtualSign===-1)txt('Sentido auxiliar negativo: invierte el signo del sumatorio.',38,864,19,'#f5d899');
       btn('guide-field:delta',g.displacements[g.objective.axis]===undefined?'Introducir desplazamiento':energyDisplayNumber(g.displacements[g.objective.axis]),38,752,692,75,true);
-      txt('Realizad este cálculo a mano con los axiles validados.',38,930,19,'#d7e9ef');
+      txt('Introduce el desplazamiento en mm con el signo del eje global.',38,930,19,'#d7e9ef');
       btn('guide-verify','VERIFICAR DESPLAZAMIENTO',38,983,692,66,true);
     }else if(g.review){
       txt(g.stage==='realReview'?'Axiles reales correctos. Diagrama desbloqueado.':
         g.stage==='complete'?'Los dos desplazamientos están validados.':'Desplazamiento correcto. Resultados desbloqueados.',38,635,21,'#d7e9ef');
-      txt('Explora los resultados desde el panel derecho.',38,695,20);
+      txt(g.stage==='realReview'?'Revisa el diagrama de axiles desde el panel derecho.':g.stage==='complete'?'Compara la deformada matricial con tus cálculos y continúa.':'Compara tu valor con la deformada desde el panel derecho.',38,695,20);
       if(this.guidedNodeInspectionActive()){
         const probe=this.energyNodeProbe,data=probe?.dataFor(probe.pinnedId);
         const onlyX=g.displacementReadout==='horizontalC';
