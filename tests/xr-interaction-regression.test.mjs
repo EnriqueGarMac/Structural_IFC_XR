@@ -137,3 +137,19 @@ test('Part I validates each displacement with one save and opens its result revi
  }
  assert.equal(g.stage,'complete');assert.equal(captures.length,2);
 });
+
+
+test('practice node pin uses actual displayed node and respects disclosure gates',()=>{
+ const menu=Object.create(StructuralXRControls.prototype),scene=new THREE.Scene(),root=new THREE.Group();
+ scene.add(root);
+ const n=new THREE.Mesh(new THREE.SphereGeometry(.1),new THREE.MeshBasicMaterial());
+ n.position.set(1,2,3);n.userData.trussNodeId='L05';root.add(n);
+ menu.app={scene,trussExperience:{active:true,root,pickNodes:[n],result:{displacements:[{nodeId:'L05',ux_m:.005,uz_m:-.0324}]}}};
+ menu.ptvQuiz={part:2};let enabled=true;menu.guidedNodeInspectionActive=()=>enabled;
+ assert.ok(menu.pinPracticeDisplacement('L05'));
+ const probe=menu.energyNodeProbe;assert.equal(probe.pinnedId,'L05');
+ assert.match(probe.formatLabel(probe.dataFor('L05')),/Uz -32,400 mm/);
+ assert.equal(menu.pinPracticeDisplacement('missing'),false);
+ enabled=false;assert.equal(menu.pinPracticeDisplacement('L05'),false);assert.equal(probe.dataFor('L05'),null);
+ probe.dispose();
+});

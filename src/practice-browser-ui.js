@@ -18,6 +18,13 @@ export function practiceBrowserColumns(row){
   return row.map(item=>item.kind==='text'&&item.size>=24&&item.text.length>=25
     ? 'minmax(0, 2fr)' : 'minmax(0, 1fr)').join(' ');
 }
+// A completed Part II is no longer previewOnly, but the practice's own
+// inspection toggle and disclosure rules still control deformation readouts.
+export function guidedDesktopNodeQuery(app,view){
+  const lesson=app.trussExperience,menu=app.xrControls;
+  return Boolean(!app.isXR&&menu?.page==='ptv'&&lesson?.active&&lesson.energeticsVisual?.guided&&
+    (lesson.previewOnly||view==='deformation'||menu.guidedNodeInspectionActive()));
+}
 import {practiceDownloadAccess} from './practice-mail-flow.mjs';
 import {energyFeedbackPresentation} from './energetics-guided.mjs';
 const $=id=>document.getElementById(id);
@@ -58,6 +65,25 @@ export function setupPracticeBrowser(app,{selectTeaching=()=>{}}={}){
   const restart=button('Nuevo grupo',()=>{if(!menu.mailBusy)run('ptv-reset');});
   actions.append(report,restart);
   root.append(header,toolbar,content,actions);sidebar.append(root);
+  // Persistent selection readout in the viewport, independent of hover and
+  // of the current practice tab (including touch devices).
+  const nodalReadout=element('div','force-readout energy-nodal-readout');
+  nodalReadout.id='energy-nodal-readout';nodalReadout.hidden=true;
+  nodalReadout.style.left='16px';nodalReadout.style.top='80px';
+  nodalReadout.setAttribute('role','status');
+  $('stage').append(nodalReadout);
+  function refreshNodalReadout(){
+    const probe=menu.energyNodeProbe;
+    const enabled=active&&menu.guidedNodeInspectionActive();
+    if(!enabled&&(probe?.pinnedId||probe?.hoverId))probe.clear();
+    const data=enabled?probe?.dataFor(probe.pinnedId):null;
+    const label=data?probe.formatLabel(data):'';
+    if(nodalReadout.textContent!==label)nodalReadout.textContent=label;
+    nodalReadout.hidden=!label;
+    if(data&&!probe.hoverId)probe.pin(data); // Follow the displayed node after a redraw/scale change.
+    return data;
+  }
+
 
   let active=false,tab='questions',signature='',phase='',last=0,calculatorKey='';
   let error='';
@@ -70,6 +96,7 @@ export function setupPracticeBrowser(app,{selectTeaching=()=>{}}={}){
       else menu.command(id);
       if(id==='energy-tab:visual')calculatorKey='';
     }catch(e){error=String(e?.message??e);}
+    if(!menu.guidedNodeInspectionActive()&&$('force-readout'))$('force-readout').hidden=true;
     refresh(true);
   };
   function switchTab(next){
@@ -77,7 +104,7 @@ export function setupPracticeBrowser(app,{selectTeaching=()=>{}}={}){
   }
   function close({resources=false}={}){
     if(!active)return;
-    active=false;root.hidden=true;appRoot.classList.remove('energy-browser-active');
+    active=false;root.hidden=true;nodalReadout.hidden=true;menu.energyNodeProbe?.clear();appRoot.classList.remove('energy-browser-active');
     if(resources){
       menu.page='teaching';menu.dirty=true;
       $('teaching-picker').hidden=false;$('ptv-castigliano-root').hidden=true;
@@ -173,6 +200,7 @@ export function setupPracticeBrowser(app,{selectTeaching=()=>{}}={}){
   function refresh(force=false){
     if(!active)return;
     if(app.isXR||app.vrSpectator?.watching){close();return;}
+    const pinned=refreshNodalReadout();
     // Do not replace a native keyboard input while the student is typing.
     if(!force&&content.contains(document.activeElement)&&document.activeElement?.tagName==='INPUT')return;
     const capture={questions:[],controls:[]};
@@ -198,7 +226,7 @@ export function setupPracticeBrowser(app,{selectTeaching=()=>{}}={}){
     report.title=access.tables?'':'Las tablas se habilitan al validar los tres estados de la Parte II; el guion al finalizar.';
     restart.disabled=Boolean(menu.mailBusy);
     const node=selectedNode();
-    const nextSignature=JSON.stringify([stageKey,tab,capture,menu.contextStep,menu.energyResponse,node,error,menu.mailBusy]);
+    const nextSignature=JSON.stringify([stageKey,tab,capture,menu.contextStep,menu.energyResponse,node,error,menu.mailBusy,pinned?.id]);
     if(!force&&!changedPhase&&nextSignature===signature)return;
     signature=nextSignature;
     const scroll=content.scrollTop;
@@ -249,6 +277,20 @@ export function setupPracticeBrowser(app,{selectTeaching=()=>{}}={}){
         content.append(diagram(menu.practiceCanvas,38,105,692,360,'Reparto de las cargas sobre las cerchas'));
       }
       content.append(renderItems(items,{isControls:true,answer}));
+      if(menu.guidedNodeInspectionActive()&&!calc?.calculator){
+        const label=element('label','energy-web-field','Consultar desplazamiento de un nudo');
+        const select=element('select');select.id='energy-web-inspect-node';
+        const empty=element('option','','Elige un nudo…');empty.value='';empty.disabled=true;select.append(empty);
+        const probe=menu.getEnergyNodeProbe();
+        for(const n of app.trussExperience?.model?.nodes??[]){
+          if(!probe.dataFor(n.id))continue;
+          const option=element('option','',n.id);option.value=n.id;select.append(option);
+        }
+        select.value=pinned?.id??'';
+        select.addEventListener('change',()=>{menu.pinPracticeDisplacement(select.value);refresh(true);});
+        label.append(select);content.append(label);
+        content.append(element('p','energy-web-help','También puedes pulsar directamente un nudo de la deformada.'));
+      }
     }
     content.scrollTop=changedPhase?0:scroll;
     if(focused)for(const el of content.querySelectorAll('button[data-command]'))if(el.dataset.command===focused){el.focus({preventScroll:true});break;}

@@ -1389,6 +1389,12 @@ export class StructuralXRControls {
   getEnergyNodeProbe(){
     return this.energyNodeProbe??=new EnergeticsNodeProbe(this.app,()=>this.guidedNodeInspectionActive(),()=>this.ptvQuiz.part===1?this.energyGuide.displacementReadout:'all');
   }
+  pinPracticeDisplacement(id){
+    if(!this.guidedNodeInspectionActive())return false;
+    const probe=this.getEnergyNodeProbe(),data=probe.dataFor(id);
+    if(!data)return false;
+    probe.pin(data);this.dirty=true;return true;
+  }
   syncGuidedVisual(){
     const g=this.energyGuide,lesson=this.app.trussExperience;
     if(!g||!lesson?.active||!lesson.energeticsVisual)return;

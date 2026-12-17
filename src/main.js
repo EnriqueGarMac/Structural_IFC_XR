@@ -10,7 +10,7 @@ import {setupTeachingAnalysis} from './teaching-analysis-ui.js';
 import { StructuralScene } from './scene.js';
 import {setupPerformanceBenchmark} from './performance-benchmark-ui.js';
 import {setupQuestDesktopPreview} from './quest-desktop-preview-ui.js';
-import {setupPracticeBrowser} from './practice-browser-ui.js';
+import {setupPracticeBrowser,guidedDesktopNodeQuery} from './practice-browser-ui.js';
 import {setupTeacherMode} from './teacher-mode-ui.js';
 import {setupVRSpectator} from './vr-spectator.js';
 import {setupEnergeticsReport} from './energetics-report.js';
@@ -725,13 +725,15 @@ app.renderer.domElement.addEventListener('pointermove',event=>{
   if(app.trussExperience?.active){
     // During guided energetics, do not reveal the vertical or other nodal
     // displacements from the desktop tooltip before Castigliano is validated.
-    if(!app.isXR&&app.trussExperience.energeticsVisual?.guided&&app.trussExperience.previewOnly){
+    if(guidedDesktopNodeQuery(app,$('analysis-view').value)){
       const rect=app.renderer.domElement.getBoundingClientRect();
       if(!app.xrControls.guidedNodeInspectionActive()||!rect.width||!rect.height){forceReadout.hidden=true;return;}
       app.mouse.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);
       app.pickRaycaster.setFromCamera(app.mouse,app.camera);
       const probe=app.xrControls.getEnergyNodeProbe(),data=probe.pick(app.pickRaycaster);
-      if(!data){forceReadout.hidden=true;return;}
+      if(!data){probe.hideXRHover();forceReadout.hidden=true;return;}
+      probe.showHover(data);
+      if(probe.pinnedId===data.id&&app.practiceBrowserUI?.active){forceReadout.hidden=true;return;}
       forceReadout.textContent=probe.formatLabel(data);
       const stage=$('stage').getBoundingClientRect();
       forceReadout.style.left=Math.max(8,Math.min(stage.width-260,event.clientX-stage.left+15))+'px';
@@ -809,6 +811,7 @@ app.renderer.domElement.addEventListener('pointerleave',()=>{
   forceReadout.hidden=true;
   app.sapVisuals?.setHoverSection(null);
   app.nodeProbe?.hideXRHover();
+  app.xrControls?.energyNodeProbe?.hideXRHover();
 });
 app.renderer.domElement.addEventListener('pointerup',event=>{
   if(app.vrSpectator?.watching)return;
@@ -823,13 +826,14 @@ app.renderer.domElement.addEventListener('pointerup',event=>{
     if(section){app.teachingAnalysis.pinForce(section);return;}
   }
   if(app.trussExperience?.active){
+    if(app.xrControls.guidedNodeInspectionActive()){
+      const probe=app.xrControls.getEnergyNodeProbe(),data=probe.pick(app.pickRaycaster);
+      if(data){app.xrControls.pinPracticeDisplacement(data.id);forceReadout.hidden=true;app.practiceBrowserUI?.refresh(true);}
+      return;
+    }
     const hit=app.trussExperience.pick(app.pickRaycaster);
     if(hit){
       if(hit.kind==='node'&&app.xrControls.selectPracticeNode(hit.id)){app.practiceBrowserUI?.refresh(true);return;}
-      if(hit.kind==='node'&&app.xrControls.guidedNodeInspectionActive()){
-        const probe=app.xrControls.getEnergyNodeProbe(),data=probe.dataFor(hit.id);
-        if(data){probe.pin(data);app.xrControls.dirty=true;app.practiceBrowserUI?.refresh(true);return;}
-      }
       if(app.trussExperience.energeticsVisual?.guided&&app.trussExperience.previewOnly)return;
       if(hit.kind==='bar')app.trussExperience.selectBar(hit.id);
       else app.trussExperience.selectNode(hit.id);
@@ -1114,3 +1118,4 @@ async function setupBucklingExperience(){
   }
   app.xrControls.dirty=true;
 }
+
