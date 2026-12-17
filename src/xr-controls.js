@@ -20,7 +20,7 @@ import {placeModelOnSurface,matchingTablePlane,tableFitSize} from './ar-placemen
 import {ENERGY_INITIAL_SIZE,energySize,energyStickSize,paintEnergyDiagram} from './energetics-xr-view.mjs';
 import {ENERGETICS_SMALL,ENERGETICS_LARGE} from './energetics-practice.mjs';
 import {EnergeticsGuided,energyDisplayNumber} from './energetics-guided.mjs';
-import {FOOTBRIDGE,FootbridgePractice,groupValidationError} from './footbridge-energetics.mjs';
+import {FOOTBRIDGE,FootbridgePractice,groupValidationError,MAX_PRACTICE_STUDENTS} from './footbridge-energetics.mjs';
 import {paintFootbridgeContext,CONTEXT_TEXT} from './footbridge-context.js';
 import {newPracticeRecord,recordPart1,capturePracticeEvidence,captureStudentView,sendEnergeticsMail} from './energetics-report.js';
 import {registeredMail,mailAlreadySent,markMailSent,tablesGate,practiceDownloadAccess} from './practice-mail-flow.mjs';
@@ -615,7 +615,7 @@ export class StructuralXRControls {
       const testing=this.pendingMailKind==='test';
       btn('mail-cancel',testing?'‹ Volver al registro':'‹ Volver a la práctica',38,117,330,66);
       txt(testing?'CORREO DE PRUEBA':this.pendingMailKind==='tables'?'PRIMER CORREO · TABLAS':'ENVÍO DEL GUION FINAL',38,230,30,'#8ce9da');
-      txt(textFit(testing?this.groupFields?.[4]??'':this.practiceRecord?.email??'',52),38,292,21);
+      txt(textFit(testing?this.groupFields?.[MAX_PRACTICE_STUDENTS]??'':this.practiceRecord?.email??'',52),38,292,21);
       txt('Introduce el código de clase (no la contraseña de Gmail).',38,345,19);
       txt('•'.repeat((this.mailCodeInput??'').length)||'—',385,405,34,'#f5d899','center');
       [...'1234567890'].forEach((key,i)=>btn('mail-key:'+key,key,38+(i%3)*232,460+Math.floor(i/3)*85,216,72));
@@ -999,14 +999,16 @@ export class StructuralXRControls {
   paintPracticeGroup(btn,txt){
     btn('group-cancel','‹ Recursos docentes',38,117,310,64,false,!this.groupTestBusy);
     btn('group-start','COMENZAR',380,117,350,64,true,!this.groupTestBusy);
-    txt('IDENTIFICACIÓN DEL GRUPO',38,204,30,'#8ce9da');
-    txt('Nombres completos, grupo A/B/C y correo opcional.',38,242,20);
-    const fields=this.groupFields??['','','','',''];
-    for(let i=0;i<5;i++){
-      const label=i===4?'Correo Gmail (opcional)':'Estudiante '+(i+1);
-      const value=fields[i]||label+(i>0&&i<4?' (opcional)':'');
-      btn('group-field:'+i,fields[i]?String(fields[i]).slice(0,49):textFit(value,49),38,262+i*51,692,46,this.groupField===i);
+    txt('IDENTIFICACIÓN · HASTA 7 ESTUDIANTES',38,204,27,'#8ce9da');
+    const page=this.groupMemberPage??0,fields=this.groupFields??Array(MAX_PRACTICE_STUDENTS+1).fill('');
+    btn('group-members:0','ESTUDIANTES 1–4',38,222,335,35,page===0);
+    btn('group-members:1','ESTUDIANTES 5–7',395,222,335,35,page===1);
+    for(let i=page*4;i<Math.min(page*4+4,MAX_PRACTICE_STUDENTS);i++){
+      const label='Estudiante '+(i+1)+(i>0?' (opcional)':' · nombre y apellidos');
+      btn('group-field:'+i,fields[i]?String(fields[i]).slice(0,49):textFit(label,49),38,262+(i%4)*51,692,46,this.groupField===i);
     }
+    const email=fields[MAX_PRACTICE_STUDENTS];
+    btn('group-field:'+MAX_PRACTICE_STUDENTS,email?String(email).slice(0,49):'Correo Gmail (opcional)',38,466,692,46,this.groupField===MAX_PRACTICE_STUDENTS);
     txt('Grupo:',38,551,21);
     ['A','B','C'].forEach((group,i)=>btn('group-course:'+group,group,180+i*185,530,170,45,this.courseGroup===group));
     const keys=[...'abcdefghijklmnopqrstuvwxyz0123456789','á','é','í','ó','ú','ü','ñ','@','.','-','_','+',' '];
@@ -1015,7 +1017,7 @@ export class StructuralXRControls {
     btn('group-clear','BORRAR',214,890,164,45);
     btn('group-backspace','⌫',390,890,164,45);
     if(this.app.teacherMode?.enabled)btn('group-test','SIN CORREO',566,890,164,45,false,!this.groupTestBusy);
-    btn('group-mail-test',this.groupTestBusy?'ENVIANDO…':'ENVIAR CORREO DE PRUEBA',38,940,692,48,true,!this.groupTestBusy&&Boolean(fields[4]?.trim()));
+    btn('group-mail-test',this.groupTestBusy?'ENVIANDO…':'ENVIAR CORREO DE PRUEBA',38,940,692,48,true,!this.groupTestBusy&&Boolean(fields[MAX_PRACTICE_STUDENTS]?.trim()));
     const message=this.groupError||this.groupTestStatus||'Sin correo: descarga local. Con Gmail: prueba opcional.';
     txt(textFit(message,88),38,1007,17,this.groupError?'#ff8a8a':this.groupTestOK?'#8ce9da':'#f4cda1');
     btn('group-skip','OMITIR',38,1026,210,60,false,!this.groupTestBusy);
@@ -1038,8 +1040,8 @@ export class StructuralXRControls {
       this.practiceRecord=previousRecord;this.mailCode=previousCode;
       this.groupError='Inicio: '+String(error?.message??error);
       this.notice=this.groupError;
-      this.groupFields=[...Array.from({length:4},(_,i)=>names[i]??''),email];
-      this.courseGroup=group;this.groupField=0;
+      this.groupFields=[...Array.from({length:MAX_PRACTICE_STUDENTS},(_,i)=>names[i]??''),email];
+      this.courseGroup=group;this.groupField=0;this.groupMemberPage=0;
       if(testCode){this.groupTestEmail=email.trim();this.groupTestCode=testCode;this.groupTestOK=true;}
       this.groupTestBusy=false;this.page='energy-group';this.dirty=true;
       this.app.updatePracticeReportButton?.();return false;
@@ -1229,21 +1231,21 @@ export class StructuralXRControls {
   }
   requestGroupTestMail(){
     if(this.groupTestBusy)return;
-    const email=(this.groupFields?.[4]??'').trim();
+    const email=(this.groupFields?.[MAX_PRACTICE_STUDENTS]??'').trim();
     if(!/^[a-z0-9._%+-]+@gmail\.com$/i.test(email)){this.groupError='Introduce una dirección @gmail.com válida.';this.groupTestOK=false;return;}
     this.pendingMailKind='test';this.mailReturnPage='energy-group';this.mailError='';
     this.mailCodeInput='';this.page='energy-mail-code';this.dirty=true;
   }
   async sendGroupTestMail(code){
     if(this.groupTestBusy)return;
-    const fields=this.groupFields,email=(fields?.[4]??'').trim();
+    const fields=this.groupFields,email=(fields?.[MAX_PRACTICE_STUDENTS]??'').trim();
     this.groupTestBusy=true;this.groupTestOK=false;this.groupError='';this.groupTestStatus='Enviando correo de prueba…';this.dirty=true;
     try{
       await sendPracticeTestMail({email,code});
       if(this.groupFields!==fields)return;
       this.groupTestEmail=email;this.groupTestCode=code;this.groupTestOK=true;
       this.groupTestStatus='Correo aceptado. Revisa Gmail y el correo no deseado.';
-      this.groupError=groupValidationError(fields.slice(0,4),email,this.courseGroup);
+      this.groupError=groupValidationError(fields.slice(0,MAX_PRACTICE_STUDENTS),email,this.courseGroup);
     }catch(e){
       if(this.groupFields!==fields)return;
       this.groupTestEmail=null;this.groupTestCode='';
@@ -1511,7 +1513,7 @@ export class StructuralXRControls {
         }
         this.page='ptv';if(this.session&&this.panel)this.resetPanel();
       }else if(!this.session&&app.requestPracticeGroup){app.requestPracticeGroup((names,email,group,code)=>this.beginPractice(names,email,group,code));}
-      else {this.groupFields=['','','','',''];this.courseGroup='';this.groupField=0;this.groupError='';this.groupShift=false;this.groupTestBusy=false;this.groupTestOK=false;this.groupTestEmail=null;this.groupTestCode='';this.groupTestStatus='';this.page='energy-group';}
+      else {this.groupFields=Array(MAX_PRACTICE_STUDENTS+1).fill('');this.courseGroup='';this.groupField=0;this.groupMemberPage=0;this.groupError='';this.groupShift=false;this.groupTestBusy=false;this.groupTestOK=false;this.groupTestEmail=null;this.groupTestCode='';this.groupTestStatus='';this.page='energy-group';}
     }
     else if(this.page==='energy-group'&&id.startsWith('group-')){
       if(this.groupTestBusy)return;
@@ -1521,16 +1523,22 @@ export class StructuralXRControls {
       else if(id==='group-test'&&app.teacherMode?.enabled)this.beginPractice(['Grupo de prueba'],'prueba@example.invalid');
       else if(id==='group-start'){
         const fields=this.groupFields??[];
-        const validation=groupValidationError(fields.slice(0,4),fields[4]??'',this.courseGroup);
-        if(!validation)this.beginPractice(fields.slice(0,4),fields[4],this.courseGroup);
+        const validation=groupValidationError(fields.slice(0,MAX_PRACTICE_STUDENTS),fields[MAX_PRACTICE_STUDENTS]??'',this.courseGroup);
+        if(!validation)this.beginPractice(fields.slice(0,MAX_PRACTICE_STUDENTS),fields[MAX_PRACTICE_STUDENTS],this.courseGroup);
         else{this.groupError=validation;this.dirty=true;}
       }else if(/^group-course:[ABC]$/.test(id)){this.courseGroup=id.slice(-1);this.groupError='';}
-      else if(id.startsWith('group-field:'))this.groupField=Number(id.slice(12));
+      else if(/^group-members:[01]$/.test(id)){
+        this.groupMemberPage=Number(id.slice(-1));
+        if(this.groupField!==MAX_PRACTICE_STUDENTS)this.groupField=this.groupMemberPage*4;
+      }else if(id.startsWith('group-field:')){
+        const field=Number(id.slice(12));
+        if(Number.isInteger(field)&&field>=0&&field<=MAX_PRACTICE_STUDENTS)this.groupField=field;
+      }
       else if(id==='group-shift')this.groupShift=!this.groupShift;
-      else if(id==='group-clear'){this.groupFields[this.groupField]='';if(this.groupField===4){this.groupTestOK=false;this.groupTestCode='';this.groupTestEmail=null;this.groupTestStatus='';this.groupError='';}}
-      else if(id==='group-backspace'){this.groupFields[this.groupField]=this.groupFields[this.groupField].slice(0,-1);if(this.groupField===4){this.groupTestOK=false;this.groupTestCode='';this.groupTestEmail=null;this.groupTestStatus='';this.groupError='';}}
+      else if(id==='group-clear'){this.groupFields[this.groupField]='';if(this.groupField===MAX_PRACTICE_STUDENTS){this.groupTestOK=false;this.groupTestCode='';this.groupTestEmail=null;this.groupTestStatus='';this.groupError='';}}
+      else if(id==='group-backspace'){this.groupFields[this.groupField]=this.groupFields[this.groupField].slice(0,-1);if(this.groupField===MAX_PRACTICE_STUDENTS){this.groupTestOK=false;this.groupTestCode='';this.groupTestEmail=null;this.groupTestStatus='';this.groupError='';}}
       else if(id.startsWith('group-key:')){
-        const key=id.slice(10);if(this.groupFields[this.groupField].length<100)this.groupFields[this.groupField]+=this.groupShift?key.toUpperCase():key;this.groupShift=false;this.groupError='';if(this.groupField===4){this.groupTestOK=false;this.groupTestCode='';this.groupTestEmail=null;this.groupTestStatus='';}
+        const key=id.slice(10);if(this.groupFields[this.groupField].length<100)this.groupFields[this.groupField]+=this.groupShift?key.toUpperCase():key;this.groupShift=false;this.groupError='';if(this.groupField===MAX_PRACTICE_STUDENTS){this.groupTestOK=false;this.groupTestCode='';this.groupTestEmail=null;this.groupTestStatus='';}
       }
     }
     else if(id==='teacher-toggle'){
