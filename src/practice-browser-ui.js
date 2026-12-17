@@ -139,7 +139,7 @@ export function setupPracticeBrowser(app,{selectTeaching=()=>{}}={}){
     let inserted=false;
     for(const row of practiceBrowserRows(items)){
       const y=row[0].cy;
-      if(!inserted&&!isControls&&node!==null&&y>=620){
+      if(!inserted&&!isControls&&node!==null&&y>=675){
         fragment.append(nodePicker(node));inserted=true;
       }
       if(answer&&!answer.inserted&&y>=answer.y){
