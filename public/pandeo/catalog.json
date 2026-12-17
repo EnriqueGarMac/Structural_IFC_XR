@@ -29,6 +29,10 @@
       "id": "B",
       "title": "Estructuras",
       "models": [
+        {"id": "B1", "title": "B1 · Puente de dos vigas durante el hormigonado", "short": "PUENTE: HORMIGONADO",
+         "summary": "Dos vigas armadas de 24 m con el hormigón fresco: marcos solo en apoyos, cada 4 m o con arriostramiento en planta."},
+        {"id": "B4", "title": "B4 · Pórtico de cuatro pilares", "short": "PÓRTICO DE 4 PILARES",
+         "summary": "Pórtico de 6 × 5 m con nudos rígidos: sin arriostrar, con cruces en X o con cruces en dos caras contiguas."},
         {"id": "B5", "title": "B5 · Nave a dos aguas", "short": "NAVE A DOS AGUAS",
          "summary": "Pórtico de 20 m de luz con cargas de cálculo (ELU): λ es el α_cr del EC3."}
       ]
