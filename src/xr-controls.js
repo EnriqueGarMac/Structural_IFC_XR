@@ -1150,7 +1150,7 @@ export class StructuralXRControls {
       if(!real&&!virtual&&correct&&p.tablesReady){
         txt(registeredMail(this.practiceRecord)?(mailAlreadySent(this.practiceRecord,'tables')?'Tablas enviadas al grupo.':'Se enviarán las tablas al correo registrado.'):'Sin correo: descarga local de las tablas CSV.',38,913,18,'#f5d899');
       }
-      btn('large-continue',!correct?'REPETIR ELECCIÓN':real?'PREPARAR PTV':virtual?'PREPARAR CASTIGLIANO':this.mailBusy?'ENVIANDO TABLAS…':tablesGate(this.practiceRecord,p)?'ENVIAR TABLAS Y CALCULAR EN EXCEL':!registeredMail(this.practiceRecord)&&p.tablesReady?'DESCARGAR TABLAS Y CALCULAR':'CALCULAR EN EXCEL',38,990,692,60,true,!this.mailBusy);
+      btn('large-continue',!correct?'REPETIR ELECCIÓN':real?'PREPARAR PTV':virtual?'PREPARAR CASTIGLIANO':this.mailBusy?'ENVIANDO TABLAS…':tablesGate(this.practiceRecord,p)?(this.session?'ENVIAR TABLAS Y CALCULAR EN EXCEL':'OBTENER TABLAS PARA EXCEL'):!registeredMail(this.practiceRecord)&&p.tablesReady?'DESCARGAR TABLAS Y CALCULAR':'CALCULAR EN EXCEL',38,990,692,60,true,!this.mailBusy);
     }else if(p.stage==='answerZ'||p.stage==='answerX'){
       const z=p.stage==='answerZ';
       txt(z?'Introduce u_z(L05) por PTV':'Introduce u_x(U03) por Castigliano',38,608,22);
@@ -1617,7 +1617,7 @@ export class StructuralXRControls {
       else if(id.startsWith('large-direction:')){const [axis,sign]=id.slice(16).split(':');if(p.choose(axis,Number(sign)))this.syncLargeVisual();}
       else if(id==='large-continue'){
         if(this.mailBusy)return;
-        if(tablesGate(this.practiceRecord,p))this.requestEnergyMail('tables');
+        if(tablesGate(this.practiceRecord,p)){if(this.session||!app.openEnergeticsReport)this.requestEnergyMail('tables');else app.openEnergeticsReport();}
         else if(p.next()){
           this.syncLargeVisual();
           if(p.stage==='answerZ'&&!registeredMail(this.practiceRecord)){
@@ -1640,9 +1640,9 @@ export class StructuralXRControls {
       else if(id==='large-export'||id==='large-mail-tables'){
         const access=practiceDownloadAccess(this.practiceRecord,p);
         if(id==='large-export'?!access.final:!access.tables)return;
-        if(registeredMail(this.practiceRecord))this.requestEnergyMail(id==='large-export'?'report':'tables');
-        else if(this.session){p.feedback=id==='large-export'?'Abre el guion en el navegador al salir de VR.':'Abre las tablas CSV en el navegador al salir temporalmente de VR.';}
-        else app.openEnergeticsReport?.();
+        if(!this.session)app.openEnergeticsReport?.();
+        else if(registeredMail(this.practiceRecord))this.requestEnergyMail(id==='large-export'?'report':'tables');
+        else {p.feedback=id==='large-export'?'Abre el guion en el navegador al salir de VR.':'Abre las tablas CSV en el navegador al salir temporalmente de VR.';}
       }
     }
     else if(id.startsWith('guide-')&&this.ptvQuiz.part===1&&!this.ptvIntro){

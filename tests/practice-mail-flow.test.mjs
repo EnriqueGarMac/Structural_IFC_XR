@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {FootbridgePractice} from '../src/footbridge-energetics.mjs';
-import {fitMailPDF,MAIL_TARGET_BYTES,MAIL_MAX_BYTES,MAIL_PDF_PROFILES,registeredMail,mailAlreadySent,markMailSent,tablesGate,practiceDownloadAccess} from '../src/practice-mail-flow.mjs';
+import {fitMailPDF,MAIL_TARGET_BYTES,MAIL_MAX_BYTES,MAIL_PDF_PROFILES,registeredMail,mailAlreadySent,markMailSent,tablesGate,practiceDownloadAccess,practiceReportControls} from '../src/practice-mail-flow.mjs';
 test('mail PDF uses progressive compression and accounts for CSV attachments',async()=>{
  const profiles=[];
  const pdf=await fitMailPDF(async options=>{profiles.push(options);return {size:profiles.length===1?3000000:2500000};},150000);
@@ -59,4 +59,14 @@ test('local group exports follow actual calculation and rollback stages',()=>{
  assert.deepEqual(practiceDownloadAccess(record,p),{tables:true,final:false});
  assert.equal(p.previous(),true);assert.equal(p.previous(),true);
  assert.deepEqual(practiceDownloadAccess(record,p),{tables:false,final:false});
+});
+
+test('intermediate export never exposes PDF, solved nodal values, share or teacher-test options',()=>{
+ const large={stage:'answerZ',tablesReady:true};
+ const mail=practiceReportControls({email:'a@gmail.com'},large,{teacher:true});
+ assert.deepEqual(mail,{csv:true,pdf:false,nodes:false,share:false,mailTables:true,mailReport:false,mailTest:false,directCSV:false});
+ assert.deepEqual(practiceReportControls({email:''},large,{teacher:true}),{...mail,mailTables:false,directCSV:true});
+ assert.equal(practiceReportControls({email:'a@gmail.com',mailSent:{tables:true}},large).mailTables,false);
+ const final=practiceReportControls({email:'a@gmail.com'},{stage:'complete',done:true,tablesReady:true},{teacher:true});
+ assert.deepEqual(final,{csv:true,pdf:true,nodes:true,share:true,mailTables:false,mailReport:true,mailTest:true,directCSV:false});
 });
