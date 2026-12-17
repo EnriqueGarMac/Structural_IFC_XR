@@ -6,13 +6,21 @@
       "title": "Pandeo de piezas",
       "models": [
         {"id": "A1", "title": "A1 · Pandeo por flexión (Euler)", "short": "PANDEO POR FLEXIÓN",
-         "summary": "Tres pilares HEB200 de 5 m con distintos apoyos: biempotrado, articulado y ménsula."}
+         "summary": "Tres pilares HEB200 de 5 m con distintos apoyos: biempotrado, articulado y ménsula."},
+        {"id": "A5a", "title": "A5a · Pandeo lateral: altura de la carga", "short": "VUELCO: ALTURA DE CARGA",
+         "summary": "Viga IPE300 de 6 m con la carga en el ala superior, en el centro o en el ala inferior."},
+        {"id": "A5c", "title": "A5c · Pandeo lateral: arriostramiento", "short": "VUELCO: ARRIOSTRAMIENTO",
+         "summary": "Viga IPE300 de 6 m sin arriostrar, con un muelle o con un apoyo lateral rígido en el centro."}
       ]
     },
     {
       "id": "L",
       "title": "Pandeo local",
       "models": [
+        {"id": "L1", "title": "L1 · Abolladura y clase de sección", "short": "ABOLLADURA Y CLASE",
+         "summary": "Pilares de 3 m con alas esbeltas, alma esbelta y un HEB200 compacto."},
+        {"id": "L2", "title": "L2 · Abolladura por cortante", "short": "ABOLLADURA POR CORTANTE",
+         "summary": "Viga armada de 3 m con el alma de 6 mm y rigidizadores cada 1,5, 0,75 y 0,5 m."},
         {"id": "L4", "title": "L4 · Pieza empresillada", "short": "PIEZA EMPRESILLADA",
          "summary": "Dos UPN200 unidos por presillas: pandeo respecto al eje material y al eje libre."}
       ]
