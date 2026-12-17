@@ -30,3 +30,14 @@ export function practiceDownloadAccess(record,large){
  const tables=Boolean(record&&large?.tablesReady&&['parameterReview','answerZ','answerX','complete'].includes(large.stage));
  return {tables,final:tables&&large.stage==='complete'&&Boolean(large.done)};
 }
+
+export function practiceReportControls(record,large,{teacher=false}={}){
+ const {tables,final}=practiceDownloadAccess(record,large),mail=registeredMail(record);
+ return {
+  csv:tables,pdf:final,nodes:final,share:final,
+  mailTables:tables&&!final&&mail&&!mailAlreadySent(record,'tables'),
+  mailReport:final&&mail&&!mailAlreadySent(record,'report'),
+  mailTest:final&&mail&&teacher,
+  directCSV:tables&&!final&&!mail
+ };
+}
