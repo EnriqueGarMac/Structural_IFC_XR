@@ -163,7 +163,8 @@ function populateModes(kind){
   const buckling=kind==='buckling';
   const list=(buckling?app.results?.bucklingModes:app.results?.modes)??[];
   list.forEach((m,i)=>select.add(new Option(buckling?
-    'Pandeo '+m.number+' · '+bucklingSummary(m).label:
+    'Pandeo '+m.number+' · '+(app.bucklingTeaching?.pieceOf(m)?.label?app.bucklingTeaching.pieceOf(m).label+' · ':'')+
+      bucklingSummary(m).label:
     'Modo '+m.number+' · '+Number(m.frequency_hz).toFixed(3)+' Hz',String(i))));
   if(!list.length)select.add(new Option(buckling?'Sin modos de pandeo':'Sin modos',''));
   $('mode-select-label').textContent=buckling?'Modo de pandeo':'Modo propio';
