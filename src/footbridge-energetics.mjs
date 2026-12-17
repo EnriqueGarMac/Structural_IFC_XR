@@ -28,10 +28,12 @@ export const HOMEWORK_EN=[
  'Part II. Verify the principle of conservation of energy by comparing total strain energy with the work of the gradually applied external forces. Use the attached axial force and nodal load and displacement tables. Express both quantities in J and calculate their relative difference.'
 ];
 export const PRACTICE_GROUPS=['A','B','C'];
+export const MAX_PRACTICE_STUDENTS=7;
 export function groupValidationError(names,email,group){
  const ns=names.map(n=>n.trim()).filter(Boolean);
  if(!PRACTICE_GROUPS.includes(group))return 'Selecciona el grupo A, B o C.';
  if(!ns.length)return 'Introduce al menos un estudiante.';
+ if(ns.length>MAX_PRACTICE_STUDENTS)return 'El grupo admite un máximo de 7 estudiantes.';
  if(ns.some(n=>n.split(/\s+/).length<2))return 'Introduce nombre y apellido de cada estudiante.';
  if(email.trim()&&!/^[a-z0-9._%+-]+@gmail\.com$/i.test(email.trim()))return 'Introduce una dirección @gmail.com válida.';
  return '';
