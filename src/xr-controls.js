@@ -19,7 +19,7 @@ import {FORCE_PALETTES,nextPalette} from './visual-palettes.mjs';
 import {placeModelOnSurface,matchingTablePlane,tableFitSize} from './ar-placement.mjs';
 import {ENERGY_INITIAL_SIZE,energySize,energyStickSize,paintEnergyDiagram} from './energetics-xr-view.mjs';
 import {ENERGETICS_SMALL,ENERGETICS_LARGE} from './energetics-practice.mjs';
-import {EnergeticsGuided,energyDisplayNumber} from './energetics-guided.mjs';
+import {EnergeticsGuided,energyDisplayNumber,energyFeedbackPresentation} from './energetics-guided.mjs';
 import {FOOTBRIDGE,FootbridgePractice,groupValidationError,MAX_PRACTICE_STUDENTS} from './footbridge-energetics.mjs';
 import {paintFootbridgeContext,CONTEXT_TEXT} from './footbridge-context.js';
 import {newPracticeRecord,recordPart1,capturePracticeEvidence,captureStudentView,sendEnergeticsMail} from './energetics-report.js';
@@ -1113,8 +1113,9 @@ export class StructuralXRControls {
       txt('IAP-11 §4.1.8 · 5 kN/m² + 10 % longitudinal',38,720,20);
       txt('PTV: u_z(L05) · Castigliano: u_x(U03)',38,766,23,'#f5d899');
       txt('Modelo elástico articulado. Solo sobrecarga de uso.',38,814,19);
-      txt('Observa a la derecha la transformación de las cargas.',38,860,19);
-      txt('Calcula los tres estados y usa sus axiles para obtener u.',38,895,19);
+      txt('Observa a la derecha la transformación de las cargas.',38,850,19);
+      txt('Con 41 barras, StrucVerse calcula los axiles automáticamente.',38,880,19);
+      txt('Tú eliges las cargas auxiliares y calculas u en Excel.',38,910,19);
       btn('large-begin','COMENZAR ANÁLISIS',38,960,692,78,true);
       return;
     }
@@ -1124,7 +1125,7 @@ export class StructuralXRControls {
       txt('Observa las cargas de uso del modelo: ya están aplicadas.',38,630,21);
       txt('Extremos: Fz −11,25 kN · Fx +1,125 kN',38,685,20);
       txt('Interiores: Fz −22,5 kN · Fx +2,25 kN',38,720,20);
-      txt('Pulsa CALCULAR para obtener los axiles N del estado real.',38,780,20);
+      txt('Pulsa CALCULAR: StrucVerse resuelve los axiles N.',38,780,20);
       txt('Después revisa la tabla: tracción + y compresión −.',38,815,20);
       btn('large-calculate','CALCULAR AXILES REALES',38,930,692,88,true);
     }else if(p.choosing){
@@ -1135,7 +1136,7 @@ export class StructuralXRControls {
       txt('Nudo: '+(p.node??'—'),38,700,25,'#f5d899');
       const ds=[['x:1','+X →'],['x:-1','−X ←'],['z:1','+Z ↑'],['z:-1','−Z ↓']];
       ds.forEach(([key,label],i)=>btn('large-direction:'+key,label,38+(i%2)*357,737+Math.floor(i/2)*68,335,58,p.direction&&key===p.direction.axis+':'+p.direction.sign,Boolean(p.node)));
-      txt(virtual?'Pulsa calcular para obtener los axiles virtuales n.':'Pulsa calcular para obtener N(P) = a + bP de cada barra.',38,900,19);
+      txt(virtual?'Pulsa calcular: StrucVerse obtiene los axiles virtuales n.':'Pulsa calcular: StrucVerse obtiene N(P) = a + bP.',38,900,19);
       btn('large-calculate',virtual?'CALCULAR AXILES VIRTUALES':'CALCULAR N(P)',38,973,692,72,true,Boolean(p.node&&p.direction));
     }else if(p.stage.endsWith('Review')){
       const real=p.stage==='realReview',virtual=p.stage==='virtualReview',rows=p.real.bars;
@@ -1158,7 +1159,7 @@ export class StructuralXRControls {
     }else if(p.stage==='answerZ'||p.stage==='answerX'){
       const z=p.stage==='answerZ';
       txt(z?'Objetivo: u_z(L05) por PTV':'Objetivo: u_x(U03) por Castigliano',38,594,21);
-      txt(z?'En Excel: Σ Nᵢ nᵢ Lᵢ / (Eᵢ Aᵢ).':'En Excel: Σ Nᵢ bᵢ Lᵢ / (Eᵢ Aᵢ).',38,618,20);
+      txt(z?'Calcula en Excel: Σ Nᵢ nᵢ Lᵢ / (Eᵢ Aᵢ).':'Calcula en Excel: Σ Nᵢ bᵢ Lᵢ / (Eᵢ Aᵢ).',38,618,20);
       txt(z?'Usa N real y N virtual de cada barra en el CSV.':'Usa N real y dN/dP del CSV (N evaluado en P real).',38,642,19);
       const s=z?p.virtual.sign:p.param.sign;
       txt('Convierte m a mm (×1000) y multiplica por '+(s===-1?'−1':'+1')+' para el eje global.',38,666,18);
@@ -1286,14 +1287,15 @@ export class StructuralXRControls {
       if(e.status===401){this.mailCode='';this.mailCodeInput='';this.mailError='Código incorrecto. Vuelve a introducirlo.';this.page='energy-mail-code';this.dirty=true;}
     }finally{if(this.practiceRecord===record){this.mailBusy=false;this.dirty=true;}}
   }
-  setEnergyResponse(ok,detail){
-    this.energyResponse={ok:Boolean(ok),detail:String(detail??'')};
+  setEnergyResponse(ok,detail,kind){
+    this.energyResponse={ok:Boolean(ok),detail:String(detail??''),...(kind?{kind}:{})};
     this.dirty=true;
   }
   paintEnergyResponse(c,txt,response){
-    const fg=response.ok?'#9cf8df':'#ffc0b5';
-    rounded(c,38,477,692,70,12,response.ok?'#13473e':'#542e37',fg);
-    txt(response.ok?'¡ENHORABUENA! RESPUESTA CORRECTA':'ERROR · RESPUESTA INCORRECTA',385,497,22,fg,'center');
+    const presentation=energyFeedbackPresentation(response);
+    const fg=presentation.tone==='info'?'#b0e8ef':response.ok?'#9cf8df':'#ffc0b5';
+    rounded(c,38,477,692,70,12,presentation.tone==='info'?'#164450':response.ok?'#13473e':'#542e37',fg);
+    txt(presentation.heading,385,497,22,fg,'center');
     txt(response.detail,385,525,18,'#f0fcff','center');
   }
   paintTeacherSolution(btn,txt,table){
@@ -1622,7 +1624,9 @@ export class StructuralXRControls {
       else if(id==='large-calculate'){
         const stage=p.stage,calculated=p.calculate();
         const correct=calculated&&(stage==='real'||(stage==='virtual'&&p.virtual?.correct)||(stage==='parameter'&&p.param?.correct));
-        this.setEnergyResponse(correct,calculated?(correct?'Estado calculado y validado.':'Revisa el nudo y la dirección de la carga.'):'Selecciona el nudo y la dirección.');
+        const detail=correct?(stage==='real'?'StrucVerse ha calculado los axiles reales N.':stage==='virtual'?'StrucVerse ha calculado los axiles virtuales n.':'StrucVerse ha calculado los coeficientes a y b de N(P).'):
+          calculated?'La selección no corresponde al desplazamiento pedido. Revisa nudo y dirección.':'Selecciona el nudo y la dirección de la carga.';
+        this.setEnergyResponse(correct,detail,'automatic');
         if(calculated){this.syncLargeVisual();if(correct)this.captureEnergy('II · '+stage);}
       }
       else if(id.startsWith('large-direction:')){const [axis,sign]=id.slice(16).split(':');if(p.choose(axis,Number(sign)))this.syncLargeVisual();}
