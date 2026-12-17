@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {StructuralXRControls} from '../src/xr-controls.js';
+import {MAX_PRACTICE_STUDENTS} from '../src/footbridge-energetics.mjs';
 import {readFileSync} from 'node:fs';
 test('ray and tip render above the menu',()=>{
   const s=readFileSync(new URL('../src/xr-controls.js',import.meta.url),'utf8');
@@ -26,7 +27,7 @@ test('opening XR energetics invokes the actual first-part model loader',()=>{
   menu.ptvQuiz={reset(){}};
   menu.command('ptv-open');
   assert.deepEqual(loaded,[]);assert.equal(menu.page,'energy-group');
-  menu.groupFields=['Ana Pérez','','','','ana@gmail.com'];menu.command('group-course:B');menu.command('group-start');
+  menu.groupFields[0]='Ana Pérez';menu.groupFields[MAX_PRACTICE_STUDENTS]='ana@gmail.com';menu.command('group-course:B');menu.command('group-start');
   assert.deepEqual(loaded,[1]);
   assert.equal(menu.page,'ptv');
 });
@@ -35,7 +36,7 @@ test('energetics opens at the statement before enabling the questions',()=>{
   const menu=Object.create(StructuralXRControls.prototype);
   menu.app={openEnergeticsPart:()=>true};menu.ptvQuiz={reset(){}};
   menu.command('ptv-open');assert.equal(menu.page,'energy-group');
-  menu.groupFields=['Ana Pérez','','','','ana@gmail.com'];menu.command('group-course:B');menu.command('group-start');assert.equal(menu.ptvIntro,true);
+  menu.groupFields[0]='Ana Pérez';menu.groupFields[MAX_PRACTICE_STUDENTS]='ana@gmail.com';menu.command('group-course:B');menu.command('group-start');assert.equal(menu.ptvIntro,true);
   menu.command('ptv-begin');assert.equal(menu.ptvIntro,false);
   menu.command('ptv-statement');assert.equal(menu.ptvIntro,true);
 });
@@ -49,4 +50,21 @@ test('side panel hit targets remain independent of question hit targets',()=>{
   const ray=new THREE.Raycaster(new THREE.Vector3(1.1,0,2),new THREE.Vector3(0,0,-1));
   assert.equal(menu.intersectMenu(ray)?.item.id,'ptv-vis:loads');
   assert.equal(menu.allMenuHits().length,2);
+});
+
+test('Quest registration displays and retains seven members across both pages',()=>{
+ const menu=Object.create(StructuralXRControls.prototype);
+ menu.app={openEnergeticsPart:()=>true};menu.ptvQuiz={reset(){}};
+ menu.command('ptv-open');assert.equal(menu.groupFields.length,MAX_PRACTICE_STUDENTS+1);
+ const names=['Ana Pérez','Luis García','María López','José Martín','Laura Ruiz','Pablo Gil','Lucía Díaz'];
+ menu.groupFields.splice(0,MAX_PRACTICE_STUDENTS,...names);
+ const fields=()=>{const ids=[];menu.paintPracticeGroup(id=>ids.push(id),()=>{});return ids.filter(id=>id.startsWith('group-field:'));};
+ assert.deepEqual(fields(),['group-field:0','group-field:1','group-field:2','group-field:3','group-field:7']);
+ menu.command('group-members:1');assert.equal(menu.groupField,4);
+ assert.deepEqual(fields(),['group-field:4','group-field:5','group-field:6','group-field:7']);
+ menu.command('group-field:7');menu.command('group-members:0');assert.equal(menu.groupField,7);
+ menu.command('group-course:C');menu.command('group-start');
+ assert.equal(menu.page,'ptv');
+ assert.deepEqual(menu.practiceRecord.names,names);
+ assert.equal(menu.practiceRecord.email,'');
 });
