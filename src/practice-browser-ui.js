@@ -188,6 +188,7 @@ export function setupPracticeBrowser(app,{selectTeaching=()=>{}}={}){
     }
     if(!ptv)tab='questions';
     const stageKey=[menu.page,part,menu.ptvIntro,part===1?g?.stage:p?.stage,Boolean(menu.teacherSolutionTable)].join('|');
+    content.classList.toggle('energy-web-intro',Boolean(ptv&&menu.ptvIntro&&tab==='questions'));
     const changedPhase=stageKey!==phase;
     if(changedPhase){phase=stageKey;if(ptv&&menu.ptvIntro)tab='questions';}
     questionTab.setAttribute('aria-pressed',String(tab==='questions'));
@@ -209,10 +210,8 @@ export function setupPracticeBrowser(app,{selectTeaching=()=>{}}={}){
       content.append(button('Identificar grupo',()=>{menu.page='teaching';run('ptv-reset');},'energy-web-button primary'));
     }else if(tab==='questions'){
       let items=capture.questions.filter(i=>i.y>=117&&i.id!=='back'&&i.id!=='group-cancel');
-      if(ptv&&menu.ptvIntro){
-        content.append(diagram(menu.canvas,38,238,692,300,'Esquema de la estructura y las cargas'));
-        if(part===2&&p)content.append(button('Ver reparto de cargas',()=>switchTab('controls')));
-      }
+      const intro=ptv&&menu.ptvIntro;
+      if(intro)items=items.filter(i=>i.id!=='energy-previous'||i.enabled);
       if(ptv&&menu.energyResponse){
         const r=menu.energyResponse;
         const presentation=energyFeedbackPresentation(r);
@@ -227,11 +226,17 @@ export function setupPracticeBrowser(app,{selectTeaching=()=>{}}={}){
           onInput:value=>{menu.mailCodeInput=value.trim();},onSubmit:()=>run('mail-confirm')})};
       }else if(ptv&&part===2&&['answerX','answerZ'].includes(p?.stage)&&!menu.ptvIntro){
         items=items.filter(i=>!String(i.id??'').startsWith('large-key:')&&!['large-clear','large-backspace','large-submit'].includes(i.id)&&!(i.kind==='text'&&i.y===690));
-        answer={y:680,el:nativeAnswer({title:'Desplazamiento (mm)',value:p.value,maxLength:14,submitLabel:'Validar desplazamiento',
+        answer={y:680,el:nativeAnswer({title:'Desplazamiento (mm) · decimal o notación científica',value:p.value,maxLength:14,submitLabel:'Validar desplazamiento',
           onInput:value=>{p.value=value.trim().replaceAll(',','.');},onSubmit:()=>run('large-submit')})};
       }
-      content.append(renderItems(items,{node,answer}));
-      if(ptv&&menu.ptvIntro&&part===1)content.append(element('p','energy-web-help','Gira el modelo arrastrando. Usa la rueda del ratón o dos dedos para acercarlo.'));
+      if(intro){
+        const actions=items.filter(i=>i.id==='ptv-begin'||i.id==='large-begin');
+        content.append(renderItems(items.filter(i=>!actions.includes(i)),{node,answer}));
+        content.append(diagram(menu.canvas,38,238,692,300,'Esquema de la estructura y las cargas'));
+        if(part===2&&p)content.append(button('Ver reparto de cargas',()=>switchTab('controls')));
+        content.append(renderItems(actions));
+        if(part===1)content.append(element('p','energy-web-help','Gira el modelo arrastrando. Usa la rueda del ratón o dos dedos para acercarlo.'));
+      }else content.append(renderItems(items,{node,answer}));
     }else if(ptv){
       let items=capture.controls;
       let answer=null;

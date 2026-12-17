@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {ENERGETICS_SMALL,ENERGETICS_LARGE} from '../src/energetics-practice.mjs';
 import {FOOTBRIDGE} from '../src/footbridge-energetics.mjs';
 import {energyModelBounds,energyStickSize,energySize,ENERGY_INITIAL_SIZE,paintEnergyDiagram,footbridgeNodeLabelSize} from '../src/energetics-xr-view.mjs';
+import {visibleTeachingBounds,fitPerspectiveToBounds} from '../src/camera-framing.mjs';
 import {placeModelOnSurface,modelPlacementBounds} from '../src/ar-placement.mjs';
 test('small and large exercise share a physical tabletop scale and can shrink below 12 cm',()=>{
  assert.equal(ENERGY_INITIAL_SIZE,.55);
@@ -79,4 +80,29 @@ test('bridge labels grow in local and physical size as the model grows',()=>{
   assert.equal(footbridgeNodeLabelSize(10,objective),large);
  }
  assert.ok(footbridgeNodeLabelSize(2,true)>footbridgeNodeLabelSize(2,false));
+});
+
+test('manual statement load label, arrow and dimension fit within the exact canvas crop',()=>{
+ for(const h of [230,300,310,500]){
+  const x=38,y=238,w=692,labels=[],segments=[];
+  const c=new Proxy({fillText(t,px,py){labels.push({t,px,py,size:parseFloat(this.font)||16});},moveTo(px,py){segments.push([px,py]);},lineTo(px,py){segments.push([px,py]);}},{get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>{o[k]=v;return true;}});
+  paintEnergyDiagram(c,ENERGETICS_SMALL,{x,y,w,h});
+  const load=labels.find(l=>l.t==='10 kN');assert.ok(load.py-load.size/2>=y,'vertical load label clipped');
+  const dim=labels.find(l=>l.t==='5 m');assert.ok(dim.py+dim.size/2<=y+h,'bottom dimension clipped');
+  assert.ok(segments.every(([px,py])=>px>=x&&px<=x+w&&py>=y&&py<=y+h),'diagram line clipped');
+ }
+});
+test('teaching camera includes the visible load annotation even when above the truss',()=>{
+ const root=new THREE.Group(),bar=new THREE.Mesh(new THREE.BoxGeometry(1,8,.1),new THREE.MeshBasicMaterial());
+ bar.position.y=4;root.add(bar);
+ const label=new THREE.Sprite();label.position.set(0,9.63,0);label.scale.set(1.2,.36,1);root.add(label);
+ const hidden=new THREE.Sprite();hidden.visible=false;hidden.position.y=100;root.add(hidden);
+ const bounds=visibleTeachingBounds(root);assert.ok(bounds.max.y>10&&bounds.max.y<11);
+ for(const aspect of [.6,1,1.8]){
+  const camera=new THREE.PerspectiveCamera(45,aspect,.01,1000);
+  fitPerspectiveToBounds(camera,bounds);camera.updateMatrixWorld(true);
+  for(const yy of [bounds.min.y,bounds.max.y])for(const xx of [bounds.min.x,bounds.max.x])for(const zz of [bounds.min.z,bounds.max.z]){
+   const p=new THREE.Vector3(xx,yy,zz).project(camera);assert.ok(Math.abs(p.x)<1&&Math.abs(p.y)<1);
+  }
+ }
 });

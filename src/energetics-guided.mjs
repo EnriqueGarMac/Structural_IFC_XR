@@ -95,7 +95,7 @@ export class EnergeticsGuided{
     if(key==='clear'){this.expression='';return;}
     if(key==='back'){this.expression=this.expression.slice(0,-1);return;}
     if(key==='equals'){try{const result=energyCalculate(this.expression);this.expression=String(result);this.expressionPreview=energyDisplayNumber(result);}catch(e){this.calcError=e.message;}return;}
-    if(this.expression.length<110&&/^(?:[0-9.+\-*/()]|sin\(|cos\(|tan\(|sqrt\()$/.test(key))this.expression+=key;
+    if(this.expression.length<110&&/^(?:[0-9.eE+\-*/()]|sin\(|cos\(|tan\(|sqrt\()$/.test(key))this.expression+=key;
   }
   // Match the exact tolerances and admissible auxiliary directions used by verify().
   fieldCorrect(field,value){

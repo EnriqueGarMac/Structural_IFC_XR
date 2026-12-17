@@ -1,5 +1,5 @@
 import {solveTruss2D} from './truss-solver.mjs';
-import {numericClose} from './energetics-practice.mjs';
+import {numericClose,parseEnergyNumber} from './energetics-practice.mjs';
 export const FOOTBRIDGE_DATA={span:30,width:3,height:3,panels:10,panel:3,q:5,horizontalRatio:.1,E:210e6};
 export function makeFootbridge(){
  const d=FOOTBRIDGE_DATA,nodes=[],bars=[],loads=[],areas={inferior:.004,superior:.003,vertical:.002,diagonal:.0025};
@@ -96,8 +96,14 @@ export class FootbridgePractice{
  expected(axis){const t=FOOTBRIDGE.objectives.find(o=>o.axis===axis);return this.real.displacements.find(d=>d.nodeId===t.node)[axis==='x'?'ux_m':'uz_m']*1000;}
  submit(){
   const axis=this.stage==='answerZ'?'z':this.stage==='answerX'?'x':null;if(!axis)return false;
-  if(!numericClose(this.value,this.expected(axis),{rel:.025,abs:.03})){this.feedback='Revisa signo, unidades y sumatorio.';return false;}
-  this.answers[axis]=Number(this.value.replace(',','.'));this.value='';this.stage=axis==='z'?'answerX':'complete';this.feedback='Desplazamiento validado.';return true;
+  const value=parseEnergyNumber(this.value),expected=this.expected(axis),tolerance={rel:.025,abs:.03};
+  if(!numericClose(value,expected,tolerance)){
+   this.feedback=!Number.isFinite(value)?'Introduce un número en mm (decimal o notación científica).':
+    numericClose(value*1000,expected,tolerance)?'Comprueba las unidades: si tu resultado está en m, multiplícalo por 1000 para expresarlo en mm.':
+    'Revisa signo, unidades y sumatorio.';
+   return false;
+  }
+  this.answers[axis]=value;this.value='';this.stage=axis==='z'?'answerX':'complete';this.feedback='Desplazamiento validado.';return true;
  }
  teacherPass(){
   if(this.stage==='real')return this.calculate();

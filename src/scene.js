@@ -21,7 +21,7 @@ import {sessionOptions} from './xr-session-config.mjs';
 import {createVREnvironment} from './vr-environment.js';
 import {ifcElementOpacity,normalizedScope} from './ifc-opacity.mjs';
 import {buildSupportSymbols} from './support-symbols.js';
-import {visibleModelBounds,fitPerspectiveToBounds} from './camera-framing.mjs';
+import {visibleModelBounds,fitPerspectiveToBounds,visibleTeachingBounds} from './camera-framing.mjs';
 import {resultColourHex,cssResultGradient} from './visual-palettes.mjs';
 import {WebSun} from './web-sun.js';
 import {placeModelOnSurface,matchingTablePlane,tableFitSize} from './ar-placement.mjs';
@@ -198,7 +198,7 @@ export class StructuralScene {
     });
     this.resize();
   }
-  resize(){let w=this.container.clientWidth,h=this.container.clientHeight;if(w<1||h<1)return;this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h,false);}
+  resize(){let w=this.container.clientWidth,h=this.container.clientHeight;if(w<1||h<1)return;const changed=Math.abs(this.camera.aspect-w/h)>1e-4;this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h,false);if(changed&&!this.isXR&&this.xrControls?.page==='ptv'&&this.xrControls.ptvIntro&&this.trussExperience?.active&&this.trussExperience.model?.id==='manual')this.recenterCamera();}
   clearGroup(group,disposeGeometry=true){
     for(const child of [...group.children]){
       group.remove(child);
@@ -314,6 +314,8 @@ export class StructuralScene {
     const bounds=visibleModelBounds(this.parts,{
       hideGround:this.hideGround,showStructureOnly:this.showStructureOnly
     });
+    const lesson=this.trussExperience;
+    if(lesson?.active&&lesson.energeticsVisual&&lesson.model?.id==='manual')bounds.union(visibleTeachingBounds(lesson.root));
     if(bounds.isEmpty())return;
     const result=fitPerspectiveToBounds(this.camera,bounds);
     if(!result)return;

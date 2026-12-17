@@ -135,9 +135,15 @@ export function solveEnergetics(model,objective=model.objectives[0]){
     castigliano_mm:castiglianoDisplacement_m*1000,
     matrix_mm:stiffnessDisplacement_m*1000,energy_J:energy_kNm*1000};
 }
+// Accept decimal and Excel scientific notation, without changing units.
+export function parseEnergyNumber(input){
+  const literal=String(input??'').trim().replaceAll('−','-').replace(',','.');
+  if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(literal))return NaN;
+  const value=Number(literal);
+  return Number.isFinite(value)?value:NaN;
+}
 export function numericClose(input,reference,{rel=.025,abs=.015}={}){
-  if(String(input??'').trim()==='')return false;
-  const value=Number(String(input).replace(',','.'));
+  const value=parseEnergyNumber(input);
   return Number.isFinite(value)&&Math.abs(value-reference)<=
     Math.max(abs,Math.abs(reference)*rel);
 }
@@ -202,3 +208,4 @@ export function energeticsCSV(model,solved,includeSolution=false){
   }
   return '\ufeff'+out.join('\r\n')+'\r\n';
 }
+

@@ -83,3 +83,18 @@ test('registration accepts one through seven students but rejects eight',()=>{
  assert.match(groupValidationError(names,'','C'),/máximo de 7/);
  assert.equal(validGroup([...names.slice(0,7),''],'','C'),true);
 });
+
+test('displacements accept scientific and decimal notation in mm only',()=>{
+ for(const literal of ['-32.40','-32,40','-3.24E+01','-3,24e1','−3,24E+01']){
+  const p=new FootbridgePractice();
+  while(p.stage!=='answerZ')assert.ok(p.teacherPass());
+  p.value=literal;assert.ok(p.submit(),literal);assert.equal(p.answers.z,-32.4);
+  p.value=p.expected('x').toExponential(3);assert.ok(p.submit());assert.ok(p.done);
+ }
+ const p=new FootbridgePractice();
+ while(p.stage!=='answerZ')assert.ok(p.teacherPass());
+ for(const wrong of ['-3.24E-02','-0.0324','NaN','-3.24E','']){
+  p.value=wrong;assert.equal(p.submit(),false);assert.equal(p.stage,'answerZ');
+ }
+ p.value='-3.24E-02';assert.equal(p.submit(),false);assert.match(p.feedback,/multiplícalo por 1000/);
+});
