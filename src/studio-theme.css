@@ -837,3 +837,6 @@ body.vr-spectator-watching #stage:has(.vr-view-pending){background:#102633}
   .energy-web-button{font-size:13px;min-height:40px;padding:8px 5px}
   .energy-web-text{font-size:14px}
 }
+
+/* Native hidden takes precedence over explicit button and label display styles. */
+#energy-report-dialog [hidden]{display:none!important}
