@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {StructuralXRControls} from '../src/xr-controls.js';
-import {MAX_PRACTICE_STUDENTS} from '../src/footbridge-energetics.mjs';
+import {MAX_PRACTICE_STUDENTS,FootbridgePractice} from '../src/footbridge-energetics.mjs';
+import {EnergeticsGuided} from '../src/energetics-guided.mjs';
 import {readFileSync} from 'node:fs';
 test('ray and tip render above the menu',()=>{
   const s=readFileSync(new URL('../src/xr-controls.js',import.meta.url),'utf8');
@@ -67,4 +68,33 @@ test('Quest registration displays and retains seven members across both pages',(
  assert.equal(menu.page,'ptv');
  assert.deepEqual(menu.practiceRecord.names,names);
  assert.equal(menu.practiceRecord.email,'');
+});
+
+test('energy Part I provides actionable directions for every manual stage',()=>{
+ const menu=Object.create(StructuralXRControls.prototype);
+ menu.app={};menu.energyGuide=new EnergeticsGuided();menu.guidedNodeInspectionActive=()=>false;
+ const g=menu.energyGuide,seen=new Map();
+ for(let i=0;i<20;i++){
+  const texts=[];menu.paintGuidedStage(()=>{},text=>texts.push(String(text)));
+  seen.set(g.stage+(g.stage==='displacement'?':'+g.objective.method:''),texts.join(' '));
+  if(g.stage==='complete')break;
+  assert.ok(g.review?g.next():g.completeCurrentStage());
+ }
+ const expected={loads:/Reparte la carga distribuida/,realAxials:/por equilibrio/,realReview:/Revisa el diagrama/,
+  virtualLoad:/una sola fuerza de ±1 kN/,virtualAxials:/estado virtual por equilibrio/,castLoad:/conserva las demás cargas/,
+  castAxials:/Resuelve el equilibrio en función de P/,'displacement:PTV':/suma las seis barras/,
+  'displacement:Castigliano':/Evalúa N\(P\)/,objectiveReview:/Compara/,complete:/Compara/};
+ for(const [stage,pattern] of Object.entries(expected))assert.match(seen.get(stage)??'',pattern,stage);
+});
+test('energy Part II explains solver actions and spreadsheet calculations without providing displacement answers',()=>{
+ const menu=Object.create(StructuralXRControls.prototype);menu.app={};menu.practiceRecord={email:''};menu.guidedNodeInspectionActive=()=>false;
+ menu.largePractice=new FootbridgePractice();const p=menu.largePractice,seen=new Map();
+ for(let i=0;i<12;i++){
+  const texts=[];menu.paintLargeStage(()=>{},text=>texts.push(String(text)));
+  seen.set(p.stage,texts.join(' '));if(p.done)break;assert.equal(p.teacherPass(),true);
+ }
+ const expected={real:/Pulsa CALCULAR/,realReview:/Revisa los axiles N/,virtual:/Selecciona el nudo y la dirección/,virtualReview:/conserva sus signos/,
+ parameter:/P sustituye la componente elegida/,parameterReview:/Obtén el CSV/,answerZ:/Σ Nᵢ nᵢ Lᵢ/,answerX:/Σ Nᵢ bᵢ Lᵢ/,complete:/Compara tus resultados/};
+ for(const [stage,pattern] of Object.entries(expected))assert.match(seen.get(stage)??'',pattern,stage);
+ for(const stage of ['answerZ','answerX'])assert.match(seen.get(stage),/Convierte m a mm/);
 });
