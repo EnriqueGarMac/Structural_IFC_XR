@@ -475,7 +475,7 @@ export class StructuralScene {
     $('legend-title').textContent=deform?'DESPLAZAMIENTO |u|':'INTENSIDAD DE CARGA';
     $('legend-min').textContent=deform?'0 mm':'0 kN/m';
     const visibleLoads=this.results?selectedLoads(this.results,this.pattern):[];
-    const maxLoad=Math.max(0,...visibleLoads.map(loadMagnitude));
+    const maxLoad=visibleLoads.reduce((max,load)=>Math.max(max,loadMagnitude(load)),0);
     $('legend-max').textContent=deform?`${(this.maxU*1000).toFixed(2)} mm`:`${maxLoad.toFixed(2)} kN/m`;
     if(view==='deformation'){
       const bar=document.querySelector('#legend .legend-bar');
@@ -618,7 +618,7 @@ export class StructuralScene {
     // Concentrated forces (joint and frame point loads): the arrow tip touches
     // the loaded point. Length is illustrative; colour follows the magnitude.
     const pointLoads=(this.results.pointLoads??[]).filter(inPattern);
-    const maxP=Math.max(1e-9,...pointLoads.map(p=>Math.hypot(...p.force_kN)));
+    const maxP=pointLoads.reduce((max,p)=>Math.max(max,Math.hypot(...p.force_kN)),1e-9);
     for(const p of pointLoads){
       const magnitude=Math.hypot(...p.force_kN);if(magnitude<1e-9)continue;
       const dir=new THREE.Vector3(...p.force_kN).normalize();
@@ -628,7 +628,7 @@ export class StructuralScene {
       const origin=tip.clone().addScaledVector(dir,-length);
       glyphs.addArrow(dir,origin,length,c,length*.28,length*.12);
     }
-    const maxMoment=Math.max(1e-9,...pointLoads.map(p=>Math.hypot(...(p.moment_kNm??[0,0,0]))));
+    const maxMoment=pointLoads.reduce((max,p)=>Math.max(max,Math.hypot(...(p.moment_kNm??[0,0,0]))),1e-9);
     for(const p of pointLoads){
       const v=new THREE.Vector3(...(p.moment_kNm??[0,0,0])),m=v.length();if(m<1e-9)continue;
       v.normalize();
@@ -651,7 +651,7 @@ export class StructuralScene {
     }
     const loads=(reference?this.results.loads.filter(inPattern):selectedLoads(this.results,this.pattern))
       .filter(l=>l.type==='force_per_length');
-    const maxW=Math.max(1,...loads.map(loadMagnitude));
+    const maxW=loads.reduce((max,load)=>Math.max(max,loadMagnitude(load)),1);
     let arrowCount=0;
     for(const l of loads){
       const f=frameMap.get(l.frame);if(!f)continue;
