@@ -15,6 +15,7 @@ import {setupTeacherMode} from './teacher-mode-ui.js';
 import {setupVRSpectator} from './vr-spectator.js';
 import {setupEnergeticsReport} from './energetics-report.js';
 import { readIFC } from './ifc-loader.js';
+import {preferLightSapExample,fetchSapExample} from './sap-example-loading.mjs';
 import { demoGeometry, demoResults, buildingTeaching } from './demo.js';
 import {roofDemoGeometry,roofDemoResults,ROOF_DEMO,industrialTeaching} from './roof-demo.js';
 import {exportEducationalIFC} from './ifc4-export.mjs';
@@ -325,8 +326,14 @@ function downloadLocalFile(content,name,mime){
 }
 $('download-demo-ifc').addEventListener('click',()=>{
   if(sapExample){
-    if(!sapExample.ifcBlob){info('Este ejemplo es un modelo de SAP2000: no tiene IFC.',true);return;}
-    downloadLocalFile(sapExample.ifcBlob,sapExample.ifcName,'application/octet-stream');
+    if(sapExample.ifcBlob)downloadLocalFile(sapExample.ifcBlob,sapExample.ifcName,'application/octet-stream');
+    else if(sapExample.ifcUrl){
+      // Stream the original asset through the browser's download manager;
+      // do not import the large IFC merely to download it.
+      const a=document.createElement('a');a.href=sapExample.ifcUrl;a.download=sapExample.ifcName;
+      document.body.appendChild(a);a.click();a.remove();
+      info('Descarga del IFC iniciada: '+sapExample.ifcName+'.');return;
+    }else{info('Este ejemplo es un modelo de SAP2000: no tiene IFC.',true);return;}
     info('IFC descargado: '+sapExample.ifcName+'.');return;
   }
   if(!demoActive){info('Selecciona un modelo docente para descargar su IFC.',true);return;}
@@ -358,22 +365,28 @@ $('download-demo-json').addEventListener('click',()=>{
 // output); its elements named like the SAP2000 frames are the analysed structure.
 const SAP_EXAMPLES={bernabeu:{title:'Cubierta del Santiago Bernabéu (idealización docente)',button:'bernabeu-demo-btn',
   ifc:'Bernabeu_estadio.ifc'}};
-let sapExample=null;
+let sapExample=null,sapExampleLoading=false;
 async function openSapExample(id){
   const example=SAP_EXAMPLES[id];
   if(!example){info('No existe el ejemplo '+id+'.',true);return false;}
-  status('CARGANDO EJEMPLO…');
+  if(sapExampleLoading)return false;
+  sapExampleLoading=true;
+  const button=$(example.button);button.disabled=true;
+  const light=Boolean(example.ifc&&preferLightSapExample({
+    userAgent:navigator.userAgent,platform:navigator.platform,maxTouchPoints:navigator.maxTouchPoints
+  }));
+  status(light?'CARGANDO MODELO DE CÁLCULO…':'CARGANDO EJEMPLO…');
   try{
-    const [response,ifcResponse]=await Promise.all([fetch('ejemplos/'+id+'.json'),
-      example.ifc?fetch('ejemplos/'+id+'.ifc'):null]);
-    if(!response.ok||!/json/.test(response.headers.get('content-type')||''))throw Error('HTTP '+response.status);
-    const text=await response.text(),raw=JSON.parse(text);
+    const {text,raw,context,contextError,ifcUrl}=await fetchSapExample(id,{
+      fetcher:url=>fetch(url),light,
+      readContext:example.ifc?blob=>readIFC(new File([blob],example.ifc),message=>status(message)):null
+    });
     let ifcBlob=null;
-    if(ifcResponse?.ok&&!/html/.test(ifcResponse.headers.get('content-type')||''))ifcBlob=await ifcResponse.blob();
-    if(ifcBlob){
+    if(context){
       // Same path as "Cargar IFC" followed by "Cargar resultados", with explicit roles:
       // only the analysed bars are structure (and deform); the rest is context.
-      const res=await readIFC(new File([ifcBlob],example.ifc),message=>status(message));
+      ifcBlob=context.blob;
+      const res=context.result;
       const frameIds=new Set((raw.frames??[]).map(f=>String(f.id)));
       const items=res.items.map(item=>{const bar=frameIds.has(String(item.name));
         return {...item,structural:bar,analysisIncluded:bar};});
@@ -386,18 +399,29 @@ async function openSapExample(id){
       app.showSAPOnly=false;app.showOriginal=true;app.showDeformed=false;app.showFrames=true;
       $('show-sap-only').checked=false;$('show-original').checked=true;
       $('show-displaced').checked=false;$('show-frames').checked=true;
-    }else demoActive=true; // no IFC: replace the current model, as the other examples do
-    loadResultsJSON(raw,example.title);
+    }else{
+      demoActive=true; // No usable IFC: replace the old model with the SAP structure.
+      if(contextError)console.warn('IFC del ejemplo no disponible:',contextError);
+    }
+    const analytical=Boolean(example.ifc&&!context);
+    loadResultsJSON(raw,example.title,{analytical});
     for(const button of document.querySelectorAll('.demo-btn')){
       button.classList.remove('is-current');button.setAttribute('aria-pressed','false');
     }
     if(ifcBlob){setModelLabel('IFC del estadio + modelo de cálculo · '+example.title);updateStats(ifcElementCount);}
-    sapExample={id,title:example.title,text,ifcBlob,ifcName:example.ifc};
-    $(example.button).classList.add('is-current');$(example.button).setAttribute('aria-pressed','true');
+    else if(analytical){
+      setModelLabel('Modelo de cálculo SAP2000 · '+example.title+' · vista ligera');
+      info(light?'Vista ligera para móvil: resultados completos de SAP2000. El IFC se puede descargar.':
+        'No se pudo importar el IFC. Se han cargado la estructura y los resultados de SAP2000.');
+    }
+    sapExample={id,title:example.title,text,ifcBlob,ifcUrl,ifcName:example.ifc};
+    button.classList.add('is-current');button.setAttribute('aria-pressed','true');
     app.xrControls.selected='—';app.xrControls.dirty=true;
-    status('MODELO DOCENTE');
+    status(analytical?'MODELO DOCENTE · VISTA LIGERA':'MODELO DOCENTE');
     return true;
-  }catch(err){console.error(err);status('Error');info('No se pudo abrir el ejemplo: '+err.message,true);return false;}
+  }catch(err){
+    console.error(err);status('Error del ejemplo');info('No se pudo abrir el ejemplo: '+err.message,true);return false;
+  }finally{sapExampleLoading=false;button.disabled=false;}
 }
 app.openSapExample=openSapExample;
 for(const [id,example] of Object.entries(SAP_EXAMPLES))$(example.button).addEventListener('click',()=>openSapExample(id));
@@ -428,7 +452,7 @@ $('ifc-input').addEventListener('change',async(e)=>{
   e.target.value='';
 });
 // Loads a results JSON (file input or a published teaching model) as the current model.
-function loadResultsJSON(raw,name){
+function loadResultsJSON(raw,name,{analytical=false}={}){
     const data=normalizeResults(raw);
     if(demoActive||sapGeometryActive||!app.parts.length){
       originalIFC=null;importedIFCName='';
@@ -438,8 +462,8 @@ function loadResultsJSON(raw,name){
       app.setResults(null);
       app.setModel(geometry);
       demoActive=false;sapGeometryActive=true;
-      app.showSAPOnly=false;app.showOriginal=true;app.showDeformed=false;app.showFrames=true;
-      $('show-sap-only').checked=false;
+      app.showSAPOnly=analytical;app.showStructureOnly=false;app.showOriginal=true;app.showDeformed=false;app.showFrames=true;
+      $('show-sap-only').checked=analytical;
       $('show-original').checked=true;$('show-displaced').checked=false;$('show-frames').checked=true;
       for(const button of document.querySelectorAll('.demo-btn')){
         button.classList.remove('is-current');
