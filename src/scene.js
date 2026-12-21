@@ -21,7 +21,7 @@ import {sessionOptions} from './xr-session-config.mjs';
 import {createVREnvironment} from './vr-environment.js';
 import {ifcElementOpacity,normalizedScope} from './ifc-opacity.mjs';
 import {buildSupportSymbols} from './support-symbols.js';
-import {visibleModelBounds,fitPerspectiveToBounds,visibleTeachingBounds} from './camera-framing.mjs';
+import {visibleModelBounds,fitPerspectiveToBounds,fitPerspectiveToParts,visibleTeachingBounds} from './camera-framing.mjs';
 import {resultColourHex,cssResultGradient} from './visual-palettes.mjs';
 import {WebSun} from './web-sun.js';
 import {placeModelOnSurface,matchingTablePlane,tableFitSize} from './ar-placement.mjs';
@@ -311,13 +311,19 @@ export class StructuralScene {
   recenterCamera(){
     if(!this.bounds||this.isXR)return;
     this.worldRoot.updateWorldMatrix(true,true);
-    const bounds=visibleModelBounds(this.parts,{
-      hideGround:this.hideGround,showStructureOnly:this.showStructureOnly
-    });
     const lesson=this.trussExperience;
+    // Keep lesson annotations, analysis overlays and touch/XR framing on the
+    // existing generous fit. Ordinary desktop BIM models use their real silhouette.
+    const compactFit=window.matchMedia('(min-width:701px) and (hover:hover) and (pointer:fine)').matches
+      &&!lesson?.active&&!this.showDeformed&&!this.showSAPOnly&&!this.forceLinesOnly
+      &&!this.caseName&&!this.pattern&&!this.loadSelection;
+    const partBounds=compactFit?[]:null;
+    const bounds=visibleModelBounds(this.parts,{
+      hideGround:this.hideGround,showStructureOnly:this.showStructureOnly,partBounds
+    });
     if(lesson?.active&&lesson.energeticsVisual&&lesson.model?.id==='manual')bounds.union(visibleTeachingBounds(lesson.root));
     if(bounds.isEmpty())return;
-    const result=fitPerspectiveToBounds(this.camera,bounds);
+    const result=(compactFit&&fitPerspectiveToParts(this.camera,bounds,partBounds))||fitPerspectiveToBounds(this.camera,bounds);
     if(!result)return;
     this.controls.target.copy(result.center);
     this.controls.maxDistance=Math.max(150,result.distance*8);
