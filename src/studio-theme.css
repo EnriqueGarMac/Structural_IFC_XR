@@ -904,3 +904,40 @@ body.vr-spectator-watching #stage:has(.vr-view-pending){background:#102633}
   .viewer-top{top:8px;left:12px}
   .viewer-controls-row{bottom:9px;left:10px;right:10px;gap:6px}
 }
+
+/* A slightly smaller desktop type scale. Keep fine-pointer controls readable
+   without altering the WebGL canvas, mobile UI or immersive XR UI. */
+@media (min-width:701px) and (hover:hover) and (pointer:fine){
+  .app{font-size:12px}
+  .brand-copy strong{font-size:14px}
+  .brand-copy small{font-size:10px}
+  .workspace-tab{font-size:10px;min-height:39px;padding:8px 3px 7px}
+  .panel-heading h1,.panel-heading h2{font-size:16px}
+  .panel-heading p{font-size:10.5px}
+  .panel .section-label{font-size:10.5px}
+  .panel .upload-card strong,.panel .demo-grid .demo-btn strong{font-size:11px}
+  .panel .upload-card small,.panel .demo-grid .demo-btn small{font-size:9.5px}
+  .panel .secondary-btn,.panel .control label,.panel .range-head,
+  .panel .ifc-opacity-controls>label{font-size:10.5px}
+  .panel .checkrow,.panel .control select,.panel .offset-inputs input{font-size:11px}
+  .panel .control select,.panel .offset-inputs input{min-height:34px;padding:7px 8px}
+  .panel .control{margin-bottom:13px}
+  .panel .checkrow{margin-block:10px}
+  .panel .range-control{margin-block:14px}
+  .panel .teaching-resource h3{font-size:14px}
+  .topbar-title strong{font-size:11px}
+  .topbar .teacher-mode-button,.topbar #quest-desktop-open{font-size:10px;padding:6px 8px}
+  .topbar .top-status{font-size:10px}
+  .topbar{min-height:44px;gap:6px;padding-block:6px}
+  .scene-pill{font-size:9.5px}
+  .legend strong{font-size:10px}
+  .viewer-controls-row .mode-tabs .tab{font-size:10px}
+  .metric strong{font-size:12px}
+  .metric.highlight strong{font-size:10px}
+  .energy-web-header h2{font-size:18px}
+  .energy-web-text,.energy-web-feedback{font-size:13px}
+  .energy-web-text.large{font-size:15px}
+  .energy-web-button,.energy-web-field{font-size:12px}
+  .energy-web-button{min-height:38px;padding:8px}
+  .energy-web-field input,.energy-web-field select{font-size:14px;min-height:38px;padding:8px}
+}
